@@ -19,13 +19,14 @@ def main():
         skill = root / "installed skill"
         for folder in ["scripts", "config", "references"]:
             shutil.copytree(source / folder, skill / folder, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copy2(source / "SKILL.md", skill / "SKILL.md")
         script = skill / "scripts/framework.py"
         work = root / "paper work"
         material = root / "结果.txt"
         material.write_text("合成研究材料\r\n", encoding="utf-8-sig")
         calls = [("doctor",), ("init", str(work), "--project-root", str(root)),
                  ("attach", str(work), "--path", str(material), "--material-id", "result", "--start", "1", "--end", "1"),
-                 ("packet", str(work)), ("doctor", str(work))]
+                 ("start", str(work)), ("packet", str(work)), ("doctor", str(work))]
         for arguments in calls:
             result = subprocess.run([str(python), str(script), *arguments], cwd=str(env),
                                     capture_output=True, text=True, encoding="utf-8")
@@ -36,6 +37,7 @@ def main():
                 assert value["ok"] and Path(value["python"]["executable"]).resolve() == python.resolve()
                 assert value["python"]["in_virtualenv"] and Path(value["python"]["prefix"]).resolve() == env.resolve()
             if arguments[0] == "packet":
+                assert value["node"] == "R01" and value["mode"] == "plan_only"
                 assert value["materials"][0]["content"] == "1: 合成研究材料"
         research = subprocess.run([str(python), str(skill / "scripts/research_map.py"), "index", "--root", str(root), "--scope", "结果.txt", "--out", str(root / "inventory.json")], cwd=str(env), capture_output=True, text=True, encoding="utf-8")
         if research.returncode:

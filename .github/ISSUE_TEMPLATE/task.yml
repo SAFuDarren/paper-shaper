@@ -1,0 +1,24 @@
+name: Engineering task
+description: Report a reproducible problem or propose a scoped change.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Problem and expected behavior
+      description: Use synthetic material when including a reproduction.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and dependencies
+      description: Name affected commands or records and link related issues.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: State how somebody can verify the result through the normal entry point.
+    validations:
+      required: true
