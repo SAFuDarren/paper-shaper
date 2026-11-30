@@ -1,0 +1,109 @@
+"""Synthetic LaTeX, evidence and provider records for manuscript audit."""
+
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from manuscript_audit import audit
+from workflow_state import digest
+
+
+class AuditTest(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.latex = (r"\label{claim}\cite{fixture}" + "\nSufficiency is asserted.\n"
+                      + r"\label{figure}\includegraphics{output.txt}" + "\nScore: 1.20 points.\n")
+        self.put("paper.tex", self.latex)
+        proof = self.put("proof.txt", "Only necessity is shown.\n")
+        self.inventory = {"files": [proof]}
+        self.mapped = {"claims": [{"id": "C1", "statement": "Necessary condition", "scope": "Scenario A",
+                                   "sources": [{"path": "proof.txt", "start": 1, "end": 1}]}]}
+        self.claim = {"id": "statement", "claim_id": "C1", "question": "Does necessity imply sufficiency here?",
+                      "anchor": {"path": "paper.tex", "label": "claim", "start": 1, "end": 2}}
+        record = {"metric": "score", "unit": "points", "context": "scenario A",
+                  "value": "1.204", "tolerance": "0.005"}
+        number = {"source": {**self.put("number.json", json.dumps(record)), "start": 1, "end": 1},
+                  "manuscript": {**record, "prefix": "Score: ", "suffix": " points."}}
+        outputs = [{"role": role, **self.put(name, value)} for role, name, value in
+                   [("data", "data.txt", "fictional data"), ("code", "producer.py", "pass"),
+                    ("config", "config.json", "{}"), ("output", "output.txt", "1.20")]]
+        self.run = {"version": "1", "run_id": "run-a", "code_version": "synthetic-a",
+                    "parameters": {}, "files": outputs}
+        self.figure = {"id": "caption", "claim_id": "C1", "question": "Does the caption describe scenario A?",
+                       "anchor": {"path": "paper.tex", "label": "figure", "start": 3, "end": 4}, "number": number,
+                       "run": {"kind": "figure", "run_id": "run-a", "output": "output.txt",
+                               "manifest": self.put("run.json", json.dumps(self.run))}}
+
+    def put(self, name, value):
+        path = self.root / name
+        path.write_text(value, encoding="utf-8")
+        return {"path": name, "sha256": digest(path)}
+
+    def report(self, *uses, root=None):
+        return audit(root or self.root, self.inventory, self.mapped, {"version": "1", "uses": list(uses)})
+
+    def test_stale_caption_runs_and_evidence_have_distinct_statuses(self):
+        reports = self.report(self.claim, self.figure)["findings"]
+        self.assertEqual(reports[0]["semantic_review"]["status"], "needs_author_review")
+        self.assertIn("necessity", reports[0]["evidence"][0]["text"])
+        self.assertEqual(reports[1]["numerical_check"]["status"], "within_tolerance")
+        self.assertEqual(reports[1]["run"]["status"], "verified_files")
+        self.put("paper.tex", self.latex.replace("1.20", "1.19"))
+        self.assertEqual(self.report(self.figure)["findings"][0]["status"], "mismatch")
+        same_number = {**self.run, "run_id": "run-b"}
+        self.figure["run"]["manifest"] = self.put("run.json", json.dumps(same_number))
+        self.put("paper.tex", self.latex)
+        finding = self.report(self.figure)["findings"][0]
+        self.assertEqual(finding["run"]["run_id"], "run-b")
+        self.assertEqual(finding["status"], "unverified")
+        (self.root / "run.json").unlink()
+        self.assertEqual(self.report(self.figure)["findings"][0]["run"]["manifest"]["status"], "missing")
+        self.put("proof.txt", "Different proposition")
+        self.assertEqual(self.report(self.claim)["findings"][0]["evidence"][0]["status"], "changed")
+        (self.root / "proof.txt").unlink()
+        self.assertEqual(self.report(self.claim)["findings"][0]["evidence"][0]["status"], "missing")
+
+    def test_audit_is_relocatable_and_read_only(self):
+        before = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in self.root.iterdir()}
+        expected = self.report(self.claim, self.figure)
+        self.assertEqual(expected, self.report(self.claim, self.figure))
+        self.assertEqual(before, {path.name: digest(path) for path in self.root.iterdir()})
+        new = self.root / "迁移 project"
+        shutil.copytree(self.root, new)
+        self.assertEqual(expected, self.report(self.claim, self.figure, root=new))
+
+    def test_missing_ambiguous_and_unsupported_latex_are_unverified(self):
+        for text, reason in [(self.latex.replace(r"\label{claim}", ""), "0 matches"),
+                             (self.latex + r"\label{claim}", "2 matches"),
+                             (self.latex + r"\newcommand{\fake}{dummy}", "unsupported LaTeX")]:
+            self.put("paper.tex", text)
+            finding = self.report(self.claim)["findings"][0]
+            self.assertEqual(finding["status"], "unverified")
+            self.assertIn(reason, finding["diagnostic"])
+
+    def test_citation_review_is_tied_to_exact_passage_versions_and_access(self):
+        source = self.put("original.txt", "Only necessity in scenario A.\n")
+        citation = {"identity": "Synthetic source", "source_version": "v1", "access": "full_text",
+                    "key": "fixture", "proposed_support": "partial", "question": "Does the source show sufficiency?",
+                    "passage": {**source, "start": 1, "end": 1}}
+        use = {**self.claim, "citation": citation}
+        first = self.report(use)["findings"][0]["citation"]
+        self.assertEqual(first["status"], "needs_author_review")
+        for verdict in ("full", "partial", "background", "conflict"):
+            citation["author_review"] = {"support": verdict, "review_sha256": first["review_sha256"],
+                                         "message_ref": "synthetic only", "quote": "Synthetic decision"}
+            result = self.report(use)["findings"][0]["citation"]
+            self.assertEqual(result["status"], "author_reviewed")
+            self.assertEqual(result["author_review"]["support"], verdict)
+        self.put("paper.tex", self.latex.replace("Sufficiency is asserted", "Necessity is asserted"))
+        self.assertEqual(self.report(use)["findings"][0]["citation"]["status"], "recheck")
+        for level in ("abstract", "inaccessible"):
+            citation["access"] = level
+            self.assertEqual(self.report(use)["findings"][0]["citation"]["status"], "unverified")
