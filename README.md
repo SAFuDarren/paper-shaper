@@ -161,7 +161,9 @@ Providers are optional and replaceable, with their own licenses and instructions
 
 ## Progress and review
 
-A project work directory keeps progress, review records, frozen deliveries and registered source versions. Use `reopen` when inputs or decisions change; affected work returns for review while earlier records remain available. After revising R05 or an upstream decision, approve the new architecture and authorize its writing units. Retire moved or removed inputs explicitly, then register their replacements. Provider entry-file versions are frozen when work starts; reopen and rebind to adopt a changed entry.
+A project work directory keeps progress, review records, frozen deliveries and registered source versions. Use `reopen` when inputs or decisions change; affected work returns for review while earlier records remain available. After revising R05 or an upstream decision, approve the new architecture and authorize its writing units. Retire moved or removed inputs explicitly, then register their replacements. Use `bind --resource relative/path` once per provider file used alongside the entry. The controller checks the selected files during active work. An entry-only binding covers only the entry. Reopen and rebind to adopt changed bytes.
+
+To resume after moving a project, copy the project and the existing work directory, preserving their internal paths. Preview with `relocate ./paper-work --project-root ./moved-project`. Add `--provider CAPABILITY=PATH` for each moved skill entry. Run the same command with `--apply` after a passing preview, then use `status` or `packet` to resume. Relocation checks registered current inputs, frozen deliveries, and active provider files while preserving past approvals. Changed inputs require the existing reopen flow.
 
 The controller maintains registered records, versions and workflow order. AI provides analysis; the author reviews the research and expression. The host manages the model and session context, and the author decides when to publish or submit. See [validation notes](docs/validation.md) for the exact checks.
 
