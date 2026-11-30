@@ -3,7 +3,7 @@
 import hashlib
 import json
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -74,18 +74,46 @@ def without_comments(line):
     return re.split(r"(?<!\\)(?:\\\\)*%", line, maxsplit=1)[0]
 
 
+def locator_fields(row):
+    return {key: row[key] for key in ("path", "label", "start", "end", "quote") if key in row}
+
+
+def quoted_paragraph(lines, quote):
+    require(core.nonempty(quote) and len(quote) <= MAX_PASSAGE and "\n" not in quote and "\r" not in quote,
+            "quote must be a single-line literal of at most 4,000 characters")
+    hits = [(index, match.start()) for index, line in enumerate(lines)
+            for match in re.finditer("(?=" + re.escape(quote) + ")", line)]
+    require(len(hits) == 1, f"manuscript quote: {len(hits)} matches")
+    start = end = hits[0][0]
+    while start > 0 and lines[start - 1].strip():
+        start -= 1
+    while end + 1 < len(lines) and lines[end + 1].strip():
+        end += 1
+    return {"start": start + 1, "end": end + 1}
+
+
 def anchor(files, row):
-    path, label = row["path"], row["label"]
+    path = row["path"]
     require(Path(path).suffix.lower() == ".tex", "unsupported manuscript format; select LaTeX source")
     lines = [without_comments(line) for line in files.read(path).splitlines()]
     text = "\n".join(lines)
     require(not UNSUPPORTED.search(text), "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+    if "quote" in row:
+        require(not ({"label", "start", "end"} & row.keys()), "choose a literal quote or a label with line bounds")
+        bounds = quoted_paragraph(lines, row["quote"])
+        return {**locator_fields(row), **bounds, "sha256": files.fingerprint(path), "text": passage(lines, bounds)}
+    label = row["label"]
     hits = [text.count("\n", 0, m.start()) + 1 for m in LABEL.finditer(text) if m[1] == label]
     require(len(hits) == 1, f"manuscript label {label!r}: {len(hits)} matches")
     selected = passage(lines, row)
     require(row["start"] <= hits[0] <= row["end"], "selected line range misses the manuscript label")
-    return {key: row[key] for key in ("path", "label", "start", "end")} | {
-        "label_line": hits[0], "sha256": files.fingerprint(path), "text": selected}
+    return {**locator_fields(row), "label_line": hits[0], "sha256": files.fingerprint(path), "text": selected}
+
+
+def passage_identity(locator):
+    if "text" not in locator:
+        return locator
+    return locator["text"]
 
 
 def exact_number(value):
@@ -133,7 +161,7 @@ def run_provenance(files, locator, spec):
             "manuscript_output": matches[0], "expected_output": spec["output"]}
 
 
-def citation(files, locator, spec):
+def citation(files, locator, spec, context=()):
     require(core.nonempty(spec["identity"]) and core.nonempty(spec["source_version"]),
             "citation identity and source version are required")
     level = spec["access"]
@@ -155,11 +183,17 @@ def citation(files, locator, spec):
     result["localization"] = level
     if level != "full_text":
         return {**result, "reason": "full source passage needed"}
-    review_key = core.packed({"manuscript": locator, "original": evidence, "identity": spec["identity"],
-                              "version": spec["source_version"], "key": spec["key"], "question": spec["question"]})
+    inputs = {"manuscript": locator, "original": evidence, "identity": spec["identity"],
+              "version": spec["source_version"], "key": spec["key"], "question": spec["question"]}
+    review_key = core.packed({**inputs, "manuscript": passage_identity(locator), "version_format": 2,
+                              "context": [passage_identity(item) for item in context]})
     result["review_sha256"] = review_key
     review = spec.get("author_review") or {}
-    if (review.get("review_sha256") == review_key and review.get("support") in SUPPORT
+    accepted_keys = {review_key}
+    if not context:
+        # A v1 author decision still applies when its exact original locator matches.
+        accepted_keys.add(core.packed(inputs))
+    if (review.get("review_sha256") in accepted_keys and review.get("support") in SUPPORT
             and core.nonempty(review.get("message_ref")) and core.nonempty(review.get("quote"))):
         result.update(status="author_reviewed", author_review=review)
     else:
@@ -167,27 +201,37 @@ def citation(files, locator, spec):
     return result
 
 
-def audit(root, inventory, mapped, spec):
+def audit(root, inventory, mapped, spec, files=None):
     require(spec["version"] == "1", "unsupported manuscript audit specification")
-    files = Files(root)
+    files = files if files is not None else Files(root)
     indexed = {row["path"]: row["sha256"] for row in inventory["files"]}
     claims = keyed(mapped["claims"], "research claims")
     uses = keyed(spec["uses"], "selected manuscript uses")
     require(uses, "select at least one manuscript use")
     findings = []
     for use in uses.values():
-        row = {"id": use["id"], "claim_id": use["claim_id"],
-               "locator": {key: use["anchor"][key] for key in ("path", "label", "start", "end")}}
+        row = {"id": use["id"], "locator": locator_fields(use["anchor"])}
+        if "claim_id" in use:
+            row["claim_id"] = use["claim_id"]
         findings.append(row)
         try:
-            claim = claims[use["claim_id"]]
             row["locator"] = anchor(files, use["anchor"])
-            evidence = [files.evidence({**source, "sha256": indexed[source["path"]]}) for source in claim["sources"]]
-            row["evidence"] = evidence
-            require(evidence and all(item["status"] == "current" for item in evidence), "registered claim source missing or changed")
+            context = use.get("context", [])
+            require(isinstance(context, list), "context must be a list of manuscript anchors")
+            if context:
+                row["context"] = [anchor(files, item) for item in context]
             require(core.nonempty(use["question"]), "record the exact semantic question for author review")
-            row["semantic_review"] = {"status": "needs_author_review", "question": use["question"],
-                                      "registered_statement": claim["statement"], "registered_scope": claim["scope"]}
+            row["semantic_review"] = {"status": "needs_author_review", "question": use["question"]}
+            if "claim_id" in use:
+                claim = claims[use["claim_id"]]
+                evidence = [files.evidence({**source, "sha256": indexed[source["path"]]}) for source in claim["sources"]]
+                row["evidence"] = evidence
+                row["semantic_review"].update(registered_statement=claim["statement"], registered_scope=claim["scope"],
+                                              registered_status=claim.get("status", "unverified"))
+                require(evidence and all(item["status"] == "current" for item in evidence),
+                        "registered claim source missing or changed")
+            elif claims:
+                raise ValueError("select a claim ID for this registered research map")
             if "number" in use:
                 source = files.evidence(use["number"]["source"])
                 row["numerical_evidence"] = source
@@ -198,7 +242,7 @@ def audit(root, inventory, mapped, spec):
             if "run" in use:
                 row["run"] = run_provenance(files, row["locator"], use["run"])
             if "citation" in use:
-                row["citation"] = citation(files, row["locator"], use["citation"])
+                row["citation"] = citation(files, row["locator"], use["citation"], row.get("context", []))
             mismatch = row.get("numerical_check", {}).get("status") == "mismatch"
             incomplete = any(row.get(name, {}).get("status") in {"unverified", "recheck"}
                              for name in ("run", "citation"))
@@ -207,3 +251,71 @@ def audit(root, inventory, mapped, spec):
             row.update(status="unverified", diagnostic=str(error) if not isinstance(error, OSError) else error.strerror)
     return {"version": "1", "coverage": dict(Counter(row["status"] for row in findings)),
             "inputs": files.hashes, "findings": findings}
+
+
+def review_inputs(finding):
+    """Comparable inputs for a use. Locations and file hashes remain in the full report."""
+    payload = {key: value for key, value in finding.items() if key not in {"status", "citation"}}
+    payload["locator"] = passage_identity(finding["locator"])
+    if "context" in finding:
+        payload["context"] = [passage_identity(item) for item in finding["context"]]
+    if "citation" in finding:
+        payload["citation"] = {key: value for key, value in finding["citation"].items()
+                               if key not in {"review_sha256", "author_review", "status"}}
+    return payload
+
+
+def compare(report, previous):
+    old = keyed(previous["findings"], "previous uses")
+    report["recheck"] = [{"id": row["id"], "locator": row["locator"]} for row in report["findings"]
+                         if row["id"] not in old or review_inputs(old[row["id"]]) != review_inputs(row)]
+    report["removed_uses"] = sorted(old.keys() - {row["id"] for row in report["findings"]})
+
+
+def decision_summary(mapped, report):
+    by_claim = defaultdict(list)
+    for finding in report["findings"]:
+        if "claim_id" in finding:
+            by_claim[finding["claim_id"]].append(finding)
+    rows = []
+    for claim in mapped["claims"]:
+        uses = by_claim.get(claim["id"])
+        if not uses:
+            continue
+        status = claim.get("status", "unverified")
+        blockers = [row["id"] for row in uses if row["status"] in {"unverified", "mismatch"}]
+        rows.append({"claim_id": claim["id"], "statement": claim["statement"], "scope": claim["scope"],
+                     "recorded_evidence_status": status, "uses": [row["id"] for row in uses],
+                     "check_blockers": blockers,
+                     "needs_evidence_decision": status in {"conditional", "unverified", "open", "refuted"}})
+    return rows
+
+
+def existing(root, spec, inventory, mapped):
+    require(root.is_dir(), "draft needs an existing source directory")
+    files = Files(root)
+    draft = spec["draft"]
+    entry = draft["entry"]
+    require(draft["role"] in {"working", "frozen"}, "draft role must be working or frozen")
+    require(Path(entry).suffix.lower() == ".tex", "draft entry must be a LaTeX file")
+    extras = draft.get("files", [])
+    require(isinstance(extras, list) and all(core.nonempty(path) for path in extras),
+            "draft files must be a list of file paths")
+    paths = {entry, *extras}
+    for use in spec["uses"]:
+        paths.add(use["anchor"]["path"])
+        paths.update(item["path"] for item in use.get("context", []))
+    sources = {path: files.fingerprint(path) for path in sorted(paths)}
+    require(sources[entry] is not None, "draft entry is missing: " + entry)
+    report = audit(root, inventory, mapped, spec, files=files)
+    snapshot = core.packed({"entry": entry, "files": sources})
+    report["draft"] = {"entry": entry, "role": draft["role"], "source_sha256": snapshot, "files": sources}
+    if "delivery" in spec:
+        delivery = spec["delivery"]
+        require(Path(delivery["pdf"]["path"]).suffix.lower() == ".pdf", "delivery must identify a PDF")
+        artifact = files.pin(delivery["pdf"])
+        draft_matches = delivery["source_sha256"] == snapshot and None not in sources.values()
+        report["delivery"] = {"source_matches": draft_matches, "pdf": artifact,
+                              "status": "matched_records" if draft_matches and artifact["status"] == "current"
+                              else "unverified"}
+    return report

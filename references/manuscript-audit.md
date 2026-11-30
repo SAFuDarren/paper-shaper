@@ -1,8 +1,20 @@
 # Audit selected manuscript evidence
 
-Run the controller with `audit WORK --spec audit.json`. The controller reads the frozen R02 source inventory and research map, then compares the selected project files. Its JSON output reports each use and recorded fingerprint. With `--previous report.json`, it highlights changed or newly selected findings and removed use IDs. Keep specifications, reports and review references with the private project.
+Use `audit WORK --spec audit.json` for an established PaperShaper workflow. This mode reads the frozen R02 inventory and research map. Use `audit SOURCE_ROOT --existing --spec audit.json` to inspect an existing draft directly. Existing draft mode reads the declared files and writes no workflow state.
 
-The input is a JSON object with `"version": "1"` and a `uses` list. Each use has a unique `id`, a research-map `claim_id`, an `anchor`, and a `question` that identifies the semantic judgment for the author. An anchor has a project-relative POSIX `path`, a literal LaTeX `label`, and inclusive one-based `start` and `end` lines in that file. The range includes the label and relevant assertion. Use a plain source input. Macro definitions, verbatim markup and generated labels require a different review path in v1.
+The JSON input has `"version": "1"` and a `uses` list. Each use has a unique `id`, an `anchor` and a specific semantic `question`. Include `claim_id` when using a research map. An anchor has a project-relative POSIX `path` and either a literal LaTeX `label` with inclusive one-based `start` and `end` lines, or a unique single-line `quote` from an existing paragraph. Use a stable phrase within the paragraph for comparisons across revisions. Quote selectors return the surrounding blank-line-delimited passage. An optional per-use `context` list records additional manuscript anchors that change the interpretation. Use plain LaTeX source for selected passages.
+
+With `--previous report.json`, the audit prioritizes selected text and recorded dependencies that have changed. Original file hashes and current line numbers remain visible. A moved passage or an unrelated edit in the same TeX file leaves an unchanged review scope intact. An exact v1 author review still applies to its original locator. Review stored and rejected support decisions using the current report.
+
+## Existing draft and delivery records
+
+Existing draft mode adds `draft` with `entry` (the actual project-relative TeX entry point) and `role` (`working` or `frozen`, as established by the project). Supply `files` for any additional build inputs, such as bibliography, included sections and figures. The report hashes the entry, declared build inputs and selected TeX files to identify this source snapshot.
+
+To reuse research records, add `records` with project-relative `source_inventory` and `research_map` paths from the project. The audit checks their existing inventory binding. The `claim_decisions` view lists each selected claim's recorded scope, evidence status, use IDs and failed checks. Without research records, use the same command for a passage, number, figure or citation check.
+
+Use `check-edit SOURCE_ROOT --before OLD --after NEW --lines FIRST:LAST` to check the scope of an authorized local change. Obtain a source snapshot from the audit and run the project's existing build in a private output directory. If the source snapshot stays identical across that build, add `delivery` with that `source_sha256` plus a `pdf` containing `path` and `sha256` for the produced PDF. The audit matches the registered PDF to the declared source bytes. Build execution and dependency completeness come from the project build record. Keep the specification, reports and PDF in the private project.
+
+## Evidence checks
 
 An optional `number` names a hashed `source` passage and a `manuscript` field descriptor. A source passage has `path`, `sha256`, `start` and `end`. The numeric source passage is JSON with `metric`, `unit`, `context`, `value` and `tolerance`. Record the last two as bounded decimal strings. The manuscript descriptor repeats the metric, unit and context and identifies exactly one field with a literal `prefix` and `suffix`. Give each independent comparison a use ID.
 
