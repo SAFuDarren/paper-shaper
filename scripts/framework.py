@@ -18,6 +18,7 @@ import workflow_state as core
 import value_focus
 import provider_files
 import edit_scope
+import manuscript_audit
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -584,6 +585,34 @@ def plans_from(path, choices):
     return data["plans"]
 
 
+def audit_manuscript(state, work, args):
+    # Use the registered inventory even when a changed source made normal status fail.
+    node = get_node(state, "R02")
+    if node["status"] not in {"approved", "awaiting_review"}:
+        raise WorkflowError("audit needs an existing versioned R02 research delivery")
+    artifacts = {a["role"]: a for a in node["artifacts"]}
+    records, versions = [], {}
+    for role in ("source_inventory", "research_map"):
+        artifact = artifacts[role]
+        path = core.file_path(work, artifact["path"])
+        if core.digest(path) != artifact["sha256"]:
+            raise WorkflowError("stored research artifact changed: " + role)
+        records.append(load(path))
+        versions[role] = artifact["sha256"]
+    if records[1].get("inventory_sha256") != versions["source_inventory"]:
+        raise WorkflowError("research map refers to a different inventory")
+    report = manuscript_audit.audit(state["project_root"], *records, load(args.spec))
+    report["record_versions"] = versions
+    if args.previous:
+        previous = load(args.previous)
+        old = {row["id"]: row for row in previous["findings"]}
+        report["recheck"] = [{"id": row["id"], "locator": row["locator"]}
+                             for row in report["findings"]
+                             if old.get(row["id"]) != row or previous.get("record_versions") != versions]
+        report["removed_uses"] = sorted(old.keys() - {row["id"] for row in report["findings"]})
+    return report
+
+
 def relocation(state, work, args):
     candidate = copy.deepcopy(state)
     root = args.project_root.expanduser().resolve()
@@ -916,7 +945,7 @@ def mutate(state, work, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
@@ -925,6 +954,9 @@ def parser():
             s.add_argument("--max-chars", type=int, default=8000)
         if name == "start":
             s.add_argument("--edit-spec", type=Path)
+        if name == "audit":
+            s.add_argument("--spec", type=Path, required=True)
+            s.add_argument("--previous", type=Path)
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -992,7 +1024,7 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -1020,6 +1052,8 @@ def main():
                 state = load(work / "workflow-state.json")
                 if args.command == "relocate":
                     result = relocation(state, work, args)
+                elif args.command == "audit":
+                    result = audit_manuscript(state, work, args)
                 elif args.command == "check-edit":
                     result = edit_scope.check_files(work, args)
                 elif args.command == "status":

@@ -185,6 +185,20 @@ class FrameworkCLI(unittest.TestCase):
         (destination / "check.py").unlink()
         self.assertIn("check.py", self.cli("packet", ok=False)["error"])
 
+    def test_audit_uses_frozen_research_records_and_leaves_state_untouched(self):
+        self.deliver()
+        self.approve()
+        self.deliver()
+        state_path = self.work / "workflow-state.json"
+        before = state_path.read_bytes()
+        spec = self.work / "audit.json"
+        spec.write_text(json.dumps({"version": "1", "uses": [{"id": "S1", "claim_id": "C1",
+            "anchor": {"path": "fixture.tex", "label": "fixture", "start": 1, "end": 3},
+            "question": "Does the synthetic claim match?"}]}), encoding="utf-8")
+        finding = self.cli("audit", "--spec", str(spec))["findings"][0]
+        self.assertEqual(finding["status"], "mechanical_checks_complete")
+        self.assertEqual(state_path.read_bytes(), before)
+
     def test_value_focus_needs_explicit_selection_even_with_one_recommendation(self):
         self.deliver()
         self.approve()
