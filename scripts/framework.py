@@ -653,6 +653,29 @@ def audit_manuscript(state, work, args):
     return report
 
 
+def archived_receipt_errors(state, work):
+    seen = set()
+    for node in [*state["nodes"], *state.get("retired_nodes", [])]:
+        historical = [event.get("previous", {}) for event in node["history"]]
+        for record in [node, *historical]:
+            # Current validated artifacts are already checked by the normal controller.
+            if record is node and node in state["nodes"] and node["status"] in {"approved", "awaiting_review"}:
+                continue
+            for artifact in record.get("artifacts", []):
+                relative = artifact["path"]
+                identity = relative, artifact["sha256"]
+                if identity in seen:
+                    continue
+                seen.add(identity)
+                try:
+                    path = core.file_path(work, relative)
+                    matches = path.is_file() and core.digest(path) == artifact["sha256"]
+                except (OSError, ValueError):
+                    matches = False
+                if not matches:
+                    yield node["id"] + ": missing/changed archived receipt: " + relative
+
+
 def relocation(state, work, args):
     candidate = copy.deepcopy(state)
     root = args.project_root.expanduser().resolve()
@@ -693,6 +716,7 @@ def relocation(state, work, args):
             if not matches:
                 errors.append(node["id"] + ": missing/changed input: " + item["path"])
     errors.extend(checks(candidate, work))
+    errors.extend(archived_receipt_errors(candidate, work))
     errors = list(dict.fromkeys(errors))
     if args.apply and errors:
         raise WorkflowError("; ".join(errors))
@@ -828,7 +852,7 @@ def mutate(state, work, args):
         path = Path(args.path).expanduser()
         path = path.resolve() if path.is_absolute() else (root / path).resolve()
         try:
-            relative = str(path.relative_to(root.resolve()))
+            relative = path.relative_to(root.resolve()).as_posix()
         except ValueError:
             raise WorkflowError("material must be within the authorized project root") from None
         if not path.is_file() or ((args.start is None) != (args.end is None)):
@@ -923,9 +947,9 @@ def mutate(state, work, args):
             if scoped_edit and a["role"] == scoped_edit["role"] and sha256 != report["artifact_sha256"]:
                 shutil.rmtree(frozen)
                 raise WorkflowError("the bounded edit changed during submission; check the current bytes")
-            rows.append({"role": a["role"], "path": str(destination.relative_to(work)), "sha256": sha256})
+            rows.append({"role": a["role"], "path": destination.relative_to(work).as_posix(), "sha256": sha256})
         write(frozen / "result.json", result)
-        rows.append({"role": "result_record", "path": str((frozen / "result.json").relative_to(work)), "sha256": core.digest(frozen / "result.json")})
+        rows.append({"role": "result_record", "path": (frozen / "result.json").relative_to(work).as_posix(), "sha256": core.digest(frozen / "result.json")})
         node.update(status="awaiting_review", artifacts=rows, choices=result["choices"],
                     result_summary=result["summary"], self_check=check,
                     blocking_issues=result["blocking_issues"], open_items=result["open_items"])
