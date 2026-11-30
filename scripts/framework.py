@@ -19,6 +19,7 @@ import value_focus
 import provider_files
 import edit_scope
 import manuscript_audit
+import rebuttal_audit
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -945,7 +946,7 @@ def mutate(state, work, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
@@ -954,8 +955,9 @@ def parser():
             s.add_argument("--max-chars", type=int, default=8000)
         if name == "start":
             s.add_argument("--edit-spec", type=Path)
-        if name == "audit":
+        if name in {"audit", "audit-rebuttal"}:
             s.add_argument("--spec", type=Path, required=True)
+        if name == "audit":
             s.add_argument("--previous", type=Path)
         if name == "check-edit":
             s.add_argument("--before", required=True)
@@ -1024,7 +1026,7 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -1052,6 +1054,8 @@ def main():
                 state = load(work / "workflow-state.json")
                 if args.command == "relocate":
                     result = relocation(state, work, args)
+                elif args.command == "audit-rebuttal":
+                    result = rebuttal_audit.audit(state, work, load(args.spec))
                 elif args.command == "audit":
                     result = audit_manuscript(state, work, args)
                 elif args.command == "check-edit":
