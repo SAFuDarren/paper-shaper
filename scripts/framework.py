@@ -20,6 +20,7 @@ import provider_files
 import edit_scope
 import manuscript_audit
 import rebuttal_audit
+import planning_records
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -193,10 +194,20 @@ def author_focus(state, work):
 
 
 def research_delivery(state, work, stage, artifacts):
-    if state.get("research_contract") != "1" or stage not in {"R02", "R04"}:
+    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04"}:
         return
     from research_map import validate
     paths = {a["role"]: core.file_path(work, a["path"]) for a in artifacts}
+    files = manuscript_audit.Files(state["project_root"])
+    if stage == "R03":
+        if "venue_review" in paths:
+            approved = {a["role"]: a["sha256"] for a in nodes(state)["R01"]["artifacts"]}
+            version_ids = {"goal_brief": approved["goal_brief"],
+                           **{role: core.digest(paths[role]) for role in ("target_requirements", "exemplar_analysis")}}
+            research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
+                            if a["role"] == "research_map")
+            planning_records.venue_review(load(paths["venue_review"]), version_ids, load(research), files)
+        return
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
         mainlines = None
@@ -207,12 +218,20 @@ def research_delivery(state, work, stage, artifacts):
     report = validate(inventory, research, state["project_root"], mainlines)
     if state.get("value_contract") == "1" and stage == "R02":
         value_focus.validate(paths["value_analysis"], research)
+    if stage == "R02" and "prior_comparisons" in paths:
+        planning_records.comparisons(load(paths["prior_comparisons"]), load(research), core.digest(research), files)
     if stage == "R04" and state.get("value_contract") == "1":
-        value_focus.mainline_binding(load(mainlines), author_focus(state, work))
+        focus = author_focus(state, work)
+        value_focus.mainline_binding(load(mainlines), focus)
+        if "strengthening_plan" in paths:
+            planning_records.strengthening(load(paths["strengthening_plan"]), load(research),
+                                           core.digest(research), focus["sha256"])
     if not report["ok"]:
         raise WorkflowError("research records: " + "; ".join(report["errors"]))
     if stage == "R04":
-        declared = {o["id"] for o in load(mainlines)["options"]}
+        data = load(mainlines)
+        planning_records.narratives(data, load(research))
+        declared = {o["id"] for o in data["options"]}
         # Human selections must name the same concrete options that were checked.
         return declared
 
@@ -435,6 +454,20 @@ def related_texts(state, node):
             if n.get("status") == "approved"]
 
 
+def selected_narrative(state, work):
+    node = nodes(state)["R04"]
+    if node["status"] != "approved" or state.get("research_contract") != "1":
+        return None
+    artifact = next(a for a in node["artifacts"] if a["role"] == "mainline_options")
+    chosen = json.loads(node["decision_summary"])["mainline"]
+    option = next(o for o in load(core.file_path(work, artifact["path"]))["options"] if o["id"] == chosen)
+    plan = option.get("narrative")
+    if plan:
+        return {"option_id": chosen, "record": artifact,
+                "reader_path": [{key: beat[key] for key in ("id", "claim_id", "stance")}
+                                for beat in plan["reader_path"]]}
+
+
 def packet(state, work, max_chars=8000, request=None):
     status = route(state, work)
     if status["record_check"] != "PASS":
@@ -445,6 +478,8 @@ def packet(state, work, max_chars=8000, request=None):
     stage = node["round"]
     contract = copy.deepcopy(STAGES[stage])
     contract["outputs"] = required_outputs(state, stage)
+    if stage in {"R02", "R03", "R04"}:
+        contract["planning_records"] = "For requested comparisons, venue review, narrative or strengthening, see references/planning-records.md."
     if stage in {"R02", "R04"}:
         contract["research_records"] = "Read references/research-records.md only for this task; use scripts/research_map.py. New workflows require versioned source/claim/relationship records; existing workflows keep their recorded contract."
     inherited = []
@@ -485,6 +520,10 @@ def packet(state, work, max_chars=8000, request=None):
               "budget_chars": max_chars, "chars": 0}
     if focus:
         result["author_focus"] = focus
+    if stage in {"R05", "R06"}:
+        narrative = selected_narrative(state, work)
+        if narrative:
+            result["selected_narrative"] = narrative
     revision = revision_context(node)
     if revision:
         result["revision_context"] = revision
