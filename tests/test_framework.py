@@ -224,6 +224,21 @@ class FrameworkCLI(unittest.TestCase):
         self.assertEqual(finding["status"], "mechanical_checks_complete")
         self.assertEqual(state_path.read_bytes(), before)
 
+    def test_planning_providers_are_available_through_normal_stage_requests(self):
+        self.deliver()
+        self.approve()
+        self.cli("start")
+        request = self.cli("request", "--capability", "literature-search", "--goal", "Find closest fixture",
+                           "--output-role", "supporting_note", "--output", "notes/prior.json")
+        self.assertEqual(request["capabilities"][0]["capability"], "literature-search")
+        self.cli("reopen", "--node", "R02", "--reason", "Continue to the next fixture stage")
+        self.deliver()
+        self.approve()
+        self.cli("start")
+        request = self.cli("request", "--capability", "paper-review", "--goal", "Review organization",
+                           "--output-role", "supporting_note", "--output", "notes/organization.json")
+        self.assertEqual(request["capabilities"][0]["capability"], "paper-review")
+
     def test_selected_narrative_reaches_outline_and_section_packets(self):
         for _ in range(3):
             self.deliver()
