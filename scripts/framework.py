@@ -16,6 +16,7 @@ import uuid
 
 import workflow_state as core
 import value_focus
+import provider_files
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -363,29 +364,37 @@ def provider(state, capability):
     if not binding:
         return {"capability": capability, "binding": None,
                 "instruction": "use available tools directly, or discover and bind one provider; no automatic installation"}
-    entry = Path(binding["entry"])
+    entry = provider_files.location(state, capability, binding)
     available = entry.is_file()
     if binding["required"] and not available:
         raise WorkflowError("required skill unavailable: " + capability)
-    return {"capability": capability, **binding, "available": available,
-            "changed_since_binding": available and core.digest(entry) != binding["sha256"],
+    problems = provider_files.differences(entry, binding) if available else []
+    result = {"capability": capability, **binding, "entry": str(entry), "available": available,
+              "changed_since_binding": bool(problems),
             "entry_chars": len(entry.read_text(encoding="utf-8")) if available else None,
             "instruction": ("read this provider only when needed; return current-task outputs, never approve or run another pipeline"
                             if available else "optional provider unavailable; use available tools directly for this task")}
+    result["coverage"] = "entry_and_declared_resources" if binding.get("resources") else "entry_only"
+    if problems:
+        result["provider_differences"] = problems
+    return result
 
 
 def providers_for(state, node):
     if node["status"] == "working" and node["provider_context"]:
-        rows = node["provider_context"]
+        rows = copy.deepcopy(node["provider_context"])
         for row in rows:
             if row.get("entry"):
                 if row.get("available") is False and not row.get("required"):
                     # Absence was frozen at start; a later installation is not activated.
                     continue
-                entry = Path(row["entry"])
-                if not entry.is_file() or core.digest(entry) != row["sha256"]:
-                    raise WorkflowError("provider changed during task; reopen this node and rebind before restarting")
-        return copy.deepcopy(rows)
+                entry = provider_files.location(state, row["capability"], row)
+                problems = provider_files.differences(entry, row)
+                if problems:
+                    raise WorkflowError("provider changed during task; reopen this node and rebind: " + "; ".join(problems))
+                row["entry"] = str(entry)
+                row.setdefault("coverage", "entry_and_declared_resources" if row.get("resources") else "entry_only")
+        return rows
     return [provider(state, c) for c in active_caps(state, node["round"])]
 
 
@@ -570,8 +579,62 @@ def plans_from(path, choices):
     return data["plans"]
 
 
+def relocation(state, work, args):
+    candidate = copy.deepcopy(state)
+    root = args.project_root.expanduser().resolve()
+    candidate["project_root"] = str(root)
+    errors, warnings = [], []
+    if not root.is_dir():
+        errors.append("new project root is not a directory")
+    bindings = candidate["extensions"]["bindings"]
+    replacements = {}
+    for specification in args.provider:
+        name, separator, path = specification.partition("=")
+        if not separator or not path or name not in bindings or name in replacements:
+            errors.append("provider override needs a unique existing CAPABILITY=PATH")
+            continue
+        replacements[name] = Path(path).expanduser().resolve()
+    locations = candidate["extensions"].setdefault("provider_locations", {})
+    in_use = [(row["capability"], row) for node in candidate["nodes"] if node["status"] == "working"
+              for row in node["provider_context"] if row.get("entry") and row.get("available")]
+    for name, record in [*bindings.items(), *in_use]:
+        entry = replacements.get(name, provider_files.location(candidate, name, record))
+        if not entry.is_file() and not record["required"] and name not in replacements:
+            if (name, record) not in in_use:
+                warnings.append("optional provider unavailable: " + name)
+                continue
+        differences = provider_files.differences(entry, record)
+        errors.extend(name + ": " + problem for problem in differences)
+        if not differences and name in replacements:
+            locations.setdefault(name, {})[record["entry"]] = str(entry)
+    for node in candidate["nodes"]:
+        if node["status"] == "stale":
+            continue
+        for item in node["inputs"]:
+            try:
+                path = core.file_path(root, item["path"])
+                matches = path.is_file() and core.digest(path) == item["sha256"]
+            except (OSError, ValueError):
+                matches = False
+            if not matches:
+                errors.append(node["id"] + ": missing/changed input: " + item["path"])
+    errors.extend(checks(candidate, work))
+    errors = list(dict.fromkeys(errors))
+    if args.apply and errors:
+        raise WorkflowError("; ".join(errors))
+    if args.apply and candidate != state:
+        previous_root = state["project_root"]
+        state.update(candidate)
+        event(state, "relocated", previous_root=previous_root, project_root=str(root))
+    return {"record_check": "FAIL" if errors else "PASS", "project_root": str(root),
+            "applied": args.apply, "errors": errors, "warnings": sorted(set(warnings)),
+            "action": "restore matching inputs or reopen affected work" if errors else "resume through status or packet"}
+
+
 def mutate(state, work, args):
     command = args.command
+    if command == "relocate":
+        return relocation(state, work, args)
     if command == "reopen":
         if args.adopt_value_focus and (args.node != "R02" or state.get("research_contract") != "1"):
             raise WorkflowError("adopt value focus at R02 with research_contract 1; otherwise start a new work directory")
@@ -616,7 +679,7 @@ def mutate(state, work, args):
             raise WorkflowError("custom capability needs --stage to specify where it applies")
         state["extensions"]["bindings"][args.capability] = {
             "entry": str(entry), "sha256": core.digest(entry), "hint": args.hint,
-            "required": args.required}
+            "required": args.required, "resources": provider_files.pin(entry, args.resource)}
         if args.stage:
             extras = state["extensions"]["extra_capabilities"].setdefault(args.stage, [])
             if args.capability not in extras:
@@ -662,8 +725,9 @@ def mutate(state, work, args):
             for item in node["inputs"]:
                 item["sha256"] = core.digest(core.file_path(state["project_root"], item["path"]))
         current_providers = [provider(state, c) for c in active_caps(state, node["round"])]
-        if any(p.get("changed_since_binding") for p in current_providers):
-            raise WorkflowError("provider changed since binding; explicitly rebind before starting")
+        changes = [detail for row in current_providers for detail in row.get("provider_differences", [])]
+        if changes:
+            raise WorkflowError("provider changed since binding; explicitly rebind: " + "; ".join(changes))
         node["provider_context"], node["packet_budget"] = current_providers, args.max_chars
         node["status"] = "working"
         task = packet(state, work, args.max_chars)
@@ -823,7 +887,7 @@ def mutate(state, work, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
@@ -867,9 +931,14 @@ def parser():
         if name == "bind":
             s.add_argument("--capability", required=True)
             s.add_argument("--entry", required=True)
+            s.add_argument("--resource", action="append", default=[], help="relative provider file to freeze")
             s.add_argument("--hint", default="only the current task; no full pipeline or approval authority")
             s.add_argument("--stage", choices=[r for r in STAGES if re.fullmatch(r"R\d\d", r)])
             s.add_argument("--required", action="store_true")
+        if name == "relocate":
+            s.add_argument("--project-root", type=Path, required=True)
+            s.add_argument("--provider", action="append", default=[], help="repoint CAPABILITY=PATH")
+            s.add_argument("--apply", action="store_true")
         if name == "discover":
             s.add_argument("--capability")
             s.add_argument("--root", action="append", default=[])
@@ -885,13 +954,14 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
-                      "provider_versions": "bind before task; start freezes entry hashes; mid-task changes require reopen/rebind; prior approved outputs retain provenance",
+                      "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
+                      "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
@@ -901,16 +971,18 @@ def main():
             work = args.work.expanduser().resolve()
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve())
-            elif args.command in MUTATIONS:
+            elif args.command in MUTATIONS or (args.command == "relocate" and args.apply):
                 with locked(work):
                     state = load(work / "workflow-state.json")
                     result = mutate(state, work, args)
-                    if args.command != "reopen":
+                    if args.command not in {"reopen", "relocate"}:
                         ensure(state, work)
                     write(work / "workflow-state.json", state)
             else:
                 state = load(work / "workflow-state.json")
-                if args.command == "status":
+                if args.command == "relocate":
+                    result = relocation(state, work, args)
+                elif args.command == "status":
                     result = route(state, work)
                 elif args.command == "packet":
                     result = packet(state, work, args.max_chars)

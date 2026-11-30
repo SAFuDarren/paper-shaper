@@ -1,6 +1,7 @@
 """CLI integration tests using synthetic projects and explicitly fictional approvals."""
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -129,6 +130,59 @@ class FrameworkCLI(unittest.TestCase):
             self.assertEqual(self.cli("status")["current"], "R06:" + unit)
             self.deliver()
             self.approve()
+
+    def test_relocation_preserves_approved_records_and_resumes_at_the_new_root(self):
+        self.deliver()
+        self.approve()
+        self.deliver()
+        self.approve()
+        before = self.state()
+        root = self.root / "搬迁後"
+        root.mkdir()
+        shutil.copy2(self.root / "fixture.tex", root / "fixture.tex")
+        (self.root / "fixture.tex").unlink()
+        previous_work = self.work
+        self.work = root / "copied-work"
+        shutil.copytree(previous_work, self.work)
+        state_file = self.work / "workflow-state.json"
+        original = state_file.read_bytes()
+        self.cli("relocate", "--project-root", str(root))
+        self.assertEqual(state_file.read_bytes(), original)
+        self.cli("relocate", "--project-root", str(root), "--apply")
+        self.assertEqual(self.state()["nodes"], before["nodes"])
+        self.assertEqual(self.cli("packet")["node"], "R03")
+        relocated = state_file.read_bytes()
+        self.cli("relocate", "--project-root", str(root), "--apply")
+        self.assertEqual(state_file.read_bytes(), relocated)
+        (root / "fixture.tex").write_text("Different fixture", encoding="utf-8")
+        failed = self.cli("relocate", "--project-root", str(root), "--apply", ok=False)
+        self.assertIn("fixture.tex", failed["error"])
+        self.assertEqual(state_file.read_bytes(), relocated)
+
+    def test_declared_provider_resources_and_relocation_of_a_running_task(self):
+        origin = self.root / "origin"
+        origin.mkdir()
+        entry = origin / "SKILL.md"
+        entry.write_text("Synthetic provider", encoding="utf-8")
+        resource = origin / "check.py"
+        resource.write_text("pass", encoding="utf-8")
+        self.cli("bind", "--capability", "fixture", "--stage", "R01", "--entry", str(entry),
+                 "--resource", "check.py", "--required")
+        self.cli("start")
+        before = self.state()
+        (origin / "unrelated.txt").write_text("Unused", encoding="utf-8")
+        self.cli("packet")
+        destination = self.root / "新"
+        origin.rename(destination)
+        args = ["--project-root", str(self.root), "--provider", "fixture=" + str(destination / "SKILL.md")]
+        self.cli("relocate", *args, "--apply")
+        self.assertEqual(self.state()["nodes"], before["nodes"])
+        packet = self.cli("packet")
+        self.assertEqual(next(row for row in packet["capabilities"] if row["capability"] == "fixture")["entry"], str(destination / "SKILL.md"))
+        (destination / "check.py").write_text("changed", encoding="utf-8")
+        self.assertIn("check.py", self.cli("packet", ok=False)["error"])
+        (destination / "check.py").unlink()
+        self.assertIn("check.py", self.cli("packet", ok=False)["error"])
 
     def test_value_focus_needs_explicit_selection_even_with_one_recommendation(self):
         self.deliver()
