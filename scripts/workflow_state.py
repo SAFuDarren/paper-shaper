@@ -88,6 +88,8 @@ def snapshot(state, node_id, stack=None):
             "self_check", "blocking_issues", "open_items", "decision_summary", "choices",
             "result_summary", "context_materials", "provider_context", "packet_budget"]
     payload = {k: node.get(k) for k in keys}
+    if node.get("bounded_edit"):
+        payload["bounded_edit"] = node["bounded_edit"]
     if "research_contract" in state:
         payload["research_contract"] = state["research_contract"]
     if node["round"] == "R02" and "value_contract" in state:

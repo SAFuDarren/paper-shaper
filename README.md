@@ -167,6 +167,12 @@ To resume after moving a project, copy the project and the existing work directo
 
 The controller maintains registered records, versions and workflow order. AI provides analysis; the author reviews the research and expression. The host manages the model and session context, and the author decides when to publish or submit. See [validation notes](docs/validation.md) for the exact checks.
 
+## Check an explicitly bounded manuscript revision
+
+Use `check-edit WORK --before OLD --after NEW` with work-relative paths. The optional `--lines FIRST:LAST` may repeat and restricts changes to baseline lines. Whole-file `--require-text` and `--forbid-text` retain their scope. To check wording inside an exact pair of unique marker lines, supply `--target-begin`, `--target-end`, and `--target-require-text` or `--target-forbid-text`.
+
+For a writing or manuscript delivery, pass `--edit-spec` to `start` when the author specifies the bounds. The JSON contains `version: "1"`, `node` for the approved baseline, its `role` and `sha256`, unique whole-line `begin` and `end` markers, and optional `require` and `forbid` arrays. The same role must be submitted. The review packet includes the diff locations and both file fingerprints.
+
 ## Development
 
 ```sh
