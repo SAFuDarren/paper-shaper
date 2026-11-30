@@ -623,6 +623,44 @@ class FrameworkCLI(unittest.TestCase):
         self.approve()
         self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
 
+    def test_rebuttal_audit_links_comment_response_and_frozen_change(self):
+        self.baseline()
+        self.finish_plans()
+        self.cli("authorize", "--unit", "intro", "--method", "bounded_ai_draft",
+                 "--message-ref", "test-fixture-only", "--quote", QUOTE)
+        self.deliver()
+        self.approve()
+        baseline = self.deliver(manuscript="Fixtures\nOld explanation\nEnd\n")
+        self.approve()
+        self.cli("reopen", "--node", "R08", "--reason", "Synthetic reviewer feedback")
+        target = self.deliver(manuscript="Fixtures\nExpanded explanation\nEnd\n")
+        delivery_id = target["delivery_id"]
+        spec = {"version": "1", "baseline_delivery_id": baseline["delivery_id"], "target_delivery_id": delivery_id}
+        spec["comments"] = [
+            {"id": "A1", "comment": "Explain this fixture", "response": "We expanded the explanation.",
+             "kind": "change", "target_delivery_id": delivery_id, "change": {"before": [2, 2], "after": [2, 2]}},
+            {"id": "A2", "comment": "Use a new fixture", "response": "We kept the existing fixture for consistency.",
+             "kind": "explanation", "target_delivery_id": delivery_id},
+            {"id": "A3", "comment": "Revise the title", "response": "We revised it.",
+             "kind": "change", "target_delivery_id": delivery_id, "change": {"before": [1, 1], "after": [1, 1]}},
+            {"id": "A4", "comment": "Check terminology", "response": "We plan to verify the term.",
+             "kind": "follow_up", "target_delivery_id": delivery_id, "next_action": "Check the glossary"},
+        ]
+        path = self.work / "rebuttal.json"
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        report = self.cli("audit-rebuttal", "--spec", str(path))
+        self.assertEqual([row["status"] for row in report["comments"]],
+                         ["needs_author_review", "needs_author_review", "unverified", "open"])
+        self.assertEqual(report["comments"][0]["evidence"]["after"]["text"], "Expanded explanation")
+        spec["comments"][0]["author_decision"] = {"review_sha256": report["comments"][0]["review_sha256"],
+                                                  "decision": "resolved", "message_ref": "fixture", "quote": QUOTE}
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.assertEqual(self.cli("audit-rebuttal", "--spec", str(path))["summary"], {"resolved": 1, "open": 3})
+        self.approve()
+        self.cli("reopen", "--node", "R08", "--reason", "Synthetic new delivery")
+        self.assertTrue(all(row["status"] == "recheck"
+                            for row in self.cli("audit-rebuttal", "--spec", str(path))["comments"]))
+
     def test_bounded_edit_checks_the_approved_baseline_and_the_delivered_passage(self):
         self.baseline()
         self.finish_plans()
