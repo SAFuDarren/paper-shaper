@@ -66,7 +66,7 @@ class FrameworkCLI(unittest.TestCase):
         research_map.save(mapped, data)
         return {"source_inventory": inventory, "research_map": mapped}
 
-    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None):
+    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None):
         self.cli("start")
         value = self.cli("form")
         value["summary"] = "Synthetic research fixture for " + value["node"]
@@ -103,6 +103,10 @@ class FrameworkCLI(unittest.TestCase):
                     data["author_focus_sha256"] = focus["sha256"]
                     for option in data["options"]:
                         option["focus_ids"] = [c["id"] for c in focus["selected"]]
+                if narrative is not None:
+                    for option in data["options"]:
+                        option["narrative"] = {**narrative, "reader_path": [
+                            {**beat, "evidence": [ref]} for beat in narrative["reader_path"]]}
                 research_map.save(path, data)
             elif row["role"] == "unit_plan":
                 path = path.with_suffix(".json")
@@ -198,6 +202,23 @@ class FrameworkCLI(unittest.TestCase):
         finding = self.cli("audit", "--spec", str(spec))["findings"][0]
         self.assertEqual(finding["status"], "mechanical_checks_complete")
         self.assertEqual(state_path.read_bytes(), before)
+
+    def test_selected_narrative_reaches_outline_and_section_packets(self):
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        narrative = {"opening": "What can this fixture demonstrate?", "reader_payoff": "A synthetic example",
+                     "tradeoff": "Explain the small example first.",
+                     "reader_path": [{"id": "B1", "claim_id": "C1", "stance": "establish", "section": "Introduction",
+                                      "role": "Show result", "transition": "From question to example",
+                                      "reader_gain": "Recognize synthetic scope", "assumptions": [], "step_ids": []}]}
+        self.deliver(narrative=narrative)
+        self.approve()
+        selected = self.cli("packet")["selected_narrative"]
+        self.assertEqual(selected["reader_path"], [{"id": "B1", "claim_id": "C1", "stance": "establish"}])
+        self.deliver()
+        self.approve()
+        self.assertEqual(self.cli("packet")["selected_narrative"], selected)
 
     def test_value_focus_needs_explicit_selection_even_with_one_recommendation(self):
         self.deliver()
