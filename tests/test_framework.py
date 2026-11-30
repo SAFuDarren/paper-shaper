@@ -37,9 +37,11 @@ class FrameworkCLI(unittest.TestCase):
         return json.loads((self.work / "workflow-state.json").read_text(encoding="utf-8"))
 
     def approve(self, selection=None, ok=True):
-        if selection is None and ok and self.state().get("value_contract") and self.cli("status").get("current") == "R02":
+        current = self.cli("status")
+        if selection is None and ok and self.state().get("value_contract") and current.get("current") == "R02":
             selection = {"value_focus": {"selected": ["A"], "reason": "Synthetic fixture priority only"}}
-        args = ["--decision", "approve", "--message-ref", "test-fixture-only", "--quote", QUOTE]
+        args = ["--decision", "approve", "--message-ref", "test-fixture-only", "--quote", QUOTE,
+                "--delivery-id", current["delivery_id"]]
         if selection is not None:
             path = self.work / "test-selection.json"
             path.write_text(json.dumps(selection))
@@ -256,10 +258,72 @@ class FrameworkCLI(unittest.TestCase):
         self.assertIsNone(self.state()["nodes"][0]["approval"])
         self.assertEqual(self.cli("packet")["action"], "wait_for_human_review")
 
+    def review_files(self):
+        paths = [self.work / "workflow-state.json"]
+        paths.extend(path for path in (self.work / "receipts").rglob("*") if path.is_file())
+        return {path.relative_to(self.work): path.read_bytes() for path in paths}
+
+    def test_review_targets_exact_delivery_and_rejects_replayed_response(self):
+        first = self.deliver()
+        original_id = first["delivery_id"]
+        self.assertEqual(self.cli("status")["delivery_id"], original_id)
+        waiting = self.cli("packet")
+        self.assertEqual(waiting["delivery_id"], original_id)
+        self.assertEqual(waiting["artifacts"], first["artifacts"])
+        message = ("--message-ref", "synthetic-a", "--quote", "Synthetic decision on delivery A.")
+        self.cli("review", "--delivery-id", original_id, "--decision", "revise", *message)
+
+        second = self.deliver(multiple=True)
+        current_id = second["delivery_id"]
+        self.assertNotEqual(original_id, current_id)
+        before = self.review_files()
+        for decision in ("approve", "revise"):
+            result = self.cli("review", "--delivery-id", original_id, "--decision", decision, *message, ok=False)
+            self.assertIn("does not match", result["error"])
+            self.assertEqual(self.review_files(), before)
+        result = self.cli("review", "--decision", "approve", *message, ok=False)
+        self.assertIn("--delivery-id", result["error"])
+        self.assertEqual(self.review_files(), before)
+
+        choice = self.work / "synthetic-selection.json"
+        choice.write_text(json.dumps({"goal": "B"}), encoding="utf-8")
+        response = ("--delivery-id", current_id, "--decision", "approve",
+                    "--message-ref", "synthetic-b", "--quote", QUOTE, "--selection-file", str(choice))
+        self.assertEqual(self.cli("review", *response)["approved"], "R01")
+        self.assertEqual(self.state()["nodes"][0]["approval"]["delivery_id"], current_id)
+        self.deliver()
+        before = self.review_files()
+        result = self.cli("review", *response, ok=False)
+        self.assertIn("does not match", result["error"])
+        self.assertEqual(self.review_files(), before)
+
+    def test_identical_contents_resubmitted_get_a_distinct_delivery_id(self):
+        first = self.deliver()
+        self.cli("review", "--delivery-id", first["delivery_id"], "--decision", "revise",
+                 "--message-ref", "synthetic-revision", "--quote", "Synthetic request to resubmit.")
+        second = self.deliver()
+        self.assertEqual([item["sha256"] for item in first["artifacts"]],
+                         [item["sha256"] for item in second["artifacts"]])
+        self.assertNotEqual(first["delivery_id"], second["delivery_id"])
+
+    def test_existing_awaiting_delivery_can_be_reviewed_after_reopening_the_session(self):
+        delivery = self.deliver()
+        state_path = self.work / "workflow-state.json"
+        prior_state = self.state()
+        for event in prior_state["events"]:
+            event.pop("delivery_id", None)
+        state_path.write_text(json.dumps(prior_state), encoding="utf-8")
+        before = self.review_files()
+        waiting = self.cli("packet")
+        self.assertEqual(waiting["delivery_id"], delivery["delivery_id"])
+        self.assertEqual(self.review_files(), before)
+        self.assertEqual(self.approve()["approved"], "R01")
+
     def test_revision_request_and_previous_delivery_survive_restart(self):
         first = self.deliver()
         quote = "Synthetic revision: compare the two target audiences before recommending one."
-        self.cli("review", "--decision", "revise", "--message-ref", "synthetic-revision-1", "--quote", quote)
+        self.cli("review", "--decision", "revise", "--delivery-id", first["delivery_id"],
+                 "--message-ref", "synthetic-revision-1", "--quote", quote)
         for restarted in [False, True]:
             if restarted:
                 self.cli("start")
@@ -493,7 +557,8 @@ class FrameworkCLI(unittest.TestCase):
     def test_revision_returns_to_same_round_with_new_version(self):
         delivery = self.deliver()
         old = [self.work / a["path"] for a in delivery["artifacts"]]
-        self.cli("review", "--decision", "revise", "--message-ref", "test-fixture-only", "--quote", "Synthetic revision request")
+        self.cli("review", "--decision", "revise", "--delivery-id", delivery["delivery_id"],
+                 "--message-ref", "test-fixture-only", "--quote", "Synthetic revision request")
         self.deliver()
         self.assertEqual(self.state()["nodes"][0]["revision"], 2)
         self.assertTrue(all(p.exists() for p in old))
@@ -603,10 +668,11 @@ class FrameworkCLI(unittest.TestCase):
         self.assertEqual(packet["materials"][0]["content"], "1: 论文证据")
 
     def test_blank_review_provenance_cannot_advance_or_change_state(self):
-        self.deliver()
+        delivery = self.deliver()
         before = (self.work / "workflow-state.json").read_bytes()
         for decision in ["approve", "revise"]:
-            self.cli("review", "--decision", decision, "--message-ref", "  ", "--quote", "\t", ok=False)
+            self.cli("review", "--decision", decision, "--delivery-id", delivery["delivery_id"],
+                     "--message-ref", "  ", "--quote", "\t", ok=False)
             self.assertEqual((self.work / "workflow-state.json").read_bytes(), before)
 
     def test_architecture_reopen_revokes_authority_even_for_reused_unit_id(self):
@@ -693,11 +759,11 @@ class FrameworkCLI(unittest.TestCase):
         self.assertFalse(work.exists())
 
     def test_bom_selection_file_is_accepted(self):
-        self.deliver(multiple=True)
+        delivery = self.deliver(multiple=True)
         selection = self.work / "selection.json"
         selection.write_text(json.dumps({"goal": "B"}), encoding="utf-8-sig")
-        result = self.cli("review", "--decision", "approve", "--message-ref", "test-fixture-only",
-                          "--quote", QUOTE, "--selection-file", str(selection))
+        result = self.cli("review", "--decision", "approve", "--delivery-id", delivery["delivery_id"],
+                          "--message-ref", "test-fixture-only", "--quote", QUOTE, "--selection-file", str(selection))
         self.assertEqual(result["selection"], {"goal": "B"})
 
     def test_bom_unit_plan_is_accepted_and_its_order_preserved(self):

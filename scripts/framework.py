@@ -296,6 +296,12 @@ def ensure(state, work):
         raise WorkflowError("; ".join(errors))
 
 
+def review_delivery(state, node):
+    return {"delivery_id": core.snapshot(state, node["id"]),
+            "summary": node["result_summary"], "artifacts": node["artifacts"],
+            "choices": node["choices"], "human_review": STAGES[node["round"]]["human_review"]}
+
+
 def route(state, work):
     errors = checks(state, work)
     if errors:
@@ -313,9 +319,12 @@ def route(state, work):
         action = "wait_for_human_review"
     elif nid.startswith("R07:") and node["unit"] not in (state.get("writing_authority") or {}):
         action = "needs_explicit_unit_writing_authority"
-    return {"record_check": "PASS", "mode": state["mode"], "current": nid,
-            "status": node["status"], "action": action,
-            "open_items": node["open_items"], "blocking_issues": node["blocking_issues"]}
+    result = {"record_check": "PASS", "mode": state["mode"], "current": nid,
+              "status": node["status"], "action": action,
+              "open_items": node["open_items"], "blocking_issues": node["blocking_issues"]}
+    if node["status"] == "awaiting_review":
+        result.update(review_delivery(state, node))
+    return result
 
 
 def skill_roots(extra=()):
@@ -759,21 +768,25 @@ def mutate(state, work, args):
                     result_summary=result["summary"], self_check=check,
                     blocking_issues=result["blocking_issues"], open_items=result["open_items"])
         ensure(state, work)
-        event(state, "submitted", nid, revision=node["revision"])
-        return {"node": nid, "status": "awaiting_review", "summary": node["result_summary"],
-                "artifacts": rows, "human_review": STAGES[node["round"]]["human_review"],
-                "choices": node["choices"], "blocking_issues": node["blocking_issues"],
-                "open_items": node["open_items"], "next": "wait_for_human_review"}
+        delivery = review_delivery(state, node)
+        event(state, "submitted", nid, revision=node["revision"], delivery_id=delivery["delivery_id"])
+        return {"node": nid, "status": "awaiting_review", **delivery,
+                "blocking_issues": node["blocking_issues"], "open_items": node["open_items"],
+                "next": "wait_for_human_review"}
     if command == "review":
         if node["status"] != "awaiting_review":
             raise WorkflowError("human review must refer to a concrete awaiting-review delivery")
+        if not core.nonempty(args.delivery_id):
+            raise WorkflowError("review needs --delivery-id from the delivery shown to the author")
+        if args.delivery_id != core.snapshot(state, nid):
+            raise WorkflowError("delivery ID does not match the awaiting-review delivery; confirm the intended version")
         if args.decision == "revise":
             node["history"].append({"event": "revision_requested", "message_ref": args.message_ref,
-                                    "user_quote": args.quote,
+                                    "user_quote": args.quote, "delivery_id": args.delivery_id,
                                     "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
             node["status"] = "revision_requested"
-            event(state, "revise", nid, message_ref=args.message_ref)
-            return {"node": nid, "status": "revision_requested"}
+            event(state, "revise", nid, message_ref=args.message_ref, delivery_id=args.delivery_id)
+            return {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
         if node["blocking_issues"]:
             raise WorkflowError("resolve blockers or explicitly revise the delivery scope before approval")
         given = load(args.selection_file) if args.selection_file else {}
@@ -797,10 +810,12 @@ def mutate(state, work, args):
         node["decision_summary"] = json.dumps(chosen, ensure_ascii=False, sort_keys=True)
         node["status"] = "approved"
         node["approval"] = {"actor": "user", "message_ref": args.message_ref, "user_quote": args.quote,
-                             "scope": nid, "snapshot_sha256": core.snapshot(state, nid)}
-        event(state, "approved", nid, message_ref=args.message_ref, selection=chosen)
+                             "scope": nid, "delivery_id": args.delivery_id,
+                             "snapshot_sha256": core.snapshot(state, nid)}
+        event(state, "approved", nid, message_ref=args.message_ref, selection=chosen,
+              delivery_id=args.delivery_id)
         ensure(state, work)
-        return {"approved": nid, "selection": chosen, "next": route(state, work),
+        return {"approved": nid, "delivery_id": args.delivery_id, "selection": chosen, "next": route(state, work),
                 "note": "Record consistency only; actual human authorization must exist."}
     raise WorkflowError("unknown mutation")
 
@@ -840,6 +855,7 @@ def parser():
             s.add_argument("--quote", required=True)
         if name == "review":
             s.add_argument("--decision", choices=["approve", "revise"], required=True)
+            s.add_argument("--delivery-id", help="required identifier from the delivery shown to the author")
             s.add_argument("--selection-file", type=Path)
         if name == "reopen":
             s.add_argument("--node", required=True)
@@ -871,7 +887,7 @@ def main():
         elif args.command == "help":
             result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
-                      "review": "approve only after a real human message; ambiguous choices and R02 value_focus (even one option) need selection-file; preserve supplied reason",
+                      "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
