@@ -164,6 +164,27 @@ class FrameworkCLI(unittest.TestCase):
         self.assertIn("fixture.tex", failed["error"])
         self.assertEqual(state_file.read_bytes(), relocated)
 
+    def test_relocation_checks_archived_receipts_and_legacy_portable_paths(self):
+        delivered = self.deliver()
+        self.approve()
+        self.cli("reopen", "--node", "R01", "--reason", "Synthetic fixture")
+        self.deliver()
+        self.approve()
+        archived = next(a for a in delivered["artifacts"] if a["role"] == "goal_brief")
+        path = self.work / archived["path"]
+        snapshot = self.state()
+        history = snapshot["nodes"][0]["history"][0]["previous"]
+        archived_in_state = next(a for a in history["artifacts"] if a["role"] == "goal_brief")
+        archived_in_state["path"] = archived_in_state["path"].replace("/", "\\")
+        state_file = self.work / "workflow-state.json"
+        state_file.write_text(json.dumps(snapshot), encoding="utf-8")
+        self.cli("relocate", "--project-root", str(self.root))
+        path.unlink()
+        before = state_file.read_bytes()
+        result = self.cli("relocate", "--project-root", str(self.root), "--apply", ok=False)
+        self.assertIn("missing/changed archived receipt", result["error"])
+        self.assertEqual(state_file.read_bytes(), before)
+
     def test_declared_provider_resources_and_relocation_of_a_running_task(self):
         origin = self.root / "origin"
         origin.mkdir()
@@ -202,6 +223,21 @@ class FrameworkCLI(unittest.TestCase):
         finding = self.cli("audit", "--spec", str(spec))["findings"][0]
         self.assertEqual(finding["status"], "mechanical_checks_complete")
         self.assertEqual(state_path.read_bytes(), before)
+
+    def test_planning_providers_are_available_through_normal_stage_requests(self):
+        self.deliver()
+        self.approve()
+        self.cli("start")
+        request = self.cli("request", "--capability", "literature-search", "--goal", "Find closest fixture",
+                           "--output-role", "supporting_note", "--output", "notes/prior.json")
+        self.assertEqual(request["capabilities"][0]["capability"], "literature-search")
+        self.cli("reopen", "--node", "R02", "--reason", "Continue to the next fixture stage")
+        self.deliver()
+        self.approve()
+        self.cli("start")
+        request = self.cli("request", "--capability", "paper-review", "--goal", "Review organization",
+                           "--output-role", "supporting_note", "--output", "notes/organization.json")
+        self.assertEqual(request["capabilities"][0]["capability"], "paper-review")
 
     def test_selected_narrative_reaches_outline_and_section_packets(self):
         for _ in range(3):

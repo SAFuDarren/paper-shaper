@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import sys
 
 
@@ -107,10 +107,13 @@ def snapshot(state, node_id, stack=None):
 
 def file_path(base, value):
     path = Path(value)
-    if path.is_absolute():
+    if path.is_absolute() or PureWindowsPath(path).drive:
         raise ValueError("state file paths must be relative to the paper work directory")
     root = Path(base).resolve()
     resolved = (root / path).resolve()
+    if "\\" in str(path) and not resolved.exists():
+        # Pre-portability Windows receipts stored native separators in hashed records.
+        resolved = root.joinpath(*PureWindowsPath(path).parts).resolve()
     try:
         resolved.relative_to(root)
     except ValueError:

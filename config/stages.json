@@ -58,7 +58,8 @@
     "human_review": "先核成果理解，再明确选择价值重点；AI推荐不作为默认选择。",
     "capabilities": [
       "project-reading",
-      "citation-verification"
+      "citation-verification",
+      "literature-search"
     ],
     "inherit": [
       "R01"
@@ -91,7 +92,8 @@
     "human_review": "决定采用哪些原则和范例做法，硬要求不可因偏好改记为满足。",
     "capabilities": [
       "literature-search",
-      "paper-reading"
+      "paper-reading",
+      "paper-review"
     ],
     "inherit": [
       "R01",
