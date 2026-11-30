@@ -17,6 +17,7 @@ import uuid
 import workflow_state as core
 import value_focus
 import provider_files
+import edit_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -298,7 +299,9 @@ def ensure(state, work):
 
 
 def review_delivery(state, node):
-    return {"delivery_id": core.snapshot(state, node["id"]),
+    report = node["self_check"].get("bounded_edit")
+    return {**({"bounded_edit": report} if report else {}),
+            "delivery_id": core.snapshot(state, node["id"]),
             "summary": node["result_summary"], "artifacts": node["artifacts"],
             "choices": node["choices"], "human_review": STAGES[node["round"]]["human_review"]}
 
@@ -486,6 +489,8 @@ def packet(state, work, max_chars=8000, request=None):
     related = related_texts(state, node)
     if related:
         result["related_texts"] = related
+    if node.get("bounded_edit"):
+        result["bounded_edit"] = node["bounded_edit"]
     if stage == "R07":
         result["writing_authority"] = state["writing_authority"][node["unit"]]
     optional = []
@@ -724,6 +729,18 @@ def mutate(state, work, args):
                 material["sha256"] = core.digest(core.file_path(state["project_root"], material["path"]))
             for item in node["inputs"]:
                 item["sha256"] = core.digest(core.file_path(state["project_root"], item["path"]))
+        if args.edit_spec:
+            spec = load(args.edit_spec)
+            if node["round"] not in {"R07", "R08"} or spec.get("version") != "1":
+                raise WorkflowError("edit spec v1 is for a writing or final manuscript delivery")
+            role = "manuscript" if node["round"] == "R08" else "text_or_feedback"
+            if spec.get("role") != role:
+                raise WorkflowError("edit spec must target this stage's manuscript role")
+            node["bounded_edit"] = spec
+        spec = node.get("bounded_edit")
+        if spec:
+            baseline = edit_scope.approved_baseline(state, work, spec)
+            edit_scope.scoped(baseline, baseline, spec, spec["sha256"])
         current_providers = [provider(state, c) for c in active_caps(state, node["round"])]
         changes = [detail for row in current_providers for detail in row.get("provider_differences", [])]
         if changes:
@@ -805,6 +822,14 @@ def mutate(state, work, args):
         sources = [(a, core.file_path(work, a["path"])) for a in artifacts]
         if any(not p.is_file() for _, p in sources):
             raise WorkflowError("all artifacts must exist before submission")
+        scoped_edit = node.get("bounded_edit")
+        if scoped_edit:
+            baseline = edit_scope.approved_baseline(state, work, scoped_edit)
+            target = next(p for a, p in sources if a["role"] == scoped_edit["role"])
+            report = edit_scope.scoped(baseline, target, scoped_edit, scoped_edit["sha256"])
+            if report["failures"]:
+                raise WorkflowError("bounded edit failed: " + json.dumps(report, ensure_ascii=False))
+            check["bounded_edit"] = report
         options = research_delivery(state, work, node["round"], artifacts)
         if node["round"] == "R02" and state.get("value_contract") == "1":
             value_choices(result["choices"], work, artifacts)
@@ -825,7 +850,11 @@ def mutate(state, work, args):
                 raise WorkflowError("invalid artifact role")
             destination = frozen / (a["role"] + source.suffix)
             shutil.copy2(source, destination)
-            rows.append({"role": a["role"], "path": str(destination.relative_to(work)), "sha256": core.digest(destination)})
+            sha256 = core.digest(destination)
+            if scoped_edit and a["role"] == scoped_edit["role"] and sha256 != report["artifact_sha256"]:
+                shutil.rmtree(frozen)
+                raise WorkflowError("the bounded edit changed during submission; check the current bytes")
+            rows.append({"role": a["role"], "path": str(destination.relative_to(work)), "sha256": sha256})
         write(frozen / "result.json", result)
         rows.append({"role": "result_record", "path": str((frozen / "result.json").relative_to(work)), "sha256": core.digest(frozen / "result.json")})
         node.update(status="awaiting_review", artifacts=rows, choices=result["choices"],
@@ -887,13 +916,22 @@ def mutate(state, work, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
         if name in {"packet", "start", "request"}:
             s.add_argument("--max-chars", type=int, default=8000)
+        if name == "start":
+            s.add_argument("--edit-spec", type=Path)
+        if name == "check-edit":
+            s.add_argument("--before", required=True)
+            s.add_argument("--after", required=True)
+            for option in ("lines", "require-text", "forbid-text", "target-require-text", "target-forbid-text"):
+                s.add_argument("--" + option, action="append", default=[])
+            s.add_argument("--target-begin")
+            s.add_argument("--target-end")
         if name == "request":
             s.add_argument("--capability", required=True)
             s.add_argument("--goal", required=True)
@@ -954,7 +992,7 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -982,6 +1020,8 @@ def main():
                 state = load(work / "workflow-state.json")
                 if args.command == "relocate":
                     result = relocation(state, work, args)
+                elif args.command == "check-edit":
+                    result = edit_scope.check_files(work, args)
                 elif args.command == "status":
                     result = route(state, work)
                 elif args.command == "packet":

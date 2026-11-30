@@ -66,7 +66,7 @@ class FrameworkCLI(unittest.TestCase):
         research_map.save(mapped, data)
         return {"source_inventory": inventory, "research_map": mapped}
 
-    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8"):
+    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None):
         self.cli("start")
         value = self.cli("form")
         value["summary"] = "Synthetic research fixture for " + value["node"]
@@ -113,7 +113,8 @@ class FrameworkCLI(unittest.TestCase):
                     data = {"plans": plans}
                 path.write_text(json.dumps(data), encoding=plan_encoding)
             else:
-                path.write_text("Synthetic artifact " + row["role"])
+                text = manuscript if row["role"] == "manuscript" and manuscript else "Synthetic artifact " + row["role"]
+                path.write_text(text, encoding="utf-8")
             row["path"] = str(path.relative_to(self.work))
         manifest = self.work / "test-result.json"
         manifest.write_text(json.dumps(value))
@@ -607,6 +608,46 @@ class FrameworkCLI(unittest.TestCase):
         self.deliver()
         self.approve()
         self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
+
+    def test_bounded_edit_checks_the_approved_baseline_and_the_delivered_passage(self):
+        self.baseline()
+        self.finish_plans()
+        self.cli("authorize", "--unit", "intro", "--method", "bounded_ai_draft",
+                 "--message-ref", "test-fixture-only", "--quote", QUOTE)
+        self.deliver()
+        self.approve()
+        original = "begin target\nOld result\nend target\nRequired wording\n"
+        delivered = self.deliver(manuscript=original)
+        artifact = next(a for a in delivered["artifacts"] if a["role"] == "manuscript")
+        self.approve()
+        self.cli("reopen", "--node", "R08", "--reason", "Synthetic scoped edit")
+        spec = self.work / "bounded.json"
+        controls = {"version": "1", "node": "R08", "role": "manuscript", "sha256": artifact["sha256"],
+                    "begin": "begin target", "end": "end target", "require": ["Required wording"]}
+        spec.write_text(json.dumps({**controls, "sha256": "0" * 64}), encoding="utf-8")
+        self.assertIn("approved artifact", self.cli("start", "--edit-spec", str(spec), ok=False)["error"])
+        spec.write_text(json.dumps(controls), encoding="utf-8")
+        self.cli("start", "--edit-spec", str(spec))
+        manifest = self.work / "test-result.json"
+        revised = self.work / "drafts/R08-manuscript.txt"
+        state_path = self.work / "workflow-state.json"
+        before = state_path.read_bytes()
+        cases = [(original, "missing_text"),
+                 ("begin target\nRequired wording\nend target\nRewritten outside\n", "edit_outside_target"),
+                 ("begin target\nbegin target\nRequired wording\nend target\nRequired wording\n", "exactly once")]
+        for text, error in cases:
+            revised.write_text(text, encoding="utf-8")
+            self.assertIn(error, self.cli("submit", "--result", str(manifest), ok=False)["error"])
+            self.assertEqual(state_path.read_bytes(), before)
+        revised.write_text(original.replace("Old result", "Required wording"), encoding="utf-8")
+        result = self.cli("submit", "--result", str(manifest))
+        check = result["bounded_edit"]
+        self.assertEqual(check["baseline_sha256"], artifact["sha256"])
+        self.assertEqual(check["artifact_sha256"], next(a["sha256"] for a in result["artifacts"]
+                                                       if a["role"] == "manuscript"))
+        self.assertFalse(check["failures"])
+        self.cli("check-edit", "--before", artifact["path"], "--after", "drafts/R08-manuscript.txt",
+                 "--lines", "2:2", "--require-text", "Required wording")
 
     def test_revision_returns_to_same_round_with_new_version(self):
         delivery = self.deliver()
