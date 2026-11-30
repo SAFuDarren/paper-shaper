@@ -467,10 +467,14 @@ class FrameworkCLI(unittest.TestCase):
                 research_map.save(path, data)
                 self.assertIn("unknown venue profile", raw_cli(command, *args, ok=False)["error"])
                 selected["venue_profile_id"] = "theory"
-                selected["assessment"]["contribution"]["closest_comparison_id"] = "missing"
+                contribution = selected["assessment"]["contribution"]
+                del contribution["closest_comparison_id"]
+                research_map.save(path, data)
+                self.assertIn("closest_comparison_id", raw_cli(command, *args, ok=False)["error"])
+                contribution["closest_comparison_id"] = "missing"
                 research_map.save(path, data)
                 self.assertIn("central claim in approved R02", raw_cli(command, *args, ok=False)["error"])
-                selected["assessment"]["contribution"]["closest_comparison_id"] = "near"
+                contribution["closest_comparison_id"] = "near"
                 research_map.save(path, data)
             return raw_cli(command, *args, **kwargs)
 

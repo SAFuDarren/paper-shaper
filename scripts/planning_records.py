@@ -210,7 +210,7 @@ def blocker_gates(plan, gaps):
             if item["id"] in active and item["kind"] == "blocker" and set(item["claim_ids"]) & included}
 
 
-def assess_plan(option, profiles, claims, gaps, comparisons):
+def assess_plan(option, profiles, claims, gaps, comparisons, *, require_comparison=False):
     label = option["id"]
     plan = option["paper_plan"]
     assessment = plan.get("assessment")
@@ -230,9 +230,9 @@ def assess_plan(option, profiles, claims, gaps, comparisons):
     require(venue["status"] != "supported" or sources,
             label + ": supported venue fit requires a current official source in its profile")
     contribution = assessment["contribution"]
-    if "closest_comparison_id" in contribution:
-        comparison_id = contribution["closest_comparison_id"]
-        require(core.nonempty(comparison_id), label + ": closest comparison ID must be text")
+    if require_comparison or "closest_comparison_id" in contribution:
+        comparison_id = contribution.get("closest_comparison_id")
+        require(core.nonempty(comparison_id), label + ": include closest_comparison_id for the recorded comparison")
         comparison = comparisons.get(comparison_id)
         require(comparison is not None and comparison["claim_id"] == option["central_claim"],
                 label + ": closest comparison must reference the central claim in approved R02")
@@ -272,6 +272,7 @@ def paper_plans(mainlines, research, venue, strengthening_record, prior=None, *,
     gaps = keyed(strengthening_record["gaps"], "strengthening items")
     comparisons = keyed(prior["comparisons"], "prior-work comparisons") if prior else {}
     assessed = require_assessment or any("assessment" in option.get("paper_plan", {}) for option in options)
+    comparison_claims = {row["claim_id"] for row in comparisons.values()} if require_assessment else set()
     ranked = strengthening_record["ranked_ids"]
     option_ids = {option["id"] for option in options}
     applicable_options = {}
@@ -320,4 +321,5 @@ def paper_plans(mainlines, research, venue, strengthening_record, prior=None, *,
         require(blockers <= set(gap_ids), label + ": missing blockers for included claims: "
                 + ", ".join(sorted(blockers - set(gap_ids))))
         if assessed:
-            assess_plan(option, profiles, claims, [gaps[gid] for gid in gap_ids], comparisons)
+            assess_plan(option, profiles, claims, [gaps[gid] for gid in gap_ids], comparisons,
+                        require_comparison=option["central_claim"] in comparison_claims)

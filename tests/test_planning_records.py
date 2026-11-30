@@ -177,8 +177,13 @@ class PlanningTest(unittest.TestCase):
         near.update(claim_id="C", relation="unresolved", access="abstract")
         with self.assertRaisesRegex(ValueError, "unresolved closest comparison"):
             planning.paper_plans(data, self.research, None, gaps, prior)
-        contribution.update(status="unverified", next="Read the full text and compare assumptions")
+        del contribution["closest_comparison_id"]
         planning.paper_plans(data, self.research, None, gaps, prior)
+        with self.assertRaisesRegex(ValueError, "closest_comparison_id"):
+            planning.paper_plans(data, self.research, None, gaps, prior, require_assessment=True)
+        contribution.update(status="unverified", next="Read the full text and compare assumptions",
+                            closest_comparison_id="near")
+        planning.paper_plans(data, self.research, None, gaps, prior, require_assessment=True)
 
     def test_assessment_rejects_unverified_claims_and_missing_criteria(self):
         self.research["claims"][1]["status"] = "unverified"
