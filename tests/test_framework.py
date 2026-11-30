@@ -66,6 +66,47 @@ class FrameworkCLI(unittest.TestCase):
         research_map.save(mapped, data)
         return {"source_inventory": inventory, "research_map": mapped}
 
+    def planning_fixture(self, drafts, result, narrative):
+        r02 = next(node for node in self.state()["nodes"] if node["id"] == "R02")
+        mapped = next(row for row in r02["artifacts"] if row["role"] == "research_map")
+        ref = research_map.load(self.work / mapped["path"])["claims"][0]["sources"][0]
+        focus = self.cli("packet")["author_focus"]
+        versions = {"version": "1", "research_map_sha256": mapped["sha256"],
+                    "author_focus_sha256": focus["sha256"]}
+        choices = next(c["options"] for c in result["choices"] if c["id"] == "mainline")
+        default_narrative = {
+            "opening": "What does the finite fixture cover?", "reader_payoff": "A bounded example",
+            "tradeoff": "Show the assumptions early",
+            "reader_path": [{"id": "B1", "section": "Results", "role": "Establish the fictional claim",
+                             "transition": "Apply the fixture conditions", "reader_gain": "Identify the scope",
+                             "claim_id": "C1", "stance": "establish", "step_ids": [], "assumptions": []}],
+        }
+        options = []
+        for index, choice in enumerate(choices):
+            story = narrative or default_narrative
+            beats = [{**beat, "evidence": [ref]} for beat in story["reader_path"]]
+            if narrative is None and index:
+                beats.insert(0, {**beats[0], "id": "preview", "section": "Introduction",
+                                 "stance": "preview", "role": "Preview the scoped result"})
+            assessment = {key: {"status": "supported", "basis": "Grounded in the synthetic fixture"}
+                          for key in ("contribution", "evidence", "narrative", "strengthening")}
+            assessment["venue"] = {"status": "unverified", "basis": "No named target",
+                                   "next": "Check the current submission types"}
+            plan = {"venue_profile_id": None, "audience_fit": "Readers of the synthetic example",
+                    "placements": [{"claim_id": "C1", "where": "main", "reason": "Central result"}],
+                    "gap_ids": [], "assessment": assessment}
+            options.append({"id": choice["id"], "question": "Synthetic question", "contribution": "Synthetic",
+                            "central_claim": "C1", "claim_ids": ["C1"], "steps": [], "baseline_sources": [ref],
+                            "emphasis": "Synthetic", "tradeoffs": "Use the bounded result",
+                            "open_items": [], "assertion": "supported",
+                            "focus_ids": [item["id"] for item in focus["selected"]], "paper_plan": plan,
+                            "narrative": {**story, "reader_path": beats}})
+        records = {"mainline_options": {**versions, "options": options},
+                   "strengthening_plan": {**versions, "gaps": [], "ranked_ids": []}}
+        for role, data in records.items():
+            research_map.save(drafts / (role + ".json"), data)
+        return {role: drafts / (role + ".json") for role in records}
+
     def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None):
         self.cli("start")
         value = self.cli("form")
@@ -80,6 +121,8 @@ class FrameworkCLI(unittest.TestCase):
         drafts = self.work / "drafts"
         drafts.mkdir(exist_ok=True)
         research_files = self.research_fixture(drafts) if value["node"] == "R02" and self.state().get("research_contract") else {}
+        if value["node"] == "R04":
+            research_files = self.planning_fixture(drafts, value, narrative)
         for row in value["artifacts"]:
             path = drafts / (value["node"].replace(":", "_") + "-" + row["role"] + ".txt")
             if row["role"] in research_files:
@@ -91,22 +134,6 @@ class FrameworkCLI(unittest.TestCase):
                         "options": [dict(id=o["id"], label=o["label"], claim_ids=["C1"], baseline="Synthetic baseline",
                                          advance="Synthetic increment", value_case="Synthetic value", scope_costs="Synthetic scope") for o in opts],
                         "recommended_ids": ["A"], "recommendation_reason": "Synthetic AI recommendation"}
-                research_map.save(path, data)
-            elif row["role"] == "mainline_options" and self.state().get("research_contract"):
-                path = path.with_suffix(".json")
-                frozen = self.work / next(a["path"] for n in self.state()["nodes"] if n["id"] == "R02" for a in n["artifacts"] if a["role"] == "research_map")
-                ref = research_map.load(frozen)["claims"][0]["sources"][0]
-                opts = next(c["options"] for c in value["choices"] if c["id"] == "mainline")
-                data = {"version": "1", "research_map_sha256": research_map.core.digest(frozen), "options": [dict(id=o["id"], question="Synthetic", contribution="Synthetic", central_claim="C1", claim_ids=["C1"], steps=[], baseline_sources=[ref], emphasis="Synthetic", tradeoffs="Synthetic", open_items=[], assertion="supported") for o in opts]}
-                if self.state().get("value_contract"):
-                    focus = self.cli("packet")["author_focus"]
-                    data["author_focus_sha256"] = focus["sha256"]
-                    for option in data["options"]:
-                        option["focus_ids"] = [c["id"] for c in focus["selected"]]
-                if narrative is not None:
-                    for option in data["options"]:
-                        option["narrative"] = {**narrative, "reader_path": [
-                            {**beat, "evidence": [ref]} for beat in narrative["reader_path"]]}
                 research_map.save(path, data)
             elif row["role"] == "unit_plan":
                 path = path.with_suffix(".json")
@@ -255,6 +282,218 @@ class FrameworkCLI(unittest.TestCase):
         self.deliver()
         self.approve()
         self.assertEqual(self.cli("packet")["selected_narrative"], selected)
+
+    def test_full_plan_cannot_advance_without_all_assessments(self):
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        packet = self.cli("packet")
+        self.assertEqual(set(packet["task"]["outputs"]), {"mainline_options", "strengthening_plan"})
+        self.assertEqual(set(packet["task"]["assessment_criteria"]),
+                         {"venue", "contribution", "evidence", "narrative", "strengthening"})
+        raw_cli = self.cli
+
+        def try_incomplete(command, *args, **kwargs):
+            if command == "submit":
+                manifest = Path(args[1])
+                result = research_map.load(manifest)
+                before = self.state()
+                self.assertIn("strengthening_plan", {a["role"] for a in result["artifacts"]})
+                incomplete = {**result, "artifacts": [row for row in result["artifacts"]
+                                                      if row["role"] != "strengthening_plan"]}
+                research_map.save(manifest, incomplete)
+                self.assertIn("strengthening_plan", raw_cli(command, *args, ok=False)["error"])
+                research_map.save(manifest, result)
+
+                path = self.work / next(a["path"] for a in result["artifacts"] if a["role"] == "mainline_options")
+                complete = research_map.load(path)
+                for key, error in (("paper_plan", "combine venue"), ("assessment", "assessment criteria"),
+                                   ("narrative", "assessment criteria")):
+                    incomplete = json.loads(json.dumps(complete))
+                    for option in incomplete["options"]:
+                        if key == "paper_plan":
+                            del option[key]
+                        elif key == "assessment":
+                            del option["paper_plan"][key]
+                        else:
+                            del option["paper_plan"]["assessment"][key]
+                    research_map.save(path, incomplete)
+                    self.assertIn(error, raw_cli(command, *args, ok=False)["error"])
+                    self.assertEqual(self.state(), before)
+                self.assertFalse((self.work / "receipts/R04").exists())
+                research_map.save(path, complete)
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=try_incomplete):
+            self.deliver(multiple=True)
+        self.assertEqual(self.cli("packet")["action"], "wait_for_human_review")
+        self.approve({"mainline": "B"})
+        self.assertEqual(self.cli("packet")["node"], "R05")
+        self.assertEqual(self.cli("packet")["selected_paper_plan"]["assessment"]["submission_fit"], "unverified")
+
+    def test_single_planning_task_loads_only_relevant_principles_without_state(self):
+        standalone = self.root / "no-workflow"
+        standalone.mkdir()
+        before = (self.work / "workflow-state.json").read_bytes()
+        cases = [
+            ("contribution", (), ["contribution"]),
+            ("venue", ("empirical",), ["venue", "empirical"]),
+            ("narrative", ("theory",), ["argument", "narrative", "theory"]),
+            ("results", ("tool", "benchmark", "tool"), ["argument", "results", "tool", "benchmark"]),
+            ("strengthening", ("causal", "negative"), ["strengthening", "causal", "negative"]),
+        ]
+        for task, types, expected in cases:
+            with self.subTest(task=task):
+                args = [sys.executable, str(SCRIPT), "plan-task", "--task", task, "--goal", "合成稿问题"]
+                for contribution in types:
+                    args += ["--contribution", contribution]
+                run = subprocess.run(args, cwd=standalone, text=True, encoding="utf-8", capture_output=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                packet = json.loads(run.stdout)
+                self.assertEqual((packet["scope"], packet["task"], packet["goal"]),
+                                 ("single_task", task, "合成稿问题"))
+                self.assertEqual([item["id"] for item in packet["principles"]], expected)
+                self.assertTrue(all(item["text"] for item in packet["principles"]))
+                self.assertNotIn("approved_context", packet)
+        self.assertEqual(list(standalone.iterdir()), [])
+        self.assertEqual((self.work / "workflow-state.json").read_bytes(), before)
+
+    def test_paper_plan_connects_venue_narrative_placement_and_strengthening(self):
+        self.deliver()
+        self.approve()
+        raw_cli = self.cli
+
+        def submit_prior(command, *args, **kwargs):
+            if command == "submit":
+                result_path = Path(args[1])
+                result = research_map.load(result_path)
+                mapped = self.work / next(a["path"] for a in result["artifacts"]
+                                          if a["role"] == "research_map")
+                source = research_map.load(mapped)["claims"][0]["sources"][0]
+                passage = {**source, "sha256": research_map.core.digest(self.root / source["path"])}
+                comparison = {"id": "near", "claim_id": "C1", "identity": "Fictional prior work",
+                              "source_version": "v1", "task": "Synthetic task",
+                              "assumptions": "Same finite scope", "result": "One fictional construction",
+                              "scope_fit": "Same finite conditions", "increment": "A fictional alternative proof",
+                              "matched_scope": "matched", "relation": "equivalent", "access": "full_text",
+                              "passage": passage}
+                prior = {"version": "1", "research_map_sha256": research_map.core.digest(mapped),
+                         "search_scope": "Fixture sources", "coverage_limits": "Fictional corpus",
+                         "comparisons": [comparison]}
+                research_map.save(self.work / "prior.json", prior)
+                result["artifacts"].append({"role": "prior_comparisons", "path": "prior.json"})
+                research_map.save(result_path, result)
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=submit_prior):
+            self.deliver()
+        self.approve()
+        research = next(a for node in self.state()["nodes"] if node["id"] == "R02"
+                        for a in node["artifacts"] if a["role"] == "research_map")
+        ref = research_map.load(self.work / research["path"])["claims"][0]["sources"][0]
+
+        def submit_venue(command, *args, **kwargs):
+            if command == "submit":
+                result_path = Path(args[1])
+                result = research_map.load(result_path)
+                r01 = self.state()["nodes"][0]
+                goal = next(a["sha256"] for a in r01["artifacts"] if a["role"] == "goal_brief")
+                roles = {"target_requirements", "exemplar_analysis"}
+                versions = {a["role"]: research_map.core.digest(self.work / a["path"])
+                            for a in result["artifacts"] if a["role"] in roles}
+                scope = {"venue": "Fictional Theory Venue", "year": "2001", "track": "Main",
+                         "submission_type": "Article"}
+                source = {"id": "rules", "kind": "official", "url": "https://example.org/fixture",
+                          "status": "current", "checked_on": "2001-01-01", "scope": scope,
+                          "applicability": "Fictional submission type",
+                          "passage": {**ref, "sha256": research_map.core.digest(self.root / ref["path"])}}
+                advice = {"id": "note", "basis": "requirement", "source_id": "rules", "claim_id": "C1",
+                          "anchor": "Opening", "change": "Show the fixture evidence first",
+                          "rationale": "The fictional readers need the evidence", "tradeoff": "Shorter exposition"}
+                venue = {"version": "1", "reviewed_artifacts": {**versions, "goal_brief": goal},
+                         "as_of": "2001-01-02", "selected_profile": "theory",
+                         "profiles": [{"id": "theory", "scope": scope, "sources": [source],
+                                       "recommendations": [advice]}]}
+                research_map.save(self.work / "venue.json", venue)
+                result["artifacts"].append({"role": "venue_review", "path": "venue.json"})
+                research_map.save(result_path, result)
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=submit_venue):
+            self.deliver()
+        self.approve()
+
+        def submit_plan(command, *args, **kwargs):
+            if command == "submit":
+                result_path = Path(args[1])
+                result = research_map.load(result_path)
+                path = self.work / next(a["path"] for a in result["artifacts"] if a["role"] == "mainline_options")
+                data = research_map.load(path)
+                check = {"action": "Check the synthetic edge case", "input": "One edge case",
+                         "baseline": "Same fixture conditions", "stop": "After one comparison",
+                         "positive": "Retain the scope", "negative": "Narrow the scope",
+                         "claim_narrowing": "Restrict to the verified domain",
+                         "quality_guard": "The edge case meets the same conditions as the comparator",
+                         "inconclusive": "Defer the wider claim and keep the finite one"}
+                gap = {"id": "G1", "claim_ids": ["C1"], "evidence": [ref], "kind": "blocker",
+                       "gap": "Confirm fixture scope", "decision": "Decide the scope",
+                       "status": "proposed", "check": check, "diagnostic_strength": 3, "cost_hours": 1,
+                       "option_ids": ["B"], "gate": "submission"}
+                strengthening = self.work / next(a["path"] for a in result["artifacts"]
+                                                     if a["role"] == "strengthening_plan")
+                research_map.save(strengthening, {"version": "1", "research_map_sha256": data["research_map_sha256"],
+                                                  "author_focus_sha256": data["author_focus_sha256"],
+                                                  "gaps": [gap], "ranked_ids": ["G1"]})
+                for option in data["options"]:
+                    option["paper_plan"] = {"venue_profile_id": "theory" if option["id"] == "B" else None,
+                                           "audience_fit": "Explain the finite fixture to the selected audience",
+                                           "placements": [{"claim_id": "C1", "where": "main",
+                                                           "reason": "Carries the central statement"}],
+                                           "gap_ids": ["G1"] if option["id"] == "B" else []}
+                    assessment = {key: {"status": "supported", "basis": "Bound to the synthetic evidence"}
+                                  for key in ("contribution", "evidence", "narrative", "strengthening")}
+                    assessment["venue"] = ({"status": "supported", "basis": "Official fictional rules",
+                                            "source_ids": ["rules"]} if option["id"] == "B" else
+                                           {"status": "unverified", "basis": "Awaiting a venue choice",
+                                            "next": "Compare the target article types"})
+                    assessment["contribution"]["closest_comparison_id"] = "near"
+                    option["paper_plan"]["assessment"] = assessment
+                selected = data["options"][1]["paper_plan"]
+                selected["gap_ids"] = []
+                research_map.save(path, data)
+                self.assertIn("missing blockers", raw_cli(command, *args, ok=False)["error"])
+                selected["gap_ids"] = ["G1"]
+                selected["venue_profile_id"] = "unknown"
+                research_map.save(path, data)
+                self.assertIn("unknown venue profile", raw_cli(command, *args, ok=False)["error"])
+                selected["venue_profile_id"] = "theory"
+                selected["assessment"]["contribution"]["closest_comparison_id"] = "missing"
+                research_map.save(path, data)
+                self.assertIn("central claim in approved R02", raw_cli(command, *args, ok=False)["error"])
+                selected["assessment"]["contribution"]["closest_comparison_id"] = "near"
+                research_map.save(path, data)
+            return raw_cli(command, *args, **kwargs)
+
+        narrative = {"opening": "What can this fixture demonstrate?", "reader_payoff": "A finite example",
+                     "tradeoff": "Put the fixture result first.",
+                     "reader_path": [{"id": "B1", "claim_id": "C1", "stance": "establish", "section": "Introduction",
+                                      "role": "Show result", "transition": "Explain the synthetic setup",
+                                      "reader_gain": "Recognize the finite scope", "assumptions": [], "step_ids": []}]}
+        with patch.object(self, "cli", side_effect=submit_plan):
+            self.deliver(multiple=True, narrative=narrative)
+        self.approve({"mainline": "B"})
+        packet = self.cli("packet")
+        plan = packet["selected_paper_plan"]
+        self.assertEqual((plan["option_id"], plan["venue_profile_id"]), ("B", "theory"))
+        self.assertEqual(plan["placements"], {"C1": "main"})
+        self.assertEqual(plan["open_blocker_ids"], ["G1"])
+        self.assertEqual(plan["assessment"]["draft"], "supported")
+        self.assertEqual(plan["assessment"]["submission_fit"], "blocked")
+        self.assertEqual(packet["selected_narrative"]["option_id"], "B")
+        self.assertEqual(packet["mode"], "plan_only")
+        self.deliver()
+        self.approve()
+        self.assertEqual(self.cli("packet")["selected_paper_plan"], plan)
 
     def test_value_focus_needs_explicit_selection_even_with_one_recommendation(self):
         self.deliver()

@@ -4,6 +4,30 @@ Add a JSON artifact with the named role to the current result from `form`. The c
 
 Use the literature-search and paper-reading capabilities to locate original prior work, official venue requirements and representative papers. Use the existing paper-review capability for reviewer perspectives. Send one bounded request at a time when a provider is needed.
 
+## 成稿决策流程
+
+完整规划先按[成稿评估标准](manuscript-evaluation.md)评估同一批候选方案，并用[评估方法与标准](evaluation-methods.md)确定适用规范和证据口径。读项目的在用结果、复核状态和最近可比工作，尽早提出可行写法。用户只问一个问题时，通过 `plan-task` 接收适用的原则片段，再查影响该决定的材料。
+
+1. **投哪里。** R01 先确认读者、文章目的和硬约束。R03 比较少量真正适配的期刊或会议方向。核对具体场所、年份、类型的官方要求，用同类稿件和模拟审稿意见判断读者价值、必要证据与篇幅取舍。目标可暂定。官方要求、范例惯例和评审判断各有出处。
+2. **怎么讲。** 从作者确认的贡献重点出发，先说明读者关心什么、相对最近工作多得到什么。安排读者从问题走到结果的顺序，明确何处预告、何处给出论证、关键假设在哪里出现。用 `narrative.reader_path` 绑定已有主张和证据。
+3. **放什么。** 先按主张筛成果。正文给直接支撑主线且值得展开的结果，附录给需要可核查的证明、补充实验或细节。把尚待证据或批准的成果标为暂缓，并说明哪些结果可以舍去及理由。各方案用同一份确有取舍的候选成果比较。
+4. **怎么补强。** 先定位稿件中哪句话或哪幅图会受影响。区分阻断成立的证据缺口、可增强说服力的检查和表达问题。对研究缺口给出最小可区分检验、匹配基线、时间成本、停止条件，以及正负结果分别会如何改写主张。检查需要满足质量前提时，写清无法解释结果的条件和处理。现有证据已足够时可给出直接成稿方案。
+
+R04 汇总有实质差异的候选，每个方案用一行比较「投向和读者 → 一句话主张 → 正文及附录 → 首个补强和取舍」。比较当前证据就能支持的方案，以及有充分理由时值得补强再写的方案。根据证据、受众匹配和补强成本给推荐。用 `tradeoffs` 写明哪个证据、成本或截止条件改变时会换方案，以及情况未明时采用的方案。只剩一条可行路线时直接说明。把会改变贡献边界、目标或投入的决定留给作者。
+
+用 R04 的原有主线选择确认整套方案。R05、R06 继承选定投向、读者路径、成果位置和阻塞项，落实到提纲、篇幅和先后顺序。有缺口的方案可以先作为研究规划，确认方案沿用原有写作与研究授权。新增证据影响已定主张时，回到实际受影响最早的阶段重新比较。
+
+### R04 成稿方案记录
+
+程序要求每个 `mainline_options` 选项提供 `paper_plan`、五项评估和 `narrative`，并提交独立的 `strengthening_plan`。已完成的旧审批保持有效。缺评估的旧待审稿先发回修改，再重新送审。
+
+- `venue_profile_id` 引用已批准 R03 `venue_review.profiles` 中的 ID。方向暂定时用 `null`，并在 `audience_fit` 写明读者、适配依据及尚待确认的条件。
+- `placements` 列出相同的短名单，每项含 `claim_id`、`where` 和 `reason`。位置使用 `main`、`appendix`、`hold`、`omit`。`main` 和 `appendix` 必须与该方案的 `claim_ids` 一致，核心主张放在正文。
+- `gap_ids` 按 `strengthening_plan.ranked_ids` 的次序引用本方案还需处理的条目。写出关联已采用主张的全部适用开放阻塞项。仅某些方案需要的补强在该条目的 `option_ids` 写出方案 ID，省略时适用于相关成果的各个方案。有明确的暂无补强结论时，提供空的 `gaps` 与 `ranked_ids`。
+
+- `assessment` 按同一套标准评估每个完整方案。使用 `venue`、`contribution`、`evidence`、`narrative`、`strengthening` 五个键。每项写 `status` 和 `basis`，待处理时加 `next`。状态为 `supported`（已支持）、`conditional`（有条件）、`unverified`（待核）、`blocked`（受阻）。投稿适配判为已支持时，通过 `source_ids` 引用本画像中已核的官方条目。程序会拒绝把待证的主张或存在开放主张阻塞项的方案标为证据已支持。R02 有中心主张的最近工作对比记录时，在 `assessment.contribution.closest_comparison_id` 引用其 ID。已支持的判断需要关联同一中心主张的已读原文对比，且对比已有明确结论。没有结构化对比记录时，把已核原文位置和区别写在 `basis`，对比仍不足时写清待核条件。
+- 阻塞项可在 `strengthening_plan` 记录 `gate: "claim"` 或 `gate: "submission"`。省略时按主张能否成立处理。把目标特有的额外举证要求记为投稿阻塞，并沿用 `option_ids` 限定方案。R05、R06 继承逐项结论、成稿可行性和投稿适配度。补强项的评估用于比较下一步投入。
+
 ## R02 prior comparisons
 
 Add `prior_comparisons` with `version: "1"`, `research_map_sha256`, `search_scope`, `coverage_limits`, and a `comparisons` list. Record the closest grounded comparator for the claim.
@@ -18,7 +42,7 @@ Add `venue_review` with `version: "1"`, `reviewed_artifacts` (SHA-256 by role fo
 
 Each profile has `id`, a `scope` object with `venue`, `year`, `track` and `submission_type`, and lists of `sources` and `recommendations`. A source records `id`, `kind` (`official` or `exemplar`), its HTTPS `url`, `status` (`current`, `outdated`, `unavailable` or `conflicting`), `checked_on`, and scope `applicability`. Current sources include their matching `scope`, hashed `passage` and `valid_until` when that date is published.
 
-A recommendation has `id`, `anchor` and a `claim_id` or `section`. Record the precise suggested `change`, `rationale` and `tradeoff` for readers or available space. `basis: "requirement"` needs a current official `source_id`. `basis: "exemplar"` needs a current exemplar. `basis: "reviewer"` names a `perspective`, such as significance, correctness, evidence quality or reader accessibility. Report the effect of a proposal on the argument, with the passage or result that would change. When the target changes, reopen R01. R03 and its downstream outline decisions return through the existing review flow.
+A recommendation has `id`, `anchor` and a `claim_id` or `section`. Record the precise suggested `change`, `rationale` and `tradeoff` for readers or available space. `basis: "requirement"` needs a current official `source_id`. `basis: "exemplar"` needs a current exemplar. `basis: "reviewer"` names a `perspective`, such as significance, correctness, evidence quality or reader accessibility. Report the effect of a proposal on the argument, with the passage or result that would change. R04 can compare the venue profiles preserved in R03. Reopen R01 when a confirmed goal or constraint changes. Reopen R03 when venue requirements or principles change.
 
 ## R04 evidence-linked narratives
 
@@ -30,4 +54,4 @@ A reader-path entry has `id`, `section`, `role`, `transition`, `reader_gain`, `c
 
 Add `strengthening_plan` with `version: "1"`, `research_map_sha256`, `author_focus_sha256`, `gaps` and `ranked_ids`. Each item has `id`, `claim_ids`, mapped `evidence`, the exact `gap`, consequence `kind` (`blocker`, `enhancement`, `presentation`), `decision` it affects, and `status` (`proposed`, `resolved` or `revised`).
 
-For proposed and revised items, specify the smallest discriminating `check` with `action`, `input`, comparable `baseline`, `stop` condition, decisions for `positive` and `negative` outcomes, and `claim_narrowing` option or its applicability. Use a same-condition baseline for an empirical comparison. In theory, prefer a small counterexample, missing premise or check that would change the statement. Order open IDs by consequence, `diagnostic_strength` (3 to 1), `cost_hours` ascending, then ID. A revised or resolved item carries the mapped `outcome_evidence` and `outcome`. Keep item IDs when reevaluating after new evidence and update their version binding through the review flow. Author selection governs whether to run new research.
+For proposed and revised items, specify the smallest discriminating `check` with `action`, `input`, comparable `baseline`, `stop` condition, decisions for `positive` and `negative` outcomes, and `claim_narrowing` option or its applicability. When results depend on the check meeting validity conditions, record both `check.quality_guard` (the quality requirement) and `check.inconclusive` (what changes or stays undecided when that requirement is unmet or the result cannot be interpreted). Use a same-condition baseline for an empirical comparison. In theory, prefer a small counterexample, missing premise or check that would change the statement. Order open IDs by consequence, `diagnostic_strength` (3 to 1), `cost_hours` ascending, then ID. A revised or resolved item carries the mapped `outcome_evidence` and `outcome`. Keep item IDs when reevaluating after new evidence and update their version binding through the review flow. Author selection governs whether to run new research.

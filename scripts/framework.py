@@ -21,6 +21,7 @@ import edit_scope
 import manuscript_audit
 import rebuttal_audit
 import planning_records
+import planning_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -159,9 +160,12 @@ def choice_schema(choices, stage, state):
         raise WorkflowError("missing human decision fields: " + ", ".join(sorted(missing)))
 
 
-def required_outputs(state, stage):
+def required_outputs(state, stage, *, frozen=False):
     roles = [r for r in STAGES[stage]["outputs"]
              if r != "value_analysis" or state.get("value_contract") == "1"]
+    # Older frozen deliveries remain readable. All new R04 deliveries use the full stage contract.
+    if frozen and stage == "R04":
+        roles.remove("strengthening_plan")
     if state.get("research_contract") == "1" and stage == "R02":
         roles += ["source_inventory", "research_map"]
     return roles
@@ -193,7 +197,7 @@ def author_focus(state, work):
     return focus
 
 
-def research_delivery(state, work, stage, artifacts):
+def research_delivery(state, work, stage, artifacts, *, require_plan=False):
     if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04"}:
         return
     from research_map import validate
@@ -220,20 +224,27 @@ def research_delivery(state, work, stage, artifacts):
         value_focus.validate(paths["value_analysis"], research)
     if stage == "R02" and "prior_comparisons" in paths:
         planning_records.comparisons(load(paths["prior_comparisons"]), load(research), core.digest(research), files)
-    if stage == "R04" and state.get("value_contract") == "1":
-        focus = author_focus(state, work)
-        value_focus.mainline_binding(load(mainlines), focus)
-        if "strengthening_plan" in paths:
-            planning_records.strengthening(load(paths["strengthening_plan"]), load(research),
-                                           core.digest(research), focus["sha256"])
     if not report["ok"]:
         raise WorkflowError("research records: " + "; ".join(report["errors"]))
     if stage == "R04":
-        data = load(mainlines)
-        planning_records.narratives(data, load(research))
-        declared = {o["id"] for o in data["options"]}
+        data, mapped = load(mainlines), load(research)
+        strength = None
+        if state.get("value_contract") == "1":
+            focus = author_focus(state, work)
+            value_focus.mainline_binding(data, focus)
+            if "strengthening_plan" in paths:
+                strength = load(paths["strengthening_plan"])
+                planning_records.strengthening(strength, mapped, core.digest(research), focus["sha256"])
+        if require_plan or any("paper_plan" in row for row in data["options"]):
+            venue_ref = next((a["path"] for a in nodes(state)["R03"]["artifacts"] if a["role"] == "venue_review"),
+                             None)
+            venue = load(core.file_path(work, venue_ref)) if venue_ref else None
+            comparison_record = previous.get("prior_comparisons")
+            prior = load(comparison_record) if comparison_record else None
+            planning_records.paper_plans(data, mapped, venue, strength, prior, require_assessment=require_plan)
+        planning_records.narratives(data, mapped)
         # Human selections must name the same concrete options that were checked.
-        return declared
+        return {o["id"] for o in data["options"]}
 
 
 def checks(state, work):
@@ -259,7 +270,7 @@ def checks(state, work):
             if not isinstance(node["artifacts"], list) or any(not isinstance(a, dict) for a in node["artifacts"]):
                 continue
             roles = {row.get("role") for row in node["artifacts"]}
-            missing = set(required_outputs(state, node["round"])) - roles
+            missing = set(required_outputs(state, node["round"], frozen=True)) - roles
             if missing:
                 errors.append(node["id"] + ": missing output roles " + ", ".join(sorted(missing)))
             try:
@@ -454,18 +465,36 @@ def related_texts(state, node):
             if n.get("status") == "approved"]
 
 
-def selected_narrative(state, work):
+def selected_mainline_context(state, work):
     node = nodes(state)["R04"]
     if node["status"] != "approved" or state.get("research_contract") != "1":
-        return None
+        return {}
     artifact = next(a for a in node["artifacts"] if a["role"] == "mainline_options")
     chosen = json.loads(node["decision_summary"])["mainline"]
     option = next(o for o in load(core.file_path(work, artifact["path"]))["options"] if o["id"] == chosen)
-    plan = option.get("narrative")
-    if plan:
-        return {"option_id": chosen, "record": artifact,
-                "reader_path": [{key: beat[key] for key in ("id", "claim_id", "stance")}
-                                for beat in plan["reader_path"]]}
+    result = {}
+    narrative = option.get("narrative")
+    if narrative:
+        result["selected_narrative"] = {
+            "option_id": chosen, "record": artifact,
+            "reader_path": [{key: beat[key] for key in ("id", "claim_id", "stance")}
+                            for beat in narrative["reader_path"]],
+        }
+    if "paper_plan" in option:
+        plan = option["paper_plan"]
+        strength = next(a for a in node["artifacts"] if a["role"] == "strengthening_plan")
+        gaps = load(core.file_path(work, strength["path"]))["gaps"]
+        blocker_ids = {gap["id"] for gap in gaps if gap["kind"] == "blocker"}
+        result["selected_paper_plan"] = {
+            "option_id": chosen, "record": artifact, "strengthening_record": strength,
+            "venue_profile_id": plan["venue_profile_id"],
+            "placements": {row["claim_id"]: row["where"] for row in plan["placements"]},
+            "gap_ids": plan["gap_ids"],
+            "open_blocker_ids": [gid for gid in plan["gap_ids"] if gid in blocker_ids],
+        }
+        if "assessment" in plan:
+            result["selected_paper_plan"]["assessment"] = planning_records.assessment_readiness(plan, gaps)
+    return result
 
 
 def packet(state, work, max_chars=8000, request=None):
@@ -479,7 +508,9 @@ def packet(state, work, max_chars=8000, request=None):
     contract = copy.deepcopy(STAGES[stage])
     contract["outputs"] = required_outputs(state, stage)
     if stage in {"R02", "R03", "R04"}:
-        contract["planning_records"] = "For requested comparisons, venue review, narrative or strengthening, see references/planning-records.md."
+        contract["planning_records"] = "For integrated manuscript planning and stage records, see references/planning-records.md."
+    if stage == "R04":
+        contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
     if stage in {"R02", "R04"}:
         contract["research_records"] = "Read references/research-records.md only for this task; use scripts/research_map.py. New workflows require versioned source/claim/relationship records; existing workflows keep their recorded contract."
     inherited = []
@@ -521,9 +552,7 @@ def packet(state, work, max_chars=8000, request=None):
     if focus:
         result["author_focus"] = focus
     if stage in {"R05", "R06"}:
-        narrative = selected_narrative(state, work)
-        if narrative:
-            result["selected_narrative"] = narrative
+        result.update(selected_mainline_context(state, work))
     revision = revision_context(node)
     if revision:
         result["revision_context"] = revision
@@ -910,8 +939,11 @@ def mutate(state, work, args):
         if not isinstance(artifacts, list) or any(not isinstance(a, dict) for a in artifacts):
             raise WorkflowError("artifacts must be a list")
         roles = [a.get("role") for a in artifacts]
-        if len(roles) != len(set(roles)) or set(required_outputs(state, node["round"])) - set(roles):
-            raise WorkflowError("missing or duplicate output roles")
+        if len(roles) != len(set(roles)):
+            raise WorkflowError("duplicate output roles")
+        missing = set(required_outputs(state, node["round"])) - set(roles)
+        if missing:
+            raise WorkflowError("missing required output roles: " + ", ".join(sorted(missing)))
         sources = [(a, core.file_path(work, a["path"])) for a in artifacts]
         if any(not p.is_file() for _, p in sources):
             raise WorkflowError("all artifacts must exist before submission")
@@ -923,7 +955,8 @@ def mutate(state, work, args):
             if report["failures"]:
                 raise WorkflowError("bounded edit failed: " + json.dumps(report, ensure_ascii=False))
             check["bounded_edit"] = report
-        options = research_delivery(state, work, node["round"], artifacts)
+        options = research_delivery(state, work, node["round"], artifacts,
+                                    require_plan=node["round"] == "R04")
         if node["round"] == "R02" and state.get("value_contract") == "1":
             value_choices(result["choices"], work, artifacts)
         if options is not None:
@@ -975,6 +1008,11 @@ def mutate(state, work, args):
             return {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
         if node["blocking_issues"]:
             raise WorkflowError("resolve blockers or explicitly revise the delivery scope before approval")
+        if node["round"] == "R04":
+            try:
+                research_delivery(state, work, node["round"], node["artifacts"], require_plan=True)
+            except ValueError as exc:
+                raise WorkflowError("R04 needs complete assessment before approval; revise and resubmit: " + str(exc)) from exc
         given = load(args.selection_file) if args.selection_file else {}
         chosen = select(node["choices"], given)
         if node["round"] == "R05":
@@ -1077,6 +1115,10 @@ def parser():
         if name == "discover":
             s.add_argument("--capability")
             s.add_argument("--root", action="append", default=[])
+    scoped = sub.add_parser("plan-task", help="select principles for a single planning question")
+    scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
+    scoped.add_argument("--goal", required=True)
+    scoped.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
     return p
 
 
@@ -1089,9 +1131,10 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
+                      "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT [--contribution TYPE] returns only relevant principles without workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
@@ -1100,6 +1143,9 @@ def main():
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
+        elif args.command == "plan-task":
+            result = planning_tasks.packet(ROOT / "references/evaluation-methods.md",
+                                           args.task, args.goal, args.contribution)
         else:
             if CONFIG_ERROR:
                 raise WorkflowError(CONFIG_ERROR)

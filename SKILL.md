@@ -1,13 +1,15 @@
 ---
 name: paper-shaper
-description: Author-led paper planning and section-by-section collaboration from research files. Use to inventory findings, implementation, evidence and references, adapt journal or conference goals, compare mainlines and outlines, and support explicitly authorized writing units. The author controls value, structure, emphasis and wording. 默认只规划，逐轮人审。
+description: Turn research results into an author-led manuscript plan. Use to choose where to submit, shape the paper's narrative, select results for the main text or appendix, identify the smallest evidence gaps to close, and support authorized writing or scoped revision. 用于选刊、文章叙事、成果取舍与补强。默认只规划，逐轮人审。
 metadata:
   runtime: "Python 3.9+; Windows, macOS, Linux; standard library only. Run doctor with the intended interpreter."
 ---
 
 # PaperShaper
 
-AI先梳理成果、证据和价值分析，可推荐；作者明确确认重点后才规划主线，并决定目标、结构、详略和最终措辞。先讲清有依据的贡献与建议，适用条件随对应结论说明，避免反复自我辩护。每轮交付由作者复核；讨论和交付使用用户要求的语言。
+从已有成果和最近可比工作出发，找出文章能站得住的核心贡献。做完整成稿规划时，把投稿对象、读者理解路线、成果去向和补强安排作为同一个方案比较。可暂定投稿方向，先说明现有证据支持哪种写法、做完哪项检查才值得扩大主张。沿用[成稿评估标准](references/manuscript-evaluation.md)，按贡献类型选择证据检查，并写明推荐会随哪个条件改变。按[成稿决策流程](references/planning-records.md#成稿决策流程)组织方案。作者确认贡献重点、方案和正文授权。
+
+完整规划走后文的 `init` / `packet`。只问一个问题时，先调用 `plan-task --task TASK --goal 问题 [--contribution TYPE]`，只用返回的原则和当前问题所需材料。任务可选 `venue`（选刊）、`contribution`（贡献）、`narrative`（叙事）、`results`（成果取舍）、`strengthening`（补强）。根据现有材料选择 `theory`、`empirical`、`causal`、`tool`、`benchmark` 或 `negative`。涉及多类主张时可重复 `--contribution`，尚未明确时省略。
 
 首次选择当前环境的 Python 3.9+：虚拟环境优先用`python`；Windows常用`py -3`或`python`；macOS/Linux常用`python3`。以下命令均调用所选解释器与`<本skill>/scripts/framework.py`；首次使用或换环境先运行`doctor`，不要额外安装包。
 
