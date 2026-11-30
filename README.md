@@ -131,7 +131,7 @@ python3 scripts/framework.py review --help
 python3 scripts/framework.py help
 ```
 
-The review record preserves the author's quoted decision and the delivery version it applies to.
+Both approval and revision commands require `--delivery-id`. Record the identifier from the delivery when showing its frozen artifacts to the author, then send that identifier with the actual reply. If the intended delivery cannot be recovered, show the current package and obtain a decision for it. The `submit`, `status`, and `packet` responses expose the identifier for an awaiting review. Existing saved deliveries can be shown and reviewed through the same interface.
 
 ## Keep context focused
 
@@ -171,7 +171,7 @@ The controller maintains registered records, versions and workflow order. AI pro
 python3 -m unittest discover -s tests -v
 ```
 
-The current version includes 105 tests covering the state controller, real CLI transitions, review gates, context limits, frozen versions, optional capability bindings, scoped requests, and Unicode paths/output. Approval records in the tests use fictional examples.
+The test suite covers the state controller, real CLI transitions, review gates, context limits, frozen versions, optional capability bindings, scoped requests, and Unicode paths/output. Approval records in the tests use fictional examples.
 
 Tests also cover authorization revocation, missing-input recovery, schedule integrity, BOM files, environment diagnosis and bounded-memory file access. Every CI configuration runs a fresh environment without pip. See the [requirements and validation notes](docs/validation.md).
 

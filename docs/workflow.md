@@ -63,7 +63,7 @@ AI first checks the supplied project and accessible sources. The author provides
 
 ## The same review loop at every stage
 
-Each review packet contains **the actual work, supporting sources, changes and open items, and decisions to make**. The author selects an option or requests changes to that version. Revisions return as a new delivery for review. Resume packets carry the latest revision request and previous delivery references; later writing and final review include references to approved texts and registered author inputs. When upstream choices need to change, the author confirms the change and its scope, then `reopen` brings the affected work back into the process.
+Each review packet contains **the actual work, supporting sources, changes and open items, and decisions to make**. When presenting the frozen packet, retain its `delivery_id` with the presentation. Use it with `review --delivery-id` for either choice or revision. If the reply's version is unclear, present the pending delivery for a new decision. Each resubmission gets its own identifier. Resume packets carry the latest revision request and previous delivery references; later writing and final review include references to approved texts and registered author inputs. When upstream choices need to change, the author confirms the change and its scope, then `reopen` brings the affected work back into the process.
 
 ## Work one part at a time
 

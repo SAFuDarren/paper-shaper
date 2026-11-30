@@ -13,7 +13,7 @@ This framework coordinates an author's work with AI. It validates records, input
 | Confirm value priorities before mainline planning | R02 evidence-linked value cards and explicit `value_focus`; R03–R08 and scoped requests inherit selected content/reason/version; R04 binds its central claim to that focus | Single-option approval still requires explicit focus; nonrecommended choices propagate; mismatched focus and disguised central claims are rejected; legacy work needs explicit adoption |
 | Let the author decide structure and emphasis | R05 outline, pacing and architecture-linked unit plan | The selected frozen plan is checked against the live unit list and processing order |
 | Plan what each section contains and how to explain it | R06 questions, content blocks, evidence, citations, explanation depth and writing prompts | Section packets retain approved evidence and target principles; writing and final-review packets index approved texts and registered author inputs |
-| Review a concrete version before proceeding | Frozen receipt files, approval records and dependency snapshots | Missing outputs, changed artifacts, ambiguous choices and blockers are rejected; resume packets retain the latest revision request and previous delivery pointers |
+| Review a concrete version before proceeding | Frozen receipt files, review delivery identifiers and approval snapshots | CLI regressions reject delayed approvals and revision requests for a different delivery, including a resubmission with identical content. Rejected decisions preserve the workflow and receipts. Existing awaiting reviews can be recovered through the CLI. |
 | Default to planning | `plan_only`, section planning, explicit stop | A complete planning run creates no writing nodes and cannot start prose automatically |
 | Authorize writing by unit and mode | Per-unit `author_drafts`, `expression_support` or `bounded_ai_draft` | Both planning-first and section-cycle schedules are exercised; authorization for one unit does not permit the next |
 | Revisit decisions when inputs or scope change | `reopen`, dependency invalidation and authorization revocation | Architecture changes revoke old writing authority even if a unit ID is reused; the old record is retained |
@@ -32,7 +32,7 @@ The pre-audit version passed its original 49 tests. Additional scenarios exposed
 5. A top-level JSON array could produce a traceback. Malformed-state and incomplete-installation diagnosis now return structured errors without rewriting the file.
 6. Windows-style UTF-8 BOM JSON was rejected. Result manifests, selections and unit plans now accept it; Unicode paths and universal text newlines are exercised.
 
-The current suite contains **105 tests**. The [CI workflow](../.github/workflows/tests.yml) runs them and a fresh, pip-free virtual-environment smoke test. See the actual [workflow runs](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml) for results; the matrix definition alone is not evidence of success.
+The [CI workflow](../.github/workflows/tests.yml) runs the regression suite and a fresh, pip-free virtual-environment smoke test. See the actual [workflow runs](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml) for results; the matrix definition alone is not evidence of success.
 
 ## Research-record checks
 
