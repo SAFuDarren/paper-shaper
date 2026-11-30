@@ -99,9 +99,104 @@ class PlanningTest(unittest.TestCase):
         spec = {"version": "1", "research_map_sha256": "map", "author_focus_sha256": "focus",
                 "gaps": [empirical, prose, proof, completed], "ranked_ids": ["theory", "empirical", "prose"]}
         planning.strengthening(spec, self.research, "map", "focus")
+        proof["check"]["quality_guard"] = "The candidate satisfies the declared premises"
+        with self.assertRaisesRegex(ValueError, "missing inconclusive"):
+            planning.strengthening(spec, self.research, "map", "focus")
+        proof["check"]["inconclusive"] = "Retain the verified claim while investigating the premise"
+        planning.strengthening(spec, self.research, "map", "focus")
         with self.assertRaisesRegex(ValueError, "research_map_sha256"):
             planning.strengthening(spec, self.research, "new map", "focus")
         spec["research_map_sha256"] = "new map"
         proof.update(status="resolved", outcome_evidence=[self.ref], outcome="Witness found; statement narrowed")
         spec["ranked_ids"].remove("theory")
         planning.strengthening(spec, self.research, "new map", "focus")
+
+    def test_assessment_keeps_draft_and_submission_readiness_distinct(self):
+        option = {"id": "A", "central_claim": "C", "claim_ids": ["C"], "assertion": "supported",
+                  "narrative": {}, "paper_plan": {
+                      "venue_profile_id": None, "audience_fit": "Fixture theory readers",
+                      "placements": [{"claim_id": "C", "where": "main", "reason": "Core of the fixture"}],
+                      "gap_ids": [], "assessment": {
+                          "venue": {"status": "unverified", "basis": "No named target has been verified",
+                                    "next": "Check the target type and readers"},
+                          "contribution": {"status": "supported", "basis": "Named comparator from the fixture"},
+                          "evidence": {"status": "supported", "basis": "The proof covers only the stated scope"},
+                          "narrative": {"status": "supported", "basis": "The proof is in the main text"},
+                          "strengthening": {"status": "supported", "basis": "Extra check only affects submission"},
+                      },
+                  }}
+        data = {"options": [option]}
+        no_gaps = {"gaps": [], "ranked_ids": []}
+        planning.paper_plans(data, self.research, None, no_gaps)
+        view = planning.assessment_readiness(option["paper_plan"], [])
+        self.assertEqual((view["draft"], view["submission_fit"]), ("supported", "unverified"))
+
+        plan = option["paper_plan"]
+        plan["venue_profile_id"] = "target"
+        plan["assessment"]["venue"] = {"status": "supported", "basis": "The official fixture permits this type",
+                                       "source_ids": ["rules"]}
+        venue = {"profiles": [{"id": "target",
+                               "sources": [{"id": "rules", "kind": "official", "status": "current"}]}]}
+        plan["gap_ids"] = ["G1"]
+        blocker = {"id": "G1", "kind": "blocker", "claim_ids": ["C"], "gate": "submission"}
+        gaps = {"gaps": [blocker], "ranked_ids": ["G1"]}
+        planning.paper_plans(data, self.research, venue, gaps)
+        view = planning.assessment_readiness(plan, [blocker])
+        self.assertEqual((view["draft"], view["submission_fit"]), ("supported", "blocked"))
+
+        blocker["gate"] = "claim"
+        with self.assertRaisesRegex(ValueError, "claim blocker"):
+            planning.paper_plans(data, self.research, venue, gaps)
+        plan["assessment"]["evidence"].update(status="conditional", next="Check the disputed premise")
+        planning.paper_plans(data, self.research, venue, gaps)
+        self.assertEqual(planning.assessment_readiness(plan, [blocker])["draft"], "blocked")
+
+        plan["assessment"]["venue"]["source_ids"] = ["missing"]
+        with self.assertRaisesRegex(ValueError, "current official source"):
+            planning.paper_plans(data, self.research, venue, gaps)
+
+    def test_assessment_binds_closest_work_to_the_same_resolved_claim(self):
+        contribution = {"status": "supported", "basis": "A new proof for an equivalent result",
+                        "closest_comparison_id": "near"}
+        assessments = {key: {"status": "supported", "basis": "Synthetic evidence"}
+                       for key in ("evidence", "narrative", "strengthening")}
+        assessments.update(contribution=contribution,
+                           venue={"status": "unverified", "basis": "Undecided", "next": "Check the target"})
+        plan = {"venue_profile_id": None, "audience_fit": "Fixture readers", "gap_ids": [],
+                "placements": [{"claim_id": "C", "where": "main", "reason": "Main scope"}],
+                "assessment": assessments}
+        data = {"options": [{"id": "A", "central_claim": "C", "claim_ids": ["C"], "assertion": "supported",
+                             "narrative": {}, "paper_plan": plan}]}
+        near = {"id": "near", "claim_id": "C", "access": "full_text", "relation": "equivalent"}
+        prior = {"comparisons": [near]}
+        gaps = {"gaps": [], "ranked_ids": []}
+        planning.paper_plans(data, self.research, None, gaps, prior)
+        near["claim_id"] = "P"
+        with self.assertRaisesRegex(ValueError, "central claim"):
+            planning.paper_plans(data, self.research, None, gaps, prior)
+        near.update(claim_id="C", relation="unresolved", access="abstract")
+        with self.assertRaisesRegex(ValueError, "unresolved closest comparison"):
+            planning.paper_plans(data, self.research, None, gaps, prior)
+        del contribution["closest_comparison_id"]
+        planning.paper_plans(data, self.research, None, gaps, prior)
+        with self.assertRaisesRegex(ValueError, "closest_comparison_id"):
+            planning.paper_plans(data, self.research, None, gaps, prior, require_assessment=True)
+        contribution.update(status="unverified", next="Read the full text and compare assumptions",
+                            closest_comparison_id="near")
+        planning.paper_plans(data, self.research, None, gaps, prior, require_assessment=True)
+
+    def test_assessment_rejects_unverified_claims_and_missing_criteria(self):
+        self.research["claims"][1]["status"] = "unverified"
+        assessments = {key: {"status": "supported", "basis": "Synthetic basis"}
+                       for key in ("contribution", "evidence", "narrative", "strengthening")}
+        assessments["venue"] = {"status": "unverified", "basis": "Undecided", "next": "Find the venue"}
+        plan = {"venue_profile_id": None, "audience_fit": "Synthetic readers", "gap_ids": [],
+                "placements": [{"claim_id": "C", "where": "main", "reason": "Main scope"}],
+                "assessment": assessments}
+        data = {"options": [{"id": "A", "central_claim": "C", "claim_ids": ["C"], "assertion": "proposal",
+                             "narrative": {}, "paper_plan": plan}]}
+        with self.assertRaisesRegex(ValueError, "unverified or proposed claims"):
+            planning.paper_plans(data, self.research, None, {"gaps": [], "ranked_ids": []})
+        del assessments["narrative"]
+        with self.assertRaisesRegex(ValueError, "assessment criteria"):
+            planning.paper_plans(data, self.research, None, {"gaps": [], "ranked_ids": []})
