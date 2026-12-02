@@ -93,6 +93,26 @@ class ExistingDraftTest(unittest.TestCase):
         self.put("delivery.pdf", b"%PDF-1.4\n% different synthetic bytes\n")
         self.assertEqual(self.audit()["delivery"]["pdf"]["status"], "changed")
 
+    def test_audit_markdown_shows_passage_beside_versioned_claim(self):
+        source = self.spec["uses"][0]["citation"]["passage"]
+        inventory = self.put("inventory.json", json.dumps({"files": [source]}))
+        self.put("map.json", json.dumps({"inventory_sha256": inventory["sha256"], "claims": [{
+            "id": "C1", "statement": "Synthetic claim", "status": "conditional",
+            "scope": "Finite preparations only", "caveats": ["Bound needs condition A | B"],
+            "sources": [{"path": "prior.txt", "start": 1, "end": 1}],
+        }]}))
+        self.spec["records"] = {"source_inventory": "inventory.json", "research_map": "map.json"}
+        for item in self.spec["uses"]:
+            item["claim_id"] = "C1"
+        self.put("spec.json", json.dumps(self.spec))
+        args = [sys.executable, "-B", str(SCRIPT), "audit", str(self.root), "--existing",
+                "--spec", str(self.root / "spec.json"), "--render-md"]
+        result = subprocess.run(args, capture_output=True, encoding="utf-8", check=True)
+        first = next(line for line in result.stdout.splitlines() if line.startswith("| first |"))
+        self.assertIn("| C1 | conditional | Finite preparations only | Bound needs condition A &#124; B |", first)
+        self.assertIn("First claim.", first)
+        self.assertFalse((self.root / "workflow-state.json").exists())
+
     def test_ambiguity_is_reported_and_edit_check_accepts_a_plain_source_root(self):
         self.put("paper.tex", self.manuscript.replace("An unrelated note.", "First claim."))
         self.assertIn("2 matches", self.audit()["findings"][0]["diagnostic"])
@@ -102,6 +122,139 @@ class ExistingDraftTest(unittest.TestCase):
         self.assertEqual(self.command(*args)["record_check"], "PASS")
         self.put("revised.tex", self.manuscript.replace("An unrelated note.", "Out of scope."))
         self.assertEqual(self.command(*args, code=1)["record_check"], "FAIL")
+
+    def test_existing_rebuttal_pins_both_drafts_and_result_without_state(self):
+        old = self.put("submitted.tex", "Synthetic introduction.\nOld scoped statement.\n")
+        new = self.put("revised.tex", "Synthetic introduction.\nRevised scoped statement.\n")
+        result = self.put("result.txt", "Synthetic diagnostic result.")
+        replies = [
+            {"id": "change", "kind": "change", "change": {"before": [2, 2], "after": [2, 2]}},
+            {"id": "result", "kind": "result", "result": result},
+            {"id": "explain", "kind": "explanation"},
+            {"id": "follow", "kind": "follow_up", "next_action": "Check a separate case"},
+            {"id": "unchanged", "kind": "change", "change": {"before": [1, 1], "after": [1, 1]}},
+        ]
+        spec = {"version": "1", "baseline": old, "target": new,
+                "comments": [{"comment": "Synthetic comment", "response": "Synthetic response", **row}
+                             for row in replies]}
+        path = str(self.root / "rebuttal.json")
+        args = ("audit-rebuttal", "--existing", "--spec", path)
+        self.put("rebuttal.json", json.dumps(spec))
+        report = self.command(*args)
+        self.assertEqual([row["status"] for row in report["comments"]],
+                         ["needs_author_review", "needs_author_review", "needs_author_review", "open", "unverified"])
+        self.assertEqual(report["comments"][1]["evidence"]["artifact"], result)
+        self.assertIn("unchanged", report["comments"][-1]["diagnostic"])
+        spec["comments"][0]["author_decision"] = {
+            "review_sha256": report["comments"][0]["review_sha256"], "decision": "resolved",
+            "message_ref": "synthetic", "quote": "Fictional approval",
+        }
+        self.put("rebuttal.json", json.dumps(spec))
+        self.assertEqual(self.command(*args)["summary"]["resolved"], 1)
+        for name, ref in (("submitted.tex", old), ("revised.tex", new)):
+            original = (self.root / name).read_bytes()
+            self.put(name, "Stale synthetic text")
+            self.assertIn(name, self.command(*args, code=2)["error"])
+            self.assertEqual(self.put(name, original), ref)
+        spec["target"] = self.put("revised.tex", "Synthetic introduction.\nNewly revised statement.\n")
+        self.put("rebuttal.json", json.dumps(spec))
+        self.assertEqual(self.command(*args)["comments"][0]["status"], "needs_author_review")
+        self.assertFalse((self.root / "workflow-state.json").exists())
+        trial = subprocess.run([sys.executable, "-B", str(SCRIPT), "plan-task", "--task", "rebuttal",
+                                "--goal", "Explain the synthetic change"], cwd=self.root, capture_output=True,
+                               encoding="utf-8", check=True)
+        self.assertEqual([row["id"] for row in json.loads(trial.stdout)["principles"]], ["rebuttal"])
+
+    def test_double_blind_accepts_anonymous_headers_without_hiding_real_names(self):
+        clean_prefix = (
+            "\\author{Anonymous Authors \\\\ Paper under double-blind review}\n"
+            "\\author{Anonymous Submission \\#42}\n"
+            "\\affiliation{Anonymous Institution}\n"
+        )
+        self.put("paper.tex", clean_prefix + self.manuscript)
+        self.assertEqual(self.audit("--double-blind")["hygiene"]["double_blind_risks"], [])
+        for name in ("Jane Example (anonymous review)", r"Anonymous Authors \\ Jane Example"):
+            with self.subTest(name=name):
+                self.put("paper.tex", clean_prefix + "\\author{" + name + "}\n" + self.manuscript)
+                risks = self.audit("--double-blind")["hygiene"]["double_blind_risks"]
+                self.assertEqual([risk["kind"] for risk in risks], ["author_metadata"])
+
+    def test_hygiene_follows_sources_and_handles_multiline_metadata_read_only(self):
+        sections = self.root / "sections"
+        sections.mkdir()
+        tex = self.root / "paper.tex"
+        tex.write_text(
+            "\\author[Short]{\n Jane Example\\thanks{Fictional Institute}\n}\n"
+            "\\input{sections/method}\n\\bibliography{refs}\n"
+            "\\ref{known} \\cite{synthetic} \\label{repeat}\n"
+            "\\includegraphics[width={1cm}]{omitted}\n\\includegraphics{present}\n"
+            "% \\input{ignored}\n\\input{absent}\n", encoding="utf-8")
+        (sections / "method.tex").write_text(
+            "\\label{known}\\label{repeat}\n\\input{../paper}\n"
+            "\\addbibresource{../refs.bib}\n\\affiliation{\n Fictional Institute\n}\n", encoding="utf-8")
+        (self.root / "refs.bib").write_text("@article{synthetic,title={Synthetic}}\n", encoding="utf-8")
+        (self.root / "present.png").write_bytes(b"synthetic figure marker")
+        self.spec["uses"] = [{"id": "synthetic", "anchor": {"path": "paper.tex", "start": 1, "end": 1},
+                              "question": "Check the synthetic source."}]
+        self.put("spec.json", json.dumps(self.spec))
+        args = ("audit", "--existing", "--spec", str(self.root / "spec.json"), "--double-blind")
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        report = self.command(*args)["hygiene"]
+        self.assertEqual(report["checked_tex_files"], ["paper.tex", "sections/method.tex"])
+        self.assertEqual(report["checked_bib_files"], ["refs.bib"])
+        self.assertEqual(report["unresolved_refs"], [])
+        self.assertEqual(report["unresolved_citations"], [])
+        self.assertEqual([row["key"] for row in report["duplicate_labels"]], ["repeat"])
+        self.assertEqual([row["target"] for row in report["missing_figures"]], ["omitted"])
+        self.assertEqual([row["target"] for row in report["missing_includes"]], ["absent"])
+        self.assertEqual(sum(row["kind"] == "author_metadata" for row in report["double_blind_risks"]), 2)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
+        tex.write_text("\\author{\nAnonymous\nAuthor(s)\n}\n", encoding="utf-8")
+        clean = self.command(*args)["hygiene"]
+        self.assertEqual(clean["status"], "clean")
+
+    def test_notation_and_build_log_audits_from_cli(self):
+        self.put("notation.tex", "\\newcommand{\\used}{A}\n\\renewcommand{\\unused}{B}\n")
+        self.put("body.tex", "The quantity $\\used$ is measured.\n")
+        self.put("paper.tex", self.manuscript.replace("\\begin{document}",
+                 "\\input{notation}\n\\begin{document}\n\\input{body}"))
+        self.put("notation.json", json.dumps({
+            "version": "1", "research_map_sha256": "f" * 64,
+            "entries": [{"symbol": "\\unused", "meaning": "Toy value", "scope": "global",
+                         "first_defined_in": "notation.tex"}],
+        }))
+        log = (
+            "This is pdfTeX, synthetic fixture\n"
+            "./body.tex:17: Overfull \\hbox (4.125pt too wide) in paragraph at lines 17--19\n"
+            "Overfull \\hbox (1.0pt too wide) detected at line 21\n"
+            "LaTeX Warning: Reference 'unknown' on page 3 undefined on input line 9.\n"
+            "Package natbib Warning: Citation 'uncited' on page 4 undefined on input line 11.\n"
+            "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n"
+            "Output written on paper.pdf (5 pages, 1545 bytes).\n"
+        )
+        self.put("paper.log", log)
+        report = self.audit("--notation", "notation.json", "--build-log", "paper.log", "--max-pages", "4")
+        self.assertEqual(report["notation"]["unused_declared_symbols"], ["\\unused"])
+        self.assertEqual(report["notation"]["undocumented_preamble_macros"], ["\\used"])
+        self.assertEqual(report["notation"]["status"], "informational")
+        details = report["build_log"]
+        self.assertEqual(details["pages"], 5)
+        self.assertTrue(details["page_limit_exceeded"])
+        self.assertEqual(details["overfull_hboxes"]["count"], 2)
+        self.assertEqual(details["overfull_hboxes"]["worst"]["overflow_pt"], 4.125)
+        self.assertEqual(details["overfull_hboxes"]["worst"]["source_lines"], [17, 19])
+        self.assertEqual(details["overfull_hboxes"]["worst"]["source_file"], "./body.tex")
+        self.assertEqual([r["key"] for r in details["undefined_references"]], ["unknown"])
+        self.assertEqual([r["key"] for r in details["undefined_citations"]], ["uncited"])
+        self.assertEqual(len(details["rerun_warnings"]), 1)
+        self.assertEqual((self.root / "paper.log").read_text(), log)
+        self.put("failed.log", "Synthetic incomplete engine log.")
+        incomplete = self.audit("--build-log", "failed.log", "--max-pages", "4")["build_log"]
+        self.assertIsNone(incomplete["pages"])
+        self.assertIsNone(incomplete["page_limit_exceeded"])
+        args = ("audit", "--existing", "--spec", str(self.root / "spec.json"))
+        self.assertIn("requires --build-log", self.command(*args, "--max-pages", "3", code=2)["error"])
+        self.assertIn("project-relative", self.command(*args, "--build-log", "../outside.log", code=2)["error"])
 
     def test_existing_draft_audit_supports_hygiene_and_double_blind_flags(self):
         self.put("refs.bib", "@article{prior,title={Synthetic}}\n")

@@ -379,9 +379,11 @@ class FrameworkCLI(unittest.TestCase):
                               "scope_fit": "Same finite conditions", "increment": "A fictional alternative proof",
                               "matched_scope": "matched", "relation": "equivalent", "access": "full_text",
                               "passage": passage}
+                unresolved = {**comparison, "id": "open-prior", "identity": "Synthetic unresolved work",
+                              "access": "abstract", "relation": "unresolved", "matched_scope": "unresolved"}
                 prior = {"version": "1", "research_map_sha256": research_map.core.digest(mapped),
                          "search_scope": "Fixture sources", "coverage_limits": "Fictional corpus",
-                         "comparisons": [comparison]}
+                         "comparisons": [comparison, unresolved]}
                 research_map.save(self.work / "prior.json", prior)
                 result["artifacts"].append({"role": "prior_comparisons", "path": "prior.json"})
                 research_map.save(result_path, result)
@@ -423,6 +425,10 @@ class FrameworkCLI(unittest.TestCase):
 
         with patch.object(self, "cli", side_effect=submit_venue):
             self.deliver()
+        venue_view = self.render()
+        self.assertIn("## Author choices", venue_view)
+        self.assertIn("Fictional Theory Venue", venue_view)
+        self.assertIn("Show the fixture evidence first", venue_view)
         self.approve()
 
         def submit_plan(command, *args, **kwargs):
@@ -487,6 +493,13 @@ class FrameworkCLI(unittest.TestCase):
                                       "reader_gain": "Recognize the finite scope", "assumptions": [], "step_ids": []}]}
         with patch.object(self, "cli", side_effect=submit_plan):
             self.deliver(multiple=True, narrative=narrative)
+        markdown = self.render("--node", "R04")
+        self.assertIn("## Assessments", markdown)
+        self.assertIn(" | blocked | ", markdown)
+        self.assertIn("## Open research blockers", markdown)
+        self.assertIn("Confirm fixture scope", markdown)
+        self.assertIn("## Unresolved prior comparisons", markdown)
+        self.assertIn("Synthetic unresolved work", markdown)
         self.approve({"mainline": "B"})
         packet = self.cli("packet")
         plan = packet["selected_paper_plan"]
@@ -1427,17 +1440,101 @@ class FrameworkCLI(unittest.TestCase):
             {"role": "notation_ledger", "path": "drafts/notation_ledger.json"},
         ])
         self.approve()
+        view = self.render("--node", "R05")
+        self.assertIn("## Unit plan", view)
+        self.assertIn("## Figure and table plan", view)
+        self.assertIn("## Notation ledger", view)
         r06_packet = self.cli("packet")
         self.assertIn("writing-and-review-standards.md", r06_packet["task"]["writing_standards"])
         self.assertEqual(r06_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
         self.assertEqual(r06_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
         self.deliver()
+        view = self.render()
+        self.assertIn("## Unit plan", view)
+        self.assertIn("Synthetic overview plot", view)
+        self.assertIn("Synthetic parameter", view)
         self.approve()
         self.cli("authorize", "--unit", "intro", "--method", "author_drafts",
                  "--message-ref", "test-fixture-only", "--quote", QUOTE)
         r07_packet = self.cli("packet")
         self.assertEqual(r07_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
         self.assertEqual(r07_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
+
+    def test_filled_mainline_and_audit_templates_follow_public_contracts(self):
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        view = self.render("--node", "R02")
+        self.assertIn("## Author choices", view)
+        self.assertIn("value&#95;focus", view)
+        self.assertIn("Synthetic increment", view)
+        audit = self.cli("template", "--role", "audit")
+        use = audit["uses"][0]
+        self.assertEqual(set(use), {"id", "claim_id", "anchor", "question"})
+        use.update(id="synthetic", claim_id="C1", question="Check the fixture")
+        use["anchor"].update(path="fixture.tex", quote="Synthetic tested fixture.")
+        path = self.work / "filled-audit.json"
+        path.write_text(json.dumps(audit), encoding="utf-8")
+        report = self.cli("audit", "--spec", str(path))
+        self.assertEqual(report["findings"][0]["semantic_review"]["status"], "needs_author_review")
+        raw_cli = self.cli
+
+        def fill(skeleton, specimen):
+            if isinstance(skeleton, dict):
+                return {key: fill(value, specimen.get(key)) for key, value in skeleton.items()}
+            if isinstance(skeleton, list) and skeleton:
+                return [fill(skeleton[0], value) for value in specimen]
+            return specimen
+
+        def submit(command, *args, **kwargs):
+            if command == "submit":
+                template = raw_cli("template", "--role", "mainline_options")
+                self.assertEqual(set(template["options"][0]["baseline_sources"][0]),
+                                 {"path", "start", "end", "role", "check"})
+                result = research_map.load(args[1])
+                source = self.work / next(row["path"] for row in result["artifacts"]
+                                          if row["role"] == "mainline_options")
+                research_map.save(source, fill(template, research_map.load(source)))
+                self.assertTrue(raw_cli("validate", *args)["ready_to_submit"])
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=submit):
+            self.deliver()
+
+    def test_artifact_templates_bind_frozen_hashes_and_do_not_overwrite(self):
+        import artifact_templates
+
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        path = self.work / "workflow-state.json"
+        before = path.read_bytes()
+        target = "nested/drafts/value.json"
+        value = self.cli("template", "--role", "value_analysis", "--out", target)
+        self.assertEqual(json.loads((self.work / target).read_text()), value)
+        self.cli("template", "--role", "value_analysis", "--out", target, ok=False)
+        gap = self.cli("template", "--role", "strengthening_plan")["gaps"][0]
+        self.assertEqual(set(gap), {"id", "claim_ids", "evidence", "gap", "kind", "decision",
+                                    "status", "check", "diagnostic_strength", "cost_hours"})
+        frozen = next(node["artifacts"] for node in self.state()["nodes"] if node["id"] == "R02")
+        research = next(row["sha256"] for row in frozen if row["role"] == "research_map")
+        for role in artifact_templates.ROLES:
+            with self.subTest(role=role):
+                template = self.cli("template", "--role", role)
+                self.assertIsInstance(template, dict)
+                if "research_map_sha256" in template:
+                    self.assertEqual(template["research_map_sha256"], research)
+        mainline = self.cli("template", "--role", "mainline_options", "--out", "starter.json")
+        self.assertEqual(mainline["author_focus_sha256"], self.cli("packet")["author_focus"]["sha256"])
+        self.assertEqual(json.loads((self.work / "starter.json").read_text()), mainline)
+        self.cli("template", "--role", "value_analysis", "--out", "starter.json", ok=False)
+        self.cli("template", "--role", "value_analysis", "--out", "workflow-state.json", ok=False)
+        self.assertEqual(path.read_bytes(), before)
+
+    def render(self, *args):
+        run = subprocess.run([sys.executable, str(SCRIPT), "render", str(self.work), *args],
+                             text=True, encoding="utf-8", capture_output=True, check=True)
+        return run.stdout
 
     def test_optional_multi_role_mock_review_is_validated_at_r03_and_r08(self):
         for _ in range(2):
@@ -1462,7 +1559,7 @@ class FrameworkCLI(unittest.TestCase):
                                                  "claim_id": claim_id, "objection": "Missing recent work",
                                                  "decisive_question": "Does prior work cover the same regime?"}]},
                 "method_soundness": {"verdict_summary": "Make finite scope explicit",
-                                     "findings": [{"id": "M1", "severity": "minor", "anchor": "Theorem 1",
+                                     "findings": [{"id": "M1", "severity": "fatal", "anchor": "Theorem 1",
                                                    "claim_id": claim_id, "objection": "Boundary edge case",
                                                    "decisive_question": "Does hypothesis H1 hold at boundary?"}]},
             },
@@ -1497,17 +1594,37 @@ class FrameworkCLI(unittest.TestCase):
                  "anchor": "Section 5", "justification": "Explicitly discussed."},
                 {"id": "C3", "category": "reproducibility_stats", "question": "Reproducible?", "answer": "yes",
                  "anchor": "Section 4", "justification": "Seeds and bounds listed."},
-                {"id": "C4", "category": "code_data_availability", "question": "Available?", "answer": "yes",
-                 "anchor": "Appendix A", "justification": "Archive prepared."},
+                {"id": "C4", "category": "code_data_availability", "question": "Available?", "answer": "no",
+                 "justification": "Synthetic archive pending | confirm availability."},
                 {"id": "C5", "category": "policy_ethics", "question": "Ethics?", "answer": "na",
                  "justification": "Synthetic theory fixture."},
             ],
         }), encoding="utf-8")
-        self.deliver(manuscript=ms_body, extra_artifacts=[
-            {"role": "mock_review", "path": "drafts/mock_review.json"},
-            {"role": "readiness_checklist", "path": "drafts/readiness_checklist.json"},
-        ])
+        expected = {"counts": {"yes": 3, "no": 1, "na": 1}, "open_items": ["C4"]}
+        raw_cli = self.cli
+
+        def preflight(command, *args, **kwargs):
+            if command == "submit":
+                before = (self.work / "workflow-state.json").read_bytes()
+                self.assertEqual(raw_cli("validate", *args)["readiness_summary"], expected)
+                self.assertEqual((self.work / "workflow-state.json").read_bytes(), before)
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=preflight):
+            delivery = self.deliver(manuscript=ms_body, extra_artifacts=[
+                {"role": "mock_review", "path": "drafts/mock_review.json"},
+                {"role": "readiness_checklist", "path": "drafts/readiness_checklist.json"},
+            ])
+        self.assertEqual(delivery["readiness_summary"], expected)
+        self.assertEqual(self.cli("status")["readiness_summary"], expected)
+        text = self.render()
+        self.assertIn(" | fatal | ", text)
+        self.assertIn(" | major | ", text)
+        self.assertIn(" | no | ", text)
+        self.assertIn("Synthetic archive pending &#124; confirm availability.", text)
+        self.assertEqual(text, self.render("--node", "R08"))
         self.approve()
+        self.assertEqual(text, self.render("--node", "R08"))
         self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
 
 

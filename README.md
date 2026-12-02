@@ -119,7 +119,9 @@ python3 scripts/framework.py form ./paper-work
 The AI completes the task and saves a result manifest matching `form`. An explicitly fictional example is provided in [examples/](examples/).
 
 ```sh
+python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
 python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
+python3 scripts/framework.py render ./paper-work
 ```
 
 Submission checks required output roles, files, self-checks and decisions to make. It freezes the delivery and prepares it for your review.
@@ -132,6 +134,24 @@ python3 scripts/framework.py help
 ```
 
 Both approval and revision commands require `--delivery-id`. Record the identifier from the delivery when showing its frozen artifacts to the author, then send that identifier with the actual reply. If the intended delivery cannot be recovered, show the current package and obtain a decision for it. The `submit`, `status`, and `packet` responses expose the identifier for an awaiting review. Existing saved deliveries can be shown and reviewed through the same interface.
+
+## Choose an entry point
+
+| Task | Public commands |
+| --- | --- |
+| Full evidence-led planning | `doctor`, `init`, `status`, `packet`, `start`, `form`, `template`, `validate`, `submit`, `render` and `review`. R04 requires all five assessments and a strengthening plan. `validate` checks candidate records read-only and `render` displays the frozen review. |
+| One focused question | `plan-task --task TASK --goal TEXT [--contribution TYPE]` selects guidance for `venue`, `contribution`, `narrative`, `results`, `strengthening`, `writing`, `figures` or `rebuttal` without starting a workflow. |
+| Section writing and handoff | `authorize` records author permission for a named unit. `attach`, `detach`, `retire-input`, `reopen` and `relocate` maintain registered materials and decisions. `discover`, `bind` and `request` scope optional capabilities. |
+| Audit manuscript evidence | `audit WORK --spec audit.json` reads the recorded research map. `--existing` uses an existing draft root. `--hygiene` follows literal TeX/Bib inputs and checks refs, citations, figures and draft markers. `--double-blind` enables identity checks. `--notation` and `--build-log` inspect a notation ledger and an existing engine log. |
+| Revise or verify responses | `check-edit` checks bounded changes. `audit --previous` rechecks changed evidence. `audit-rebuttal` verifies reviewer responses against frozen delivery IDs or explicit hashed drafts with `--existing`. |
+
+Run `help` for command contracts and use each command's `--help` for flags. R05/R06 can attach `figure_plan` and `notation_ledger`. R03/R08 can attach `mock_review`, and R08 can attach a `readiness_checklist` summarized in `validate`, `submit`, `status` and the review renderer. The author evaluates substantive findings and keeps control of writing and submission. [Stages and lightweight loop](docs/workflow.md) · [Writing and review standards](references/writing-and-review-standards.md) · [Audit and rebuttal inputs](references/manuscript-audit.md)
+
+For an existing LaTeX draft, use the three-step loop without initializing workflow state.
+
+1. Get focused guidance with `plan-task`, then diagnose the selected passages with `audit SOURCE_ROOT --existing --spec audit.json --hygiene`.
+2. After the author authorizes edits, check the agreed scope with `check-edit`.
+3. Compare with `audit --previous` and match the recorded PDF to the declared source snapshot. Run any necessary build through the project's own build entry point.
 
 ## Keep context focused
 

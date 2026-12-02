@@ -20,9 +20,12 @@ import value_focus
 import provider_files
 import edit_scope
 import manuscript_audit
+import latex_review
 import rebuttal_audit
 import planning_records
 import planning_tasks
+import artifact_templates
+import review_render
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -198,9 +201,16 @@ def author_focus(state, work):
     return focus
 
 
+def readiness_summary(paths):
+    if "readiness_checklist" not in paths:
+        return {}
+    return {"readiness_summary": planning_records.readiness_checklist(
+        load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))}
+
+
 def research_delivery(state, work, stage, artifacts, *, require_plan=False):
     if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06", "R08"}:
-        return
+        return {}
     from research_map import validate
     paths = {a["role"]: core.file_path(work, a["path"]) for a in artifacts}
     files = manuscript_audit.Files(state["project_root"])
@@ -213,7 +223,7 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
                 planning_records.figure_plan(load(paths["figure_plan"]), load(research), research_sha)
             if "notation_ledger" in paths:
                 planning_records.notation_ledger(load(paths["notation_ledger"]), research_sha)
-        return
+        return {}
     if stage in {"R03", "R08"}:
         research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
                         if a["role"] == "research_map")
@@ -224,9 +234,7 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             planning_records.venue_review(load(paths["venue_review"]), version_ids, load(research), files)
         if "mock_review" in paths:
             planning_records.mock_review(load(paths["mock_review"]), load(research), core.digest(research))
-        if stage == "R08" and "readiness_checklist" in paths:
-            planning_records.readiness_checklist(load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))
-        return
+        return readiness_summary(paths) if stage == "R08" else {}
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
         mainlines = None
@@ -259,7 +267,8 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             planning_records.paper_plans(data, mapped, venue, strength, prior, require_assessment=require_plan)
         planning_records.narratives(data, mapped)
         # Human selections must name the same concrete options that were checked.
-        return {o["id"] for o in data["options"]}
+        return {"mainline_ids": {o["id"] for o in data["options"]}}
+    return {}
 
 
 def checks(state, work):
@@ -290,7 +299,7 @@ def checks(state, work):
                 errors.append(node["id"] + ": missing output roles " + ", ".join(sorted(missing)))
             try:
                 choice_schema(node["choices"], node["round"], state)
-                options = research_delivery(state, work, node["round"], node["artifacts"])
+                options = research_delivery(state, work, node["round"], node["artifacts"]).get("mainline_ids")
                 if node["round"] == "R02" and state.get("value_contract") == "1":
                     value_choices(node["choices"], work, node["artifacts"])
                 if options is not None:
@@ -345,9 +354,11 @@ def ensure(state, work):
         raise WorkflowError("; ".join(errors))
 
 
-def review_delivery(state, node):
+def review_delivery(state, node, work):
     report = node["self_check"].get("bounded_edit")
-    return {**({"bounded_edit": report} if report else {}),
+    summary = readiness_summary({a["role"]: core.file_path(work, a["path"]) for a in node["artifacts"]}) \
+        if node["round"] == "R08" else {}
+    return {**summary, **({"bounded_edit": report} if report else {}),
             "delivery_id": core.snapshot(state, node["id"]),
             "summary": node["result_summary"], "artifacts": node["artifacts"],
             "choices": node["choices"], "human_review": STAGES[node["round"]]["human_review"]}
@@ -374,7 +385,7 @@ def route(state, work):
               "status": node["status"], "action": action,
               "open_items": node["open_items"], "blocking_issues": node["blocking_issues"]}
     if node["status"] == "awaiting_review":
-        result.update(review_delivery(state, node))
+        result.update(review_delivery(state, node, work))
     return result
 
 
@@ -749,6 +760,7 @@ def validate_result(state, work, result_path):
         if any(core.digest(core.file_path(state["project_root"], i["path"])) != i["sha256"] for i in node["inputs"]):
             errors.append("registered input changed during task; reopen before submission")
     comparison_hashes = {}
+    record_checks = {}
     if artifacts_ok:
         by_role = {a["role"]: p for a, p in sources}
         if node["round"] == "R02" and "prior_comparisons" in by_role and "research_map" in by_role:
@@ -770,10 +782,9 @@ def validate_result(state, work, result_path):
                     errors.append("bounded edit failed: " + json.dumps(report, ensure_ascii=False))
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 errors.append(str(exc))
-        options = None
         try:
-            options = research_delivery(state, work, node["round"], artifacts,
-                                        require_plan=node["round"] == "R04")
+            record_checks = research_delivery(state, work, node["round"], artifacts,
+                                              require_plan=node["round"] == "R04")
         except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
             errors.append(str(exc))
         if node["round"] == "R02" and state.get("value_contract") == "1":
@@ -781,6 +792,7 @@ def validate_result(state, work, result_path):
                 value_choices(result["choices"], work, artifacts)
             except (WorkflowError, OSError, ValueError, KeyError, TypeError, StopIteration) as exc:
                 errors.append(str(exc))
+        options = record_checks.get("mainline_ids")
         if options is not None:
             try:
                 chosen = next(c for c in result["choices"] if c["id"] == "mainline")
@@ -798,6 +810,8 @@ def validate_result(state, work, result_path):
               "errors": list(dict.fromkeys(errors))}
     if comparison_hashes:
         output["comparison_review_hashes"] = comparison_hashes
+    if "readiness_summary" in record_checks:
+        output["readiness_summary"] = record_checks["readiness_summary"]
     return output
 
 
@@ -886,8 +900,11 @@ def audit_manuscript(state, work, args):
     report["record_versions"] = versions
     if mapped["claims"]:
         report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
-    if getattr(args, "hygiene", False) or getattr(args, "double_blind", False):
-        scan_root = work if args.existing else state["project_root"]
+    scan_root = work if args.existing else state["project_root"]
+    if args.max_pages is not None and not args.build_log:
+        raise WorkflowError("--max-pages requires --build-log")
+    if args.hygiene or args.double_blind or args.notation:
+        files = manuscript_audit.Files(scan_root)
         all_paths = set()
         if args.existing:
             all_paths.update(report.get("draft", {}).get("files", {}).keys())
@@ -899,7 +916,16 @@ def audit_manuscript(state, work, args):
         tex_paths = [p for p in all_paths if Path(p).suffix.lower() == ".tex"]
         bib_paths = [p for p in all_paths if Path(p).suffix.lower() == ".bib"]
         report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
-                                                     double_blind=getattr(args, "double_blind", False))
+                                                     double_blind=args.double_blind, files=files)
+        if args.notation:
+            ledger = json.loads(files.read(args.notation))
+            expected = versions.get("research_map", ledger.get("research_map_sha256"))
+            if not core.nonempty(expected):
+                raise WorkflowError("notation ledger needs a research_map_sha256")
+            planning_records.notation_ledger(ledger, expected)
+            report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+    if args.build_log:
+        report["build_log"] = latex_review.build_log(scan_root, args.build_log, args.max_pages)
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report
@@ -1186,7 +1212,7 @@ def mutate(state, work, args):
                 raise WorkflowError("bounded edit failed: " + json.dumps(report, ensure_ascii=False))
             check["bounded_edit"] = report
         options = research_delivery(state, work, node["round"], artifacts,
-                                    require_plan=node["round"] == "R04")
+                                    require_plan=node["round"] == "R04").get("mainline_ids")
         if node["round"] == "R02" and state.get("value_contract") == "1":
             value_choices(result["choices"], work, artifacts)
         if options is not None:
@@ -1217,7 +1243,7 @@ def mutate(state, work, args):
                     result_summary=result["summary"], self_check=check,
                     blocking_issues=result["blocking_issues"], open_items=result["open_items"])
         ensure(state, work)
-        delivery = review_delivery(state, node)
+        delivery = review_delivery(state, node, work)
         event(state, "submitted", nid, revision=node["revision"], delivery_id=delivery["delivery_id"])
         return {"node": nid, "status": "awaiting_review", **delivery,
                 "blocking_issues": node["blocking_issues"], "open_items": node["open_items"],
@@ -1274,10 +1300,73 @@ def mutate(state, work, args):
     raise WorkflowError("unknown mutation")
 
 
+def frozen_artifacts(state, node_id):
+    node = nodes(state).get(node_id)
+    if not node or node["status"] not in {"approved", "awaiting_review"}:
+        return {}
+    return {row["role"]: row for row in node["artifacts"]}
+
+
+def template_artifact(state, work, args):
+    if state is None:
+        if args.role not in {"audit_existing", "rebuttal_existing"} or not work.is_dir():
+            raise WorkflowError("template needs an existing workflow directory for this role")
+        content = artifact_templates.skeleton(args.role, {})
+    else:
+        ensure(state, work)
+        dependencies = {"R01": {"goal_brief"}, "R02": {"source_inventory", "research_map"},
+                        "R03": {"target_requirements", "exemplar_analysis"}, "R08": {"manuscript"}}
+        rows = {role: row for nid, owned_roles in dependencies.items()
+                for role, row in frozen_artifacts(state, nid).items() if role in owned_roles}
+        if args.role == "research_map" and "source_inventory" in rows:
+            from research_map import template
+            content = template(core.file_path(work, rows["source_inventory"]["path"]))
+        else:
+            hashes = {role: row["sha256"] for role, row in rows.items()}
+            if "manuscript" in rows and args.role == "rebuttal":
+                final = nodes(state)["R08"]
+                hashes["delivery_id"] = ((final.get("approval") or {}).get("delivery_id")
+                                         or core.snapshot(state, "R08"))
+            architecture = next((choice for choice in nodes(state)["R05"]["choices"]
+                                 if choice["id"] == "architecture"), {})
+            ids = [option["id"] for option in architecture.get("options", [])]
+            content = artifact_templates.skeleton(args.role, hashes, author_focus(state, work), ids)
+    if args.out:
+        destination = core.file_path(work, args.out)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        with destination.open("x", encoding="utf-8") as stream:
+            json.dump(content, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    return content
+
+
+def render_review(state, work, wanted):
+    ensure(state, work)
+    nid = wanted or next_id(state)
+    node = nodes(state).get(nid)
+    if (not node or node["status"] not in {"approved", "awaiting_review"}
+            or (not wanted and node["status"] != "awaiting_review")):
+        raise WorkflowError("render needs a frozen delivery; use --node to select an approved one")
+    rows = frozen_artifacts(state, nid)
+    if node["round"] in {"R04", "R08"}:
+        prior = frozen_artifacts(state, "R02").get("prior_comparisons")
+        if prior:
+            rows["prior_comparisons"] = prior
+    if node["round"] == "R06":
+        for role, artifact in frozen_artifacts(state, "R05").items():
+            if role in {"unit_plan", "figure_plan", "notation_ledger"}:
+                rows.setdefault(role, artifact)
+    names = {"value_analysis", "venue_review", "mainline_options", "strengthening_plan",
+             "prior_comparisons", "unit_plan", "figure_plan", "notation_ledger", "mock_review", "readiness_checklist"}
+    records = {role: load(core.file_path(work, record["path"])) for role, record in rows.items() if role in names}
+    delivery_id = (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
+    return review_render.render(node, delivery_id, records)
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
@@ -1291,11 +1380,17 @@ def parser():
             s.add_argument("--max-chars", type=int, default=None)
         if name in {"audit", "audit-rebuttal"}:
             s.add_argument("--spec", type=Path, required=True)
+        if name == "audit-rebuttal":
+            s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
         if name == "audit":
             s.add_argument("--previous", type=Path)
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
             s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
+            s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
+            s.add_argument("--build-log", help="project-relative log from an existing TeX build")
+            s.add_argument("--max-pages", type=int, help="page limit to compare with --build-log")
+            s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage Markdown view")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -1323,6 +1418,11 @@ def parser():
             s.add_argument("--reason", required=True)
         if name in {"submit", "validate"}:
             s.add_argument("--result", type=Path, required=True)
+        if name == "template":
+            s.add_argument("--role", choices=artifact_templates.ROLES, required=True)
+            s.add_argument("--out", help="create a new WORK-relative JSON file")
+        if name == "render":
+            s.add_argument("--node", help="explicit frozen node, for example R04 or R08")
         if name in {"review", "authorize"}:
             s.add_argument("--message-ref", required=True)
             s.add_argument("--quote", required=True)
@@ -1367,9 +1467,11 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
+                      "artifact_templates": "template WORK --role ROLE [--out PATH] binds available frozen hashes; fill unknowns before validating",
+                      "render_review": "render WORK [--node NODE] writes Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT [--contribution TYPE] returns only relevant principles without workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -1377,7 +1479,7 @@ def main():
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
                       "manuscript_audit": "audit --existing WORK --spec SPEC to inspect an existing draft without a workflow; --previous compares selected uses",
-                      "rebuttal_audit": "audit-rebuttal WORK --spec SPEC checks reviewer comments and responses against exact frozen R08 deliveries",
+                      "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
@@ -1394,6 +1496,11 @@ def main():
                 result = init(work, args.project_root.expanduser().resolve())
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)
+            elif args.command == "audit-rebuttal" and args.existing:
+                result = rebuttal_audit.audit_existing(work, load(args.spec))
+            elif args.command == "template":
+                state_file = work / "workflow-state.json"
+                result = template_artifact(load(state_file) if state_file.exists() else None, work, args)
             elif args.command == "check-edit":
                 result = edit_scope.check_files(work, args)
             elif args.command in MUTATIONS or (args.command == "relocate" and args.apply):
@@ -1423,6 +1530,9 @@ def main():
                     result = form(state, work)
                 elif args.command == "validate":
                     result = validate_result(state, work, args.result)
+                elif args.command == "render":
+                    print(render_review(state, work, args.node), end="")
+                    return 0
                 elif args.command == "discover":
                     ensure(state, work)
                     nid = next_id(state)
@@ -1430,6 +1540,9 @@ def main():
                         active_caps(state, get_node(state, nid)["round"]) if nid else [])
                     result = {"capabilities": [discover(c, args.root, project_root=state["project_root"])
                                                for c in capabilities], "executed": False}
+        if args.command == "audit" and args.render_md:
+            print(review_render.render_audit(result), end="")
+            return 0
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("record_check") == "FAIL" or result.get("ok") is False else 0
     except (OSError, ValueError, KeyError, TypeError, RecursionError, StopIteration) as exc:

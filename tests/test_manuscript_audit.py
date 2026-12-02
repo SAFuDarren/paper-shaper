@@ -142,9 +142,44 @@ class AuditTest(unittest.TestCase):
             self.assertEqual(finding["status"], "unverified")
             self.assertIn("unsupported LaTeX", finding["diagnostic"])
 
+    def test_hygiene_reports_orphaned_displays_and_bibliographic_metadata(self):
+        from manuscript_audit import hygiene
+
+        self.put("paper.tex", "\\input{section}\n\\bibliography{refs,extra}\n"
+                 "\\autoref{visible} \\cite[see]{dup,partial,child}\n")
+        self.put("section.tex", "\\begin{figure*}\n\\label{visible}\n\\end{figure*}\n"
+                 "\\begin{table}\n\\label{forgotten}\n\\end{table}\n\\label{fig:prefix}\n")
+        self.put("refs.bib", "% @article{ghost,title={Comment}}\n"
+                 "@article{dup,title={Synthetic, nested {example}}, author={A. Example}, year=2000}\n"
+                 '@article(partial, title="Synthetic, quoted title", author="A. Example")\n'
+                 '@incollection{child, title={Synthetic chapter}, author={B. Example}, crossref={parent}}\n'
+                 "@book{parent,title={Book},author={C. Example},year=2001}\n")
+        self.put("extra.bib", "@string{stem=\"Synthetic\"}\n"
+                 "@article{dup,title=stem,author={A. Example},year={2000}}\n"
+                 "@article{unused,title={Other work},author={D. Example},year={2002}}\n")
+        report = hygiene(self.root, ["paper.tex"])
+        self.assertEqual(report["status"], "issues_found")
+        self.assertEqual(report["unresolved_refs"], [])
+        self.assertEqual(report["unresolved_citations"], [])
+        self.assertEqual([item["key"] for item in report["unreferenced_display_labels"]],
+                         ["fig:prefix", "forgotten"])
+        self.assertEqual(report["duplicate_bib_keys"], [{"key": "dup", "locations": [
+            {"path": "extra.bib", "line": 2}, {"path": "refs.bib", "line": 2}]}])
+        self.assertEqual(report["incomplete_bib_entries"], [
+            {"key": "partial", "path": "refs.bib", "line": 3, "missing_fields": ["year"]}])
+        self.assertEqual(report["unused_bib_keys"], ["parent", "unused"])
+
+        self.put("paper.tex", "\\input{section}\n\\bibliography{refs}\n"
+                 "\\cref{visible,forgotten,fig:prefix} \\cite {child}\n")
+        clean = hygiene(self.root, ["paper.tex"])
+        self.assertEqual(clean["status"], "clean")
+        self.assertEqual(clean["unreferenced_display_labels"], [])
+        self.assertEqual(clean["incomplete_bib_entries"], [])
+        self.assertEqual(clean["unused_bib_keys"], ["dup", "parent", "partial"])
+
     def test_hygiene_detects_missing_refs_cites_draft_markers_and_double_blind_leaks(self):
         from manuscript_audit import hygiene
-        self.put("refs.bib", "@article{known,title={Synthetic}}\n")
+        self.put("refs.bib", "@article{known,title={Synthetic},author={A. Example},year={2001}}\n")
         clean_tex = (
             "\\documentclass{article}\n"
             "\\author{Anonymous Author(s)}\n"

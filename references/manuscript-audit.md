@@ -28,11 +28,23 @@ A mechanical check reports what it could establish and keeps semantic questions 
 
 Pass `--hygiene` to `audit` (in workflow or `--existing` mode) to run a read-only mechanical scan across the declared `.tex` and `.bib` files for unresolved `\ref`/`\eqref` targets, missing citation keys, and stray draft markers (`TODO`, `FIXME`, `XXX`, `TBD`, red text, `??`). Add `--double-blind` (implies `--hygiene`) when double-blind review applies to flag non-anonymized `\author`, acknowledgments/funding lines, repository/ORCID URLs, and non-anonymous emails for author inspection.
 
+The scan follows literal input, include, bibliography and addbibresource paths through the manuscript, using the including directory then source root. It reports duplicate labels with every location, missing includes and figure targets (including common graphic suffixes), and reads multiline author, affiliation and institute blocks. Missing bibliographies limit citation coverage. Paths stay inside the source root. Macro-generated paths, TeX search paths and include conditionals require an engine build. The hygiene traversal does not change the draft delivery snapshot's explicit source list.
+
+The scan also lists unreferenced figure and table labels, duplicate bibliography keys, and cited entries missing author, title or year. It reads literal BibTeX fields and unambiguous local crossrefs. An unused bibliography key is informational and does not change the hygiene status. The report remains advisory for author review.
+
+Add `--render-md` to view the recorded claim ID, status, scope and caveats next to the selected passage. This is a read-only view for spotting scope differences. Use the default JSON output for the full audit report.
+
+Add `--notation notation_ledger.json` to compare the comment-free manuscript body with ledger entries and preamble macros. Findings are informational: unused globals and used, undocumented declarations can be intentional. Exact command and literal symbol matching cannot establish semantic consistency.
+
+Use `--build-log paper.log [--max-pages N]` to inspect an existing engine log. The report identifies the final reported page count, overfull boxes with their worst width and reported location, undefined references/citations and rerun warnings. Missing page counts and their limit verdicts are null. The tool reads root-relative files only and never starts TeX. A supplied log represents that recorded build.
+
 At R08, you may optionally attach a `readiness_checklist` JSON artifact with `"version": "1"`, `manuscript_sha256` (digest of the delivered `manuscript`), `venue_context`, and `items` covering all five categories (`claims_scope`, `limitations`, `reproducibility_stats`, `code_data_availability`, `policy_ethics`). Each item records `id`, `category`, `question`, `answer` (`yes`, `no`, or `na`), nonblank `justification`, and an `anchor` whenever `answer` is `yes`.
 
 ## Check responses to reviewer comments
 
 Run the controller with `audit-rebuttal WORK --spec rebuttal.json`. The v1 input records `baseline_delivery_id`, `target_delivery_id`, and `comments`. Use the exact final-review delivery IDs. Keep the original comments and response draft in the project. The response-writing capability can prepare prose from this report.
+
+For an existing draft, use `audit-rebuttal SOURCE_ROOT --existing --spec rebuttal.json`. Replace the two delivery IDs with `baseline` and `target` objects, each with a confined POSIX path and SHA-256 for a `.tex` file. In comments, the optional `target_sha256` can identify the exact revised bytes, and a `result` uses `path` and `sha256` instead of a frozen artifact role. The author review hash binds both drafts and the checked evidence. The command reads files without creating workflow state. Use `plan-task --task rebuttal --goal ...` for response strategy.
 
 Each comment records a stable `id`, its `comment` text, the proposed `response`, the `target_delivery_id` reviewed for that response, and a `kind`:
 
