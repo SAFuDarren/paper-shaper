@@ -396,3 +396,35 @@ def mock_review(data, research, sha256):
     questions = data.get("decisive_questions")
     require(isinstance(questions, list) and questions and all(core.nonempty(q) for q in questions),
             "mock_review: decisive_questions needs a nonempty list of actionable questions")
+
+
+READINESS_CATEGORIES = {"claims_scope", "limitations", "reproducibility_stats",
+                        "code_data_availability", "policy_ethics"}
+READINESS_ANSWERS = {"yes", "no", "na"}
+
+
+def readiness_checklist(data, manuscript_sha256):
+    """Validate optional R08 pre-submission readiness checklist bound to the delivered manuscript."""
+    versioned(data, "manuscript_sha256", manuscript_sha256)
+    text(data, "venue_context", "readiness_checklist")
+    items = keyed(data.get("items"), "readiness checklist items")
+    require(items, "readiness_checklist needs concrete items")
+    seen_categories = set()
+    counts = {"yes": 0, "no": 0, "na": 0}
+    open_ids = []
+    for iid, row in items.items():
+        label = "readiness_checklist/" + iid
+        category = row.get("category")
+        require(category in READINESS_CATEGORIES, label + ": unknown readiness category")
+        seen_categories.add(category)
+        answer = row.get("answer")
+        require(answer in READINESS_ANSWERS, label + ": answer must be yes, no or na")
+        text(row, "question justification", label)
+        if answer == "yes":
+            require(core.nonempty(row.get("anchor")), label + ": yes answer requires a manuscript section anchor")
+        elif answer == "no":
+            open_ids.append(iid)
+        counts[answer] += 1
+    missing = READINESS_CATEGORIES - seen_categories
+    require(not missing, "readiness_checklist missing required categories: " + ", ".join(sorted(missing)))
+    return {"counts": counts, "open_items": open_ids}

@@ -102,3 +102,13 @@ class ExistingDraftTest(unittest.TestCase):
         self.assertEqual(self.command(*args)["record_check"], "PASS")
         self.put("revised.tex", self.manuscript.replace("An unrelated note.", "Out of scope."))
         self.assertEqual(self.command(*args, code=1)["record_check"], "FAIL")
+
+    def test_existing_draft_audit_supports_hygiene_and_double_blind_flags(self):
+        self.put("refs.bib", "@article{prior,title={Synthetic}}\n")
+        self.spec["draft"]["files"] = ["refs.bib"]
+        self.put("paper.tex", "\\author{Real Name}\n" + self.manuscript + "\nTODO verify \\ref{missing}.\n")
+        report = self.audit("--double-blind")
+        self.assertEqual(report["hygiene"]["status"], "issues_found")
+        self.assertEqual([r["key"] for r in report["hygiene"]["unresolved_refs"]], ["missing"])
+        self.assertEqual([r["marker"] for r in report["hygiene"]["draft_markers"]], ["TODO"])
+        self.assertEqual(report["hygiene"]["double_blind_risks"][0]["kind"], "author_metadata")

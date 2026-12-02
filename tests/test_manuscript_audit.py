@@ -141,3 +141,36 @@ class AuditTest(unittest.TestCase):
             finding = self.report(bad_claim)["findings"][0]
             self.assertEqual(finding["status"], "unverified")
             self.assertIn("unsupported LaTeX", finding["diagnostic"])
+
+    def test_hygiene_detects_missing_refs_cites_draft_markers_and_double_blind_leaks(self):
+        from manuscript_audit import hygiene
+        self.put("refs.bib", "@article{known,title={Synthetic}}\n")
+        clean_tex = (
+            "\\documentclass{article}\n"
+            "\\author{Anonymous Author(s)}\n"
+            "\\begin{document}\n"
+            "\\label{sec:a}See Section~\\ref{sec:a} and \\cite{known}.\n"
+            "\\end{document}\n"
+        )
+        self.put("clean.tex", clean_tex)
+        ok_report = hygiene(self.root, ["clean.tex"], ["refs.bib"], double_blind=True)
+        self.assertEqual(ok_report["status"], "clean")
+        self.assertEqual(ok_report["double_blind_risks"], [])
+
+        leaky_tex = (
+            "\\documentclass{article}\n"
+            "\\author{Jane Example}\n"
+            "\\begin{document}\n"
+            "\\label{sec:a}See \\ref{sec:missing}, \\cite{unknown}, TODO fix.\n"
+            "Code at https://github.com/example-org/repo and funded by NSF Grant 12345.\n"
+            "Contact jane@university.edu.\n"
+            "\\end{document}\n"
+        )
+        self.put("leaky.tex", leaky_tex)
+        bad_report = hygiene(self.root, ["leaky.tex"], ["refs.bib"], double_blind=True)
+        self.assertEqual(bad_report["status"], "issues_found")
+        self.assertEqual([r["key"] for r in bad_report["unresolved_refs"]], ["sec:missing"])
+        self.assertEqual([r["key"] for r in bad_report["unresolved_citations"]], ["unknown"])
+        self.assertEqual([r["marker"] for r in bad_report["draft_markers"]], ["TODO"])
+        kinds = {r["kind"] for r in bad_report["double_blind_risks"]}
+        self.assertEqual(kinds, {"author_metadata", "acknowledgment_or_funding", "identifying_url", "email_address"})

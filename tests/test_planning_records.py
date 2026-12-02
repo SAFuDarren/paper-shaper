@@ -294,3 +294,32 @@ class PlanningTest(unittest.TestCase):
         unanchored["roles"]["domain_novelty"]["findings"][0]["claim_id"] = "UNKNOWN"
         with self.assertRaisesRegex(ValueError, "anchor finding"):
             planning.mock_review(unanchored, self.research, "fixture-map")
+
+    def test_readiness_checklist_validates_all_categories_and_surfaces_open_items(self):
+        items = [
+            {"id": "R1", "category": "claims_scope", "question": "Claims match scope?",
+             "answer": "yes", "anchor": "Abstract, Section 1", "justification": "Finite scope stated."},
+            {"id": "R2", "category": "limitations", "question": "Limitations explicit?",
+             "answer": "yes", "anchor": "Section 6", "justification": "Failure modes listed."},
+            {"id": "R3", "category": "reproducibility_stats", "question": "Uncertainty reported?",
+             "answer": "no", "justification": "Pending multi-seed variance table."},
+            {"id": "R4", "category": "code_data_availability", "question": "Code available?",
+             "answer": "yes", "anchor": "Appendix B", "justification": "Anonymized bundle ready."},
+            {"id": "R5", "category": "policy_ethics", "question": "Ethics applicable?",
+             "answer": "na", "justification": "Purely synthetic/theoretical analysis."},
+        ]
+        checklist = {"version": "1", "manuscript_sha256": "m" * 64,
+                     "venue_context": "Synthetic conference", "items": items}
+        summary = planning.readiness_checklist(checklist, "m" * 64)
+        self.assertEqual(summary["counts"], {"yes": 3, "no": 1, "na": 1})
+        self.assertEqual(summary["open_items"], ["R3"])
+
+        missing_anchor = deepcopy(checklist)
+        del missing_anchor["items"][0]["anchor"]
+        with self.assertRaisesRegex(ValueError, "section anchor"):
+            planning.readiness_checklist(missing_anchor, "m" * 64)
+
+        missing_cat = deepcopy(checklist)
+        missing_cat["items"].pop()
+        with self.assertRaisesRegex(ValueError, "policy_ethics"):
+            planning.readiness_checklist(missing_cat, "m" * 64)

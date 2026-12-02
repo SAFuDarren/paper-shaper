@@ -1482,7 +1482,31 @@ class FrameworkCLI(unittest.TestCase):
         self.approve()
         r08_packet = self.cli("packet")
         self.assertIn("mock_review", [row["role"] for row in r08_packet["task"]["optional_outputs"]])
-        self.deliver(extra_artifacts=[{"role": "mock_review", "path": "drafts/mock_review.json"}])
+        self.assertIn("readiness_checklist", [row["role"] for row in r08_packet["task"]["optional_outputs"]])
+        ms_path = self.work / "drafts/R08-manuscript.txt"
+        ms_body = "Synthetic final manuscript text."
+        ms_path.write_text(ms_body, encoding="utf-8")
+        ms_sha = research_map.core.digest(ms_path)
+        chk_path = self.work / "drafts/readiness_checklist.json"
+        chk_path.write_text(json.dumps({
+            "version": "1", "manuscript_sha256": ms_sha, "venue_context": "Synthetic target",
+            "items": [
+                {"id": "C1", "category": "claims_scope", "question": "Scoped?", "answer": "yes",
+                 "anchor": "Abstract", "justification": "Exact bounds stated."},
+                {"id": "C2", "category": "limitations", "question": "Limitations?", "answer": "yes",
+                 "anchor": "Section 5", "justification": "Explicitly discussed."},
+                {"id": "C3", "category": "reproducibility_stats", "question": "Reproducible?", "answer": "yes",
+                 "anchor": "Section 4", "justification": "Seeds and bounds listed."},
+                {"id": "C4", "category": "code_data_availability", "question": "Available?", "answer": "yes",
+                 "anchor": "Appendix A", "justification": "Archive prepared."},
+                {"id": "C5", "category": "policy_ethics", "question": "Ethics?", "answer": "na",
+                 "justification": "Synthetic theory fixture."},
+            ],
+        }), encoding="utf-8")
+        self.deliver(manuscript=ms_body, extra_artifacts=[
+            {"role": "mock_review", "path": "drafts/mock_review.json"},
+            {"role": "readiness_checklist", "path": "drafts/readiness_checklist.json"},
+        ])
         self.approve()
         self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
 
