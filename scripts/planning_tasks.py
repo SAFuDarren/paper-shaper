@@ -1,4 +1,4 @@
-"""Select the principle excerpts needed for one planning decision."""
+"""Select planning guidance and assemble the stateless shaping contract."""
 
 from pathlib import Path
 import re
@@ -13,31 +13,88 @@ TASKS = {
     "writing": ("frontmatter", "exposition", "notation"),
     "figures": ("figures", "results"),
     "rebuttal": ("rebuttal",),
+    "shaping": ("results", "strengthening", "narrative", "venue"),
 }
 CONTRIBUTIONS = ("theory", "empirical", "causal", "tool", "benchmark", "negative")
-PRINCIPLE = re.compile(r"^<!-- principle: ([a-z]+) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
+DOMAINS = ("physics-math", "cs-ai-systems", "bio-med", "chem-materials-eng", "social-econ")
+VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-disciplinary",
+               "premier-conference", "soundness-first", "review-perspective-benchmark")
+VENUE_TASKS = ("venue", "shaping")
+PRINCIPLE = re.compile(r"^<!-- principle: ([a-z]+(?:-[a-z]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
+
+SHAPING_STEPS = (
+    {"id": "results",
+     "fields": ["claim", "evidence_status", "evidence", "role", "merge_or_split"],
+     "roles": ["central_claim", "load_bearing", "defensive", "side"]},
+    {"id": "strengthening",
+     "baseline_blockers": ["claim", "minimum_check_or_narrowing"],
+     "tier_upgrade_investments": ["target", "check", "cost", "likely_venue_gain", "deadline_risk",
+                                  "stop_rule", "submit_now_fallback"]},
+    {"id": "narrative",
+     "candidate_count": 2,
+     "fields": ["arc", "title", "abstract_scope", "figure_or_theorem", "intro_opening", "limitations"],
+     "constraint": "If only one arc is supported, explain what evidence the other would need."},
+    {"id": "venue",
+     "ladder": ["reach", "primary", "fallback"],
+     "fields": ["archetype", "evidence_fit", "pivot_actions", "author_questions"],
+     "decision_owner": "author"},
+)
 
 
-def packet(references, task, goal, contributions):
-    goal = goal.strip()
-    if not 1 <= len(goal) <= 1000:
-        raise ValueError("a planning task needs a goal of 1..1000 characters")
+def selected_values(values, allowed, option):
+    result = list(dict.fromkeys(values))
+    for value in result:
+        if value not in allowed:
+            raise ValueError(f"unknown {option} value {value!r}; choose from: {', '.join(allowed)}")
+    return result
 
-    paths = [references] if isinstance(references, (str, Path)) else list(references)
-    contributions = list(dict.fromkeys(contributions))
+
+def read_principles(paths):
     by_id = {}
     for reference in paths:
-        document = Path(reference).read_text(encoding="utf-8")
+        document = reference.read_text(encoding="utf-8")
         blocks = PRINCIPLE.findall(document)
         if len(blocks) != document.count("<!-- principle:"):
             raise ValueError("invalid planning principle sections; restore reference markdown")
         for key, body in blocks:
             if key in by_id:
                 raise ValueError("duplicate planning principle section: " + key)
-            by_id[key] = body
-    selected = (*TASKS[task], *contributions)
-    if any(not by_id.get(key, "").strip() for key in selected):
+            by_id[key] = body.strip()
+    return by_id
+
+
+def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=()):
+    goal = goal.strip()
+    if not 1 <= len(goal) <= 1000:
+        raise ValueError("a planning task needs a goal of 1..1000 characters")
+
+    base = Path(reference_dir)
+    contributions = list(dict.fromkeys(contributions))
+    domains = selected_values(domains, DOMAINS, "--domain")
+    venue_types = selected_values(venue_types, VENUE_TYPES, "--venue-type")
+    if venue_types and task not in VENUE_TASKS:
+        raise ValueError("--venue-type is available for venue and shaping tasks")
+
+    paths = [base / "evaluation-methods.md"]
+    if task in ("writing", "figures", "rebuttal"):
+        paths.append(base / "writing-and-review-standards.md")
+    if task in VENUE_TASKS:
+        paths.append(base / "venue-archetypes.md")
+    if domains:
+        paths.append(base / "domain-lenses.md")
+
+    selected = (*TASKS[task], *contributions, *domains, *venue_types)
+    by_id = read_principles(paths)
+    if any(not by_id.get(key) for key in selected):
         raise ValueError("missing required planning principle sections; restore reference markdown")
 
-    return {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions,
-            "principles": [{"id": key, "text": by_id[key].strip()} for key in selected]}
+    result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions,
+              "principles": [{"id": key, "text": by_id[key]} for key in selected]}
+    if domains:
+        result["domains"] = domains
+    if venue_types:
+        result["venue_types"] = venue_types
+    if task == "shaping":
+        result["scope"] = "stateless_shaping"
+        result["shaping_steps"] = SHAPING_STEPS
+    return result

@@ -100,7 +100,8 @@ py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 | 场景 | 命令与交付 |
 | --- | --- |
 | 完整成稿 | `doctor`、`init`、`status`、`packet`、`start`、`form`、`template`、`validate`、`submit`、`render`、`review`。R04 必须交五项评估与补强清单。`validate` 只读预检，`render` 从冻结交付生成复核表。 |
-| 单项问题 | 用 `plan-task --task TASK --goal TEXT [--contribution TYPE]` 取选刊、贡献、叙事、成果、补强、写作、图表或审稿回复的原则，无需创建工作流。任务名为 `venue`、`contribution`、`narrative`、`results`、`strengthening`、`writing`、`figures`、`rebuttal`。 |
+| 单项问题 | `plan-task --task TASK --goal TEXT` 取当前问题的原则。可以重复指定 `--contribution` 和 `--domain`，选刊时也可用 `--venue-type` 比较投稿类型。 |
+| 轻量成稿 | `plan-task --task shaping --goal TEXT` 给出成果、补强、叙事、投向四步讨论契约。三个选择参数均适用，最终由作者决定。 |
 | 章节写作与接续 | `authorize` 记录作者对指定单元的写作授权。`attach`、`detach`、`retire-input`、`reopen`、`relocate` 管理材料与决定。`discover`、`bind`、`request` 按需接入专门能力。 |
 | 审计稿件 | `audit WORK --spec audit.json` 可用工作流的研究记录，`--existing` 直接检查已有稿件。`--hygiene` 检查多文件引用、图表与草稿标记，`--double-blind` 再查身份泄露。`--notation` 核对符号表，`--build-log` 读取已有引擎日志。 |
 | 局部改稿与回复审稿 | `check-edit` 核对改动范围，`audit --previous` 增量复核。`audit-rebuttal` 核对指定交付版本，已有稿可用 `--existing` 绑定提交稿及修订稿。 |
