@@ -12,6 +12,7 @@ TASKS = {
     "strengthening": ("strengthening",),
     "writing": ("frontmatter", "exposition", "notation"),
     "figures": ("figures", "results"),
+    "rebuttal": ("rebuttal",),
 }
 CONTRIBUTIONS = ("theory", "empirical", "causal", "tool", "benchmark", "negative")
 PRINCIPLE = re.compile(r"^<!-- principle: ([a-z]+) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)

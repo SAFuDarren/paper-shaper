@@ -103,6 +103,48 @@ class ExistingDraftTest(unittest.TestCase):
         self.put("revised.tex", self.manuscript.replace("An unrelated note.", "Out of scope."))
         self.assertEqual(self.command(*args, code=1)["record_check"], "FAIL")
 
+    def test_existing_rebuttal_pins_both_drafts_and_result_without_state(self):
+        old = self.put("submitted.tex", "Synthetic introduction.\nOld scoped statement.\n")
+        new = self.put("revised.tex", "Synthetic introduction.\nRevised scoped statement.\n")
+        result = self.put("result.txt", "Synthetic diagnostic result.")
+        replies = [
+            {"id": "change", "kind": "change", "change": {"before": [2, 2], "after": [2, 2]}},
+            {"id": "result", "kind": "result", "result": result},
+            {"id": "explain", "kind": "explanation"},
+            {"id": "follow", "kind": "follow_up", "next_action": "Check a separate case"},
+            {"id": "unchanged", "kind": "change", "change": {"before": [1, 1], "after": [1, 1]}},
+        ]
+        spec = {"version": "1", "baseline": old, "target": new,
+                "comments": [{"comment": "Synthetic comment", "response": "Synthetic response", **row}
+                             for row in replies]}
+        path = str(self.root / "rebuttal.json")
+        args = ("audit-rebuttal", "--existing", "--spec", path)
+        self.put("rebuttal.json", json.dumps(spec))
+        report = self.command(*args)
+        self.assertEqual([row["status"] for row in report["comments"]],
+                         ["needs_author_review", "needs_author_review", "needs_author_review", "open", "unverified"])
+        self.assertEqual(report["comments"][1]["evidence"]["artifact"], result)
+        self.assertIn("unchanged", report["comments"][-1]["diagnostic"])
+        spec["comments"][0]["author_decision"] = {
+            "review_sha256": report["comments"][0]["review_sha256"], "decision": "resolved",
+            "message_ref": "synthetic", "quote": "Fictional approval",
+        }
+        self.put("rebuttal.json", json.dumps(spec))
+        self.assertEqual(self.command(*args)["summary"]["resolved"], 1)
+        for name, ref in (("submitted.tex", old), ("revised.tex", new)):
+            original = (self.root / name).read_bytes()
+            self.put(name, "Stale synthetic text")
+            self.assertIn(name, self.command(*args, code=2)["error"])
+            self.assertEqual(self.put(name, original), ref)
+        spec["target"] = self.put("revised.tex", "Synthetic introduction.\nNewly revised statement.\n")
+        self.put("rebuttal.json", json.dumps(spec))
+        self.assertEqual(self.command(*args)["comments"][0]["status"], "needs_author_review")
+        self.assertFalse((self.root / "workflow-state.json").exists())
+        trial = subprocess.run([sys.executable, "-B", str(SCRIPT), "plan-task", "--task", "rebuttal",
+                                "--goal", "Explain the synthetic change"], cwd=self.root, capture_output=True,
+                               encoding="utf-8", check=True)
+        self.assertEqual([row["id"] for row in json.loads(trial.stdout)["principles"]], ["rebuttal"])
+
     def test_hygiene_follows_sources_and_handles_multiline_metadata_read_only(self):
         sections = self.root / "sections"
         sections.mkdir()

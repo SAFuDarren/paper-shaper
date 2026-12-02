@@ -15,10 +15,10 @@ metadata:
 
 | 场景 | 入口命令与说明 |
 | --- | --- |
-| 单一规划问题 | `plan-task --task TASK --goal 问题 [--contribution TYPE]`（`venue\|contribution\|narrative\|results\|strengthening\|writing\|figures`；`theory\|empirical\|causal\|tool\|benchmark\|negative` 可重复或省略），只用返回原则与当前问题所需材料。 |
+| 单一规划问题 | `plan-task --task TASK --goal 问题 [--contribution TYPE]`（`venue\|contribution\|narrative\|results\|strengthening\|writing\|figures\|rebuttal`；`theory\|empirical\|causal\|tool\|benchmark\|negative` 可重复或省略），只用返回原则与当前问题所需材料。 |
 | 完整规划与协同写作 | 按下文 1–5 步走 `init` / `packet` / `start` / `validate` / `submit` / `review`。 |
 | 核对已有 LaTeX 稿件或局部修订 | 先确认工作稿或冻结基线，用 `audit <稿件目录> --existing --spec <清单> [--hygiene] [--double-blind]` 核对段落/主张/证据，`check-edit` 查局部改动，`audit --previous` 增量复核，交付时核对源快照与 PDF，详见[稿件审计](references/manuscript-audit.md)。 |
-| 核对审稿意见回复与稿件改动 | `audit-rebuttal`，格式见[稿件审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)。 |
+| 核对审稿意见回复与稿件改动 | `audit-rebuttal`（既有稿可用 `--existing`）；先按需取 `plan-task --task rebuttal` 的原则。格式见[稿件审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)。 |
 
 ## 完整工作流
 

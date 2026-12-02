@@ -2,9 +2,10 @@
 
 from difflib import SequenceMatcher
 from hashlib import sha256
+from pathlib import Path
 
 import workflow_state as core
-from manuscript_audit import MAX_TEXT, passage
+from manuscript_audit import Files, MAX_TEXT, passage
 from research_map import keyed, require
 
 
@@ -71,12 +72,50 @@ def aligned(before, after, old, new):
 
 def audit(state, work, spec):
     require(spec["version"] == "1", "unsupported rebuttal specification")
-    comments = keyed(spec["comments"], "reviewer comments")
-    require(comments, "record at least one reviewer comment")
     target, current = delivery(state, spec["target_delivery_id"])
     baseline, _ = delivery(state, spec["baseline_delivery_id"])
     after_ref, after = manuscript(target, work)
     before_ref, before = manuscript(baseline, work)
+
+    def result_lookup(item):
+        record, _ = artifact(target, work, item["role"])
+        require(record["sha256"] == item["sha256"], "registered target result differs")
+        return record
+
+    binding = {"target": spec["target_delivery_id"], "baseline": spec["baseline_delivery_id"]}
+    result = audit_comments(spec["comments"], before, after, binding, result_lookup,
+                            lambda item: current and item.get("target_delivery_id") == binding["target"])
+    return {"baseline": {"delivery_id": binding["baseline"], "artifact": before_ref},
+            "target": {"delivery_id": binding["target"], "artifact": after_ref, "current": current}, **result}
+
+
+def audit_existing(root, spec):
+    require(spec["version"] == "1", "unsupported rebuttal specification")
+    require(Path(root).is_dir(), "existing rebuttal needs a source directory")
+    files = Files(root)
+
+    def current_artifact(item):
+        record = files.pin(item)
+        require(record["status"] == "current", "missing or changed rebuttal artifact: " + item["path"])
+        return {"path": record["path"], "sha256": record["sha256"]}
+
+    binding = {}
+    texts = {}
+    for key in ("baseline", "target"):
+        ref = current_artifact(spec[key])
+        require(Path(ref["path"]).suffix.lower() == ".tex", key + " must identify a LaTeX file")
+        binding[key] = ref
+        texts[key] = files.read(ref["path"]).splitlines()
+    result = audit_comments(spec["comments"], texts["baseline"], texts["target"], binding,
+                            current_artifact, lambda item: item.get("target_sha256", binding["target"]["sha256"])
+                            == binding["target"]["sha256"])
+    return {"baseline": {"artifact": binding["baseline"]},
+            "target": {"artifact": binding["target"], "current": True}, **result}
+
+
+def audit_comments(rows, before, after, binding, result_lookup, target_matches):
+    comments = keyed(rows, "reviewer comments")
+    require(comments, "record at least one reviewer comment")
     findings = []
     for item in comments.values():
         row = {key: item[key] for key in ("id", "comment", "response", "kind")}
@@ -84,24 +123,21 @@ def audit(state, work, spec):
         try:
             require(core.nonempty(row["comment"]) and core.nonempty(row["response"]),
                     "record the actual reviewer comment and the proposed response")
-            if item.get("target_delivery_id") != spec["target_delivery_id"] or not current:
+            if not target_matches(item):
                 row.update(status="recheck", diagnostic="target manuscript delivery is different or historical")
                 continue
             kind = row["kind"]
             if kind == "change":
                 row["evidence"] = diff(before, after, item["change"])
             elif kind == "result":
-                record, _ = artifact(target, work, item["result"]["role"])
-                require(record["sha256"] == item["result"]["sha256"], "registered target result differs")
-                row["evidence"] = {"artifact": record}
+                row["evidence"] = {"artifact": result_lookup(item["result"])}
             elif kind == "follow_up":
                 require(core.nonempty(item.get("next_action")), "follow-up needs a proposed action")
                 row.update(status="open", next_action=item["next_action"])
                 continue
             else:
                 require(kind == "explanation", "unknown response kind")
-            fingerprint = core.packed({"response": row, "target": spec["target_delivery_id"],
-                                       "baseline": spec["baseline_delivery_id"]})
+            fingerprint = core.packed({"response": row, **binding})
             decision = item.get("author_decision") or {}
             row["review_sha256"] = fingerprint
             row["status"] = "needs_author_review"
@@ -112,6 +148,5 @@ def audit(state, work, spec):
         except (OSError, KeyError, ValueError, TypeError) as error:
             row.update(status="unverified", diagnostic=str(error) if not isinstance(error, OSError) else error.strerror)
     resolved = sum(row["status"] == "resolved" for row in findings)
-    return {"version": "1", "baseline": {"delivery_id": spec["baseline_delivery_id"], "artifact": before_ref},
-            "target": {"delivery_id": spec["target_delivery_id"], "artifact": after_ref, "current": current},
-            "summary": {"resolved": resolved, "open": len(findings) - resolved}, "comments": findings}
+    return {"version": "1", "summary": {"resolved": resolved, "open": len(findings) - resolved},
+            "comments": findings}

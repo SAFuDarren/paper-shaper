@@ -40,3 +40,9 @@
 - **`notation_ledger`**：`entries` 列表，每项含 `symbol`、`meaning`、`scope`（如 `global` 或具体章节作用域）与 `first_defined_in`；同一 `scope` 内不允许重复定义冲突符号。
 
 已批准的 `figure_plan` 与 `notation_ledger` 会以精简索引（条目 ID、符号清单与冻结文件路径）自动继承到后续 R06、R07、R08 的任务包中，不把整份 JSON 直接塞入上下文预算。
+
+## Rebuttal
+
+<!-- principle: rebuttal -->
+Lead with the questions that determine whether the central claim holds. When several reviewers raise the same issue, provide a short common response, then keep a separately identifiable reply to every comment. Start each reply with the direct answer. Name the evidence added, the claim narrowed, or the clarification made, and give the exact revised section, line range or artifact. If a point remains open, state what the current evidence supports and keep the proposed follow-up separate from completed work. Spend the response budget on evidence and the resulting decision. Use the original review and compare the exact submitted and revised manuscripts before describing a change.
+<!-- /principle -->

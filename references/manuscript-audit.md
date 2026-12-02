@@ -40,6 +40,8 @@ At R08, you may optionally attach a `readiness_checklist` JSON artifact with `"v
 
 Run the controller with `audit-rebuttal WORK --spec rebuttal.json`. The v1 input records `baseline_delivery_id`, `target_delivery_id`, and `comments`. Use the exact final-review delivery IDs. Keep the original comments and response draft in the project. The response-writing capability can prepare prose from this report.
 
+For an existing draft, use `audit-rebuttal SOURCE_ROOT --existing --spec rebuttal.json`. Replace the two delivery IDs with `baseline` and `target` objects, each with a confined POSIX path and SHA-256 for a `.tex` file. In comments, the optional `target_sha256` can identify the exact revised bytes, and a `result` uses `path` and `sha256` instead of a frozen artifact role. The author review hash binds both drafts and the checked evidence. The command reads files without creating workflow state. Use `plan-task --task rebuttal --goal ...` for response strategy.
+
 Each comment records a stable `id`, its `comment` text, the proposed `response`, the `target_delivery_id` reviewed for that response, and a `kind`:
 
 - `change` provides `change.before` and `change.after` with inclusive one-based line ranges of the corresponding change. An insertion or deletion can use an empty range such as `[4, 3]`.

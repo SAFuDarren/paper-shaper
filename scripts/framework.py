@@ -1304,6 +1304,8 @@ def parser():
             s.add_argument("--max-chars", type=int, default=None)
         if name in {"audit", "audit-rebuttal"}:
             s.add_argument("--spec", type=Path, required=True)
+        if name == "audit-rebuttal":
+            s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
         if name == "audit":
             s.add_argument("--previous", type=Path)
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
@@ -1393,7 +1395,7 @@ def main():
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
                       "manuscript_audit": "audit --existing WORK --spec SPEC to inspect an existing draft without a workflow; --previous compares selected uses",
-                      "rebuttal_audit": "audit-rebuttal WORK --spec SPEC checks reviewer comments and responses against exact frozen R08 deliveries",
+                      "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
@@ -1410,6 +1412,8 @@ def main():
                 result = init(work, args.project_root.expanduser().resolve())
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)
+            elif args.command == "audit-rebuttal" and args.existing:
+                result = rebuttal_audit.audit_existing(work, load(args.spec))
             elif args.command == "check-edit":
                 result = edit_scope.check_files(work, args)
             elif args.command in MUTATIONS or (args.command == "relocate" and args.apply):
