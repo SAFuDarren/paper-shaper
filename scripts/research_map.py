@@ -11,8 +11,10 @@ import sys
 import workflow_state as core
 
 VERSION = "1"
-TEXT = {".md", ".txt", ".tex", ".bib", ".py", ".r", ".json", ".csv", ".yml", ".yaml"}
+TEXT = {".md", ".txt", ".tex", ".bib", ".py", ".r", ".json", ".csv", ".tsv", ".yml", ".yaml",
+        ".toml", ".sh", ".jl", ".cpp", ".c", ".h", ".rs", ".lean"}
 SKIP = {".git", ".aws", ".ssh", ".venv", "venv", "__pycache__", "node_modules", "build"}
+TEX_ENVS = r"theorem|thm|proposition|prop|lemma|lem|corollary|cor|definition|defn|assumption|claim|remark|conjecture"
 STATUSES = {"proved", "conditional", "finite_check", "numerical", "reported", "unverified", "open", "refuted"}
 RELATIONS = {"derives", "supports", "implements", "checks", "limits", "motivates", "compares"}
 
@@ -76,8 +78,8 @@ def index(root, scopes, patterns=(), follow_tex=False):
                                         "key": key, "line": line, "title": title})
         # These are candidate locators, not a semantic or complete LaTeX parser.
         if path.suffix.lower() == ".tex":
-            clean = "\n".join(re.split(r"(?<!\\)%", line, maxsplit=1)[0] for line in lines)
-            for m in re.finditer(r"\\begin\{(theorem|proposition|lemma|corollary|definition)\}(?:\[([^\]]*)\])?", clean):
+            clean = "\n".join(re.split(r"(?<!\\)(?:\\\\)*%", line, maxsplit=1)[0] for line in lines)
+            for m in re.finditer(r"\\begin\{(" + TEX_ENVS + r")\}(?:\[([^\]]*)\])?", clean):
                 stop = clean.find("\\end{" + m[1] + "}", m.end())
                 body = clean[m.end():stop if stop >= 0 else m.end()]
                 label = re.search(r"\\label\{([^}]+)\}", body)
@@ -87,9 +89,9 @@ def index(root, scopes, patterns=(), follow_tex=False):
                 citations.extend({"path": relative, "line": clean.count("\n", 0, m.start()) + 1,
                                   "key": key.strip()} for key in m[1].split(","))
             if follow_tex:
-                for m in re.finditer(r"\\(input|include|bibliography)\{([^}]+)\}", clean):
+                for m in re.finditer(r"\\(input|include|bibliography|addbibresource)(?:\[[^\]]*\])?\{([^}]+)\}", clean):
                     for name in m[2].split(","):
-                        suffix = ".bib" if m[1] == "bibliography" else ".tex"
+                        suffix = ".bib" if m[1] in {"bibliography", "addbibresource"} else ".tex"
                         name = name.strip()
                         if not Path(name).suffix:
                             name += suffix

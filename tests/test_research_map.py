@@ -178,6 +178,23 @@ class ResearchRecords(unittest.TestCase):
         self.assertFalse(json.loads(p.stderr)["ok"])
         self.assertNotIn("Traceback", p.stderr)
 
+    def test_tex_abbreviations_addbibresource_escaped_newline_and_extra_text_exts(self):
+        (self.root / "extra.bib").write_text("@article{k1,title={Synthetic}}\n", encoding="utf-8")
+        (self.root / "proof.lean").write_text("theorem demo : True := trivial\n", encoding="utf-8")
+        (self.root / "paper.tex").write_text(
+            "\\addbibresource{extra.bib}\n"
+            "Line break \\\\% \\begin{thm}\\label{ignored}\\end{thm}\n"
+            "\\begin{thm}[Main]\\label{thm:main}See \\cite{k1}.\\end{thm}\n"
+            "\\begin{assumption}\\label{asm:a}A.\\end{assumption}\n",
+            encoding="utf-8",
+        )
+        indexed = rm.index(self.root, ["paper.tex", "proof.lean"], follow_tex=True)
+        paths = {f["path"] for f in indexed["files"]}
+        self.assertEqual(paths, {"paper.tex", "extra.bib", "proof.lean"})
+        keys = {c["key"] for c in indexed["candidates"]}
+        self.assertEqual(keys, {"thm:main", "asm:a"})
+        self.assertEqual(indexed["unresolved_citations"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
