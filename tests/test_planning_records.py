@@ -250,3 +250,47 @@ class PlanningTest(unittest.TestCase):
         dup["entries"][1]["scope"] = "global"
         with self.assertRaisesRegex(ValueError, "duplicate symbol within the same scope"):
             planning.notation_ledger(dup, "fixture-map")
+
+    def test_prior_search_protocol_and_multi_role_mock_review_validation(self):
+        comp = {"id": "CMP1", "claim_id": "C", "identity": "Synthetic Prior", "source_version": "v1",
+                "task": "same", "assumptions": "same", "result": "bound", "scope_fit": "matched",
+                "increment": "tighter", "matched_scope": "matched", "relation": "extension",
+                "access": "full_text", "passage": self.ref}
+        prior = {"version": "1", "research_map_sha256": "fixture-map",
+                 "search_scope": "local", "coverage_limits": "synthetic",
+                 "search_protocol": {
+                     "snowballing": "Checked backward and forward citations of CMP1",
+                     "recent_window": "2024-01 to 2026-11 preprints and main proceedings",
+                     "terminology_variants": ["term A", "term B"],
+                     "databases": ["arXiv", "OpenAlex"],
+                 },
+                 "comparisons": [comp]}
+        planning.comparisons(prior, self.research, "fixture-map", Files(self.root))
+        bad_proto = deepcopy(prior)
+        bad_proto["search_protocol"]["databases"] = []
+        with self.assertRaisesRegex(ValueError, "databases needs a nonempty text list"):
+            planning.comparisons(bad_proto, self.research, "fixture-map", Files(self.root))
+
+        finding = {"id": "F1", "severity": "major", "anchor": "Section 1", "claim_id": "C",
+                   "objection": "Scope condition is implicit in the introduction.",
+                   "decisive_question": "Does the bound hold outside the stated finite window?"}
+        review = {"version": "1", "research_map_sha256": "fixture-map",
+                  "target_context": "Synthetic interdisciplinary venue category",
+                  "roles": {
+                      "editor_triage": {"verdict_summary": "Broad relevance needs clearer framing",
+                                        "findings": [{**finding, "id": "E1", "section": "Abstract", "claim_id": None}]},
+                      "domain_novelty": {"verdict_summary": "Clarify advance over CMP1",
+                                         "findings": [{**finding, "id": "N1"}]},
+                      "method_soundness": {"verdict_summary": "Check edge assumption",
+                                           "findings": [{**finding, "id": "M1", "severity": "fatal"}]},
+                  },
+                  "decisive_questions": ["State the exact assumption separating C from CMP1."]}
+        planning.mock_review(review, self.research, "fixture-map")
+        missing_role = deepcopy(review)
+        del missing_role["roles"]["editor_triage"]
+        with self.assertRaisesRegex(ValueError, "editor_triage, domain_novelty and method_soundness"):
+            planning.mock_review(missing_role, self.research, "fixture-map")
+        unanchored = deepcopy(review)
+        unanchored["roles"]["domain_novelty"]["findings"][0]["claim_id"] = "UNKNOWN"
+        with self.assertRaisesRegex(ValueError, "anchor finding"):
+            planning.mock_review(unanchored, self.research, "fixture-map")
