@@ -140,7 +140,8 @@ Both approval and revision commands require `--delivery-id`. Record the identifi
 | Task | Public commands |
 | --- | --- |
 | Full evidence-led planning | `doctor`, `init`, `status`, `packet`, `start`, `form`, `template`, `validate`, `submit`, `render` and `review`. R04 requires all five assessments and a strengthening plan. `validate` checks candidate records read-only and `render` displays the frozen review. |
-| One focused question | `plan-task --task TASK --goal TEXT [--contribution TYPE]` selects guidance for `venue`, `contribution`, `narrative`, `results`, `strengthening`, `writing`, `figures` or `rebuttal` without starting a workflow. |
+| One focused question | `plan-task --task TASK --goal TEXT` selects task guidance. Add repeatable `--contribution` and `--domain` lenses as needed. Add `--venue-type` to the venue task to compare archetypes. |
+| Stateless shaping | `plan-task --task shaping --goal TEXT` returns the ordered result, strengthening, narrative and venue discussion contract. The same three selectors are available. The author decides which route to take. |
 | Section writing and handoff | `authorize` records author permission for a named unit. `attach`, `detach`, `retire-input`, `reopen` and `relocate` maintain registered materials and decisions. `discover`, `bind` and `request` scope optional capabilities. |
 | Audit manuscript evidence | `audit WORK --spec audit.json` reads the recorded research map. `--existing` uses an existing draft root. `--hygiene` follows literal TeX/Bib inputs and checks refs, citations, figures and draft markers. `--double-blind` enables identity checks. `--notation` and `--build-log` inspect a notation ledger and an existing engine log. |
 | Revise or verify responses | `check-edit` checks bounded changes. `audit --previous` rechecks changed evidence. `audit-rebuttal` verifies reviewer responses against frozen delivery IDs or explicit hashed drafts with `--existing`. |

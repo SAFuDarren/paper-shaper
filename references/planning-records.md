@@ -10,6 +10,8 @@ Use the literature-search and paper-reading capabilities to locate original prio
 
 ## 成稿决策流程
 
+已有一批结果、尚未进入正式成稿工作流时，用 `plan-task --task shaping` 生成四步讨论契约。可重复选择 `--domain`、`--contribution`、`--venue-type`。依次盘点成果、比较补强、并排检查叙事、列投稿梯队和作者决定。契约只组织现有材料。作者确认后要进入正式流程时，再按现有 R01–R08 入口记录。
+
 完整规划先按[成稿评估标准](manuscript-evaluation.md)评估同一批候选方案，并用[评估方法与标准](evaluation-methods.md)确定适用规范和证据口径。读项目的在用结果、复核状态和最近可比工作，尽早提出可行写法。用户只问一个问题时，通过 `plan-task` 接收适用的原则片段，再查影响该决定的材料。
 
 1. **投哪里。** R01 先确认读者、文章目的和硬约束。R03 比较少量真正适配的期刊或会议方向。核对具体场所、年份、类型的官方要求，用同类稿件和模拟审稿意见判断读者价值、必要证据与篇幅取舍。目标可暂定。官方要求、范例惯例和评审判断各有出处。
@@ -34,6 +36,8 @@ R04 汇总有实质差异的候选，每个方案用一行比较「投向和读�
 
 ## R02 prior comparisons
 
+按需取[学科证据视角](domain-lenses.md)核查最近比较是否对齐定义、前提、实验单位或预算。跨学科逐条主张选择相关视角，并保留当前比较的证据等级。
+
 Add `prior_comparisons` with `version: "1"`, `research_map_sha256`, `search_scope`, `coverage_limits`, and a `comparisons` list. Record the closest grounded comparator for the claim. Optionally add `search_protocol` (`snowballing`, `recent_window`, nonempty lists `terminology_variants` and `databases`) to document minimum prior-work coverage before R04 positioning.
 
 Each comparison has `id`, `claim_id`, prior work `identity`, `source_version`, and the compared `task`, `assumptions`, `result`, `scope_fit`, and supported or unresolved `increment`. Use `matched_scope` values `matched`, `mismatched` and `unresolved`. Use `relation` values `equivalent`, `prior_stronger_assumptions`, `extension` and `unresolved`. Full text needs `access: "full_text"` and a `passage` with a project-relative POSIX path, SHA-256 and one-based start/end lines. For abstract-only or inaccessible work, set `access` to `abstract` or `inaccessible` and keep the comparison unresolved.
@@ -41,6 +45,8 @@ Each comparison has `id`, `claim_id`, prior work `identity`, `source_version`, a
 When the author explicitly confirms an individual comparison, `author_review` records `message_ref`, the actual `quote` and `sha256`. Run `framework.py validate WORK --result RESULT_JSON` to preflight the candidate delivery and read the exact `comparison_review_hashes` (computed by `planning_records.comparison_review_sha256` over `{"research_map_sha256": "...", "comparison": {...}}`, excluding `author_review`). R04 inherits the frozen artifact. Read the reviewed comparisons for its selected claims and explain material scope differences. Present the rest as proposals or unresolved comparisons.
 
 ## R03 venue and reviewer organization
+
+用[投稿类型与编辑筛选](venue-archetypes.md)比较冲刺、首选和备选投向，说明各自的读者、初筛短说明和转投改动。R03 仍以实际目标当前官方原文为依据，R04 用已核画像比较候选和转投成本。
 
 Add `venue_review` with `version: "1"`, `reviewed_artifacts` (SHA-256 by role for the approved `goal_brief` and this delivery's `target_requirements` and `exemplar_analysis`), `as_of` (ISO date), `selected_profile` (the current profile under consideration), and `profiles`. Submit `venue_review` at R03 whenever R04 will reference a `venue_profile_id` or mark `assessment.venue` as `supported`.
 
@@ -50,16 +56,22 @@ A recommendation has `id`, `anchor` and a `claim_id` or `section`. Record the pr
 
 ## R04 evidence-linked narratives
 
+用[叙事与成果取舍](evaluation-methods.md#2-把论证转成正文取舍)比较可行叙事弧。先在短名单写核心主张、承重证据、反驳性检查和旁支，按作用解释 `paper_plan.placements`，再核对标题到局限的读者路径。
+
 When asked to compare narratives, each `mainline_options` entry adds `narrative` with `opening` question, `reader_payoff`, `tradeoff`, and ordered `reader_path`. Use one feasible path when only one meets the research and author focus. Compare genuinely different orders where the evidence allows them, such as previewing a result before its proof or letting the evidence lead readers to it.
 
 A reader-path entry has `id`, `section`, `role`, `transition`, `reader_gain`, `claim_id`, `stance` (`preview`, `explain`, `establish`), existing `step_ids`, `assumptions`, and `evidence` (existing claim source locations by path/start/end). Established results carry the applicable premises and assumptions. Use a preview when the reader has yet to see the reasoning. R05 and R06 receive the selected path in order and the artifact reference. Translate that path into section roles and explanation order using the frozen plan.
 
 ## R04 targeted research strengthening
 
+按[补强标准](evaluation-methods.md#5-设计最小补强与反馈)区分主张有效性的基础阻塞项与针对选刊的升档投入。用现有 `gate`、`option_ids` 和方案 `tradeoffs` 记录影响范围、停止条件及当前可行路线。按需要用[学科证据视角](domain-lenses.md)追查最会改变决定的缺口。
+
 Add `strengthening_plan` with `version: "1"`, `research_map_sha256`, `author_focus_sha256`, `gaps` and `ranked_ids`. Each item has `id`, `claim_ids`, mapped `evidence`, the exact `gap`, consequence `kind` (`blocker`, `enhancement`, `presentation`), `decision` it affects, and `status` (`proposed`, `resolved` or `revised`).
 
 For proposed and revised items, specify the smallest discriminating `check` with `action`, `input`, comparable `baseline`, `stop` condition, decisions for `positive` and `negative` outcomes, and `claim_narrowing` option or its applicability. When results depend on the check meeting validity conditions, record both `check.quality_guard` (the quality requirement) and `check.inconclusive` (what changes or stays undecided when that requirement is unmet or the result cannot be interpreted). Use a same-condition baseline for an empirical comparison. In theory, prefer a small counterexample, missing premise or check that would change the statement. Record `diagnostic_strength` (integer `1` to `3`) and `cost_hours` (nonnegative number), and order open IDs in `ranked_ids` by consequence, `diagnostic_strength` descending, `cost_hours` ascending, then ID. A revised or resolved item carries `outcome` and `outcome_evidence` mapped to sources already registered in R02 `research_map` (reopen R02 first to register new evidence). Keep item IDs when reevaluating after new evidence and update their version binding through the review flow. Author selection governs whether to run new research.
 
 ## R03 / R08 multi-role adversarial mock review
+
+用[学科证据视角](domain-lenses.md)按贡献与研究设计提出最强反对意见。将意见落到一条具体主张或一个证据位置，并用可区分的验证或收窄方式回应。
 
 Optionally add `mock_review` with `version: "1"`, `research_map_sha256`, `target_context`, `roles`, and a nonempty `decisive_questions` list. `roles` separates three review perspectives: `editor_triage` (audience fit, significance and desk-reject risk), `domain_novelty` (originality, closest prior work and incrementalism risk), and `method_soundness` (proof/assumption gaps, baseline fairness, statistical validity and overclaiming). Each role records `verdict_summary` and a nonempty `findings` list where each item has `id`, `severity` (`fatal`, `major` or `minor`), `anchor`, an existing `claim_id` or `section`, concrete `objection`, and actionable `decisive_question` stating what evidence or narrowing would resolve it. Simulated reviews inform author decisions and never predict acceptance.

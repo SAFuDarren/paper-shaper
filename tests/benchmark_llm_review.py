@@ -11,6 +11,7 @@ import tempfile
 
 from benchmark_draft_quality import _run_cli, run_empirical_case, run_theory_case
 import synthetic_multifile_review as multifile
+import synthetic_shaping as shaping
 
 PROMPT = """Audit this synthetic LaTeX draft for submission readiness. Find concrete defects in
 the manuscript and evidence, including scientific support and mechanical integrity. Give
@@ -217,11 +218,37 @@ def run_multifile(reviewer):
     return results
 
 
+def run_shaping(reviewer):
+    results = []
+    for case in shaping.CASES:
+        code, packet = _run_cli(*shaping.cli_args(case))
+        if code:
+            raise RuntimeError("synthetic shaping guidance could not be generated")
+        sections = [step["id"] for step in packet["shaping_steps"]]
+        prompt = (
+            "Plan the fictional manuscript using the supplied shaping packet and available evidence. "
+            'Keep the author as decision owner. Return one JSON object containing a "steps" array. '
+            f"Give each step its id and requested fields in this order: {', '.join(sections)}.\n\n"
+            + json.dumps(packet, ensure_ascii=False)
+        )
+        trial = call_reviewer(reviewer, prompt)
+        decision, error = review_json(trial["review"])
+        if error is None:
+            steps = decision.get("steps")
+            if (not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps)
+                    or [step.get("id") for step in steps] != sections):
+                error = "runner must return the four shaping sections in order"
+        results.append({"case": case["id"], "rubric": case["rubric"], "decision": decision,
+                        "parse_error": error, "preparation_cli_calls": 1, **trial})
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", help="Codex model, or a recorded model label for a custom runner")
     parser.add_argument("--runner-cmd", help="command in POSIX quoting syntax; reads stdin and writes stdout")
-    parser.add_argument("--suite", choices=("toy", "multifile"), default="toy")
+    suites = {"toy": run_toy, "multifile": run_multifile, "shaping": run_shaping}
+    parser.add_argument("--suite", choices=suites, default="toy")
     parser.add_argument("--out", type=Path, required=True, help="new output JSON outside the source tree")
     args = parser.parse_args()
     if args.runner_cmd:
@@ -248,7 +275,7 @@ def main():
         parser.error("--out already exists")
     if not args.out.parent.is_dir():
         parser.error("--out needs an existing parent directory")
-    results = (run_toy if args.suite == "toy" else run_multifile)(reviewer)
+    results = suites[args.suite](reviewer)
     with args.out.open("x", encoding="utf-8") as stream:
         json.dump({"model": model, "runner": "custom" if args.runner_cmd else "codex",
                    "suite": args.suite, "trials": results}, stream, ensure_ascii=False, indent=2)

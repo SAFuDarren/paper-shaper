@@ -89,7 +89,7 @@ A local, sequential comparison used a synthetic **32 MiB multiline text file**, 
 | SHA-256 of the complete source | 18.657 ms | 17.316 ms | 32.002 MiB | 2.127 MiB |
 | Build the task packet with a small excerpt | 121.326 ms | 19.828 ms | 65.523 MiB | 2.134 MiB |
 
-The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the current entry keeps **31 lines / 2,992 characters**, including its scenario routing table, contribution-first planning guidance, preflight validation, and audit/rebuttal entry points. The regression suite keeps the always-loaded entry at or below 3,200 Unicode characters. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
+The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the entry at the multi-file audit kept **31 lines / 2,992 characters**, including its scenario routing table, contribution-first planning guidance, preflight validation, and audit/rebuttal entry points. The regression suite keeps the always-loaded entry at or below 3,200 Unicode characters. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
 
 These are controller measurements on one machine, not process RSS, model token usage, manuscript quality or end-to-end research time. Complete registered files still have to be hashed for freshness; time grows with the bytes registered. The excerpt result is for a small selection in a multiline file, not a guarantee of constant memory for arbitrary huge individual lines or explicitly huge selections. No cross-invocation freshness cache is used.
 
@@ -188,3 +188,13 @@ and writing authority. Historical records stay available; explicit R02 adoption
 adds the new review before further mainline work. Synthetic integration and
 independent checks cover this handoff; record checks still leave scientific value
 and semantic emphasis to the author.
+
+## Cross-disciplinary shaping cases
+
+The shaping suite uses three fictional cases: a finite bound with an unproved extension, an observational association with repeated measurements and confounding, and a software comparison with unequal tuning and compute. The regression tests verify the four-step packet, selected evidence and venue lenses, and a 5,000-character ceiling with one selector of each kind and a 5,500-character ceiling for the full cases. An offline mock exercises the runner contract. Model evaluation uses the same generated cases and remains opt-in.
+
+```sh
+python3 tests/benchmark_llm_review.py --suite shaping --runner-cmd 'python /absolute/path/to/runner.py' --out ../shaping-trial.json
+```
+
+Each trial retains the decision packet returned by the runner and a case-specific rubric for human assessment. The harness checks the four ordered steps in the returned JSON. The rubric assesses whether the response respects evidence scope, names decisive checks and offers a viable fallback where supported. Recorded costs or parse success do not measure the quality of an author's decision.

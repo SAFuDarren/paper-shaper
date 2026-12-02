@@ -1451,10 +1451,14 @@ def parser():
         if name == "discover":
             s.add_argument("--capability")
             s.add_argument("--root", action="append", default=[])
-    scoped = sub.add_parser("plan-task", help="select principles for a single planning question")
+    scoped = sub.add_parser("plan-task", help="select focused principles or a stateless shaping contract")
     scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
     scoped.add_argument("--goal", required=True)
     scoped.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
+    scoped.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
+                        help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
+    scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
+                        help="repeatable for venue or shaping: " + ", ".join(planning_tasks.VENUE_TYPES))
     return p
 
 
@@ -1473,7 +1477,7 @@ def main():
                       "artifact_templates": "template WORK --role ROLE [--out PATH] binds available frozen hashes; fill unknowns before validating",
                       "render_review": "render WORK [--node NODE] writes Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
-                      "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT [--contribution TYPE] returns only relevant principles without workflow state.",
+                      "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles. Task shaping returns a four-step contract. Use --contribution and --domain for evidence lenses and --venue-type with venue or shaping. These calls do not create workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
@@ -1486,8 +1490,8 @@ def main():
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
         elif args.command == "plan-task":
             result = planning_tasks.packet(
-                (ROOT / "references/evaluation-methods.md", ROOT / "references/writing-and-review-standards.md"),
-                args.task, args.goal, args.contribution)
+                ROOT / "references", args.task, args.goal, args.contribution,
+                domains=args.domain, venue_types=args.venue_type)
         else:
             if CONFIG_ERROR:
                 raise WorkflowError(CONFIG_ERROR)
