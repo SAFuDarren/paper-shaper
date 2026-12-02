@@ -45,7 +45,7 @@ Runner labels identify changing hosted images, rather than one permanent OS buil
 
 - Controller records are written as UTF-8. User JSON accepts UTF-8 with or without a BOM, including result manifests, option selections and unit plans.
 - Selected source excerpts must be UTF-8 text, optionally with a BOM. LF, CRLF and CR newlines work. Convert or extract other encodings and binary formats using the host or a suitable skill; the controller does not guess an encoding or parse PDFs.
-- State files contain project and provider locations. Running on different systems is supported; copying an existing approved work directory to a different machine does **not** automatically rebind its absolute paths or approvals.
+- State files contain project and provider locations. Running on different systems is supported; copying an existing approved work directory to a different machine does **not** automatically rebind its absolute paths or approvals. Preview relocation with `relocate WORK --project-root NEW_ROOT [--provider CAPABILITY=PATH]` and add `--apply` after a passing preview.
 - Optional specialist skills have their own tools, dependencies and licenses. Core controller compatibility is separate from those providers' requirements.
 
 ## Recovery

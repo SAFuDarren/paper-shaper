@@ -89,7 +89,7 @@ A local, sequential comparison used a synthetic **32 MiB multiline text file**, 
 | SHA-256 of the complete source | 18.657 ms | 17.316 ms | 32.002 MiB | 2.127 MiB |
 | Build the task packet with a small excerpt | 121.326 ms | 19.828 ms | 65.523 MiB | 2.134 MiB |
 
-The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the current entry keeps **22 lines / 2205 characters**, including its contribution-first writing guidance. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
+The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the current entry keeps **31 lines / 2,834 characters**, including its scenario routing table, contribution-first planning guidance, preflight validation, and audit/rebuttal entry points. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
 
 These are controller measurements on one machine, not process RSS, model token usage, manuscript quality or end-to-end research time. Complete registered files still have to be hashed for freshness; time grows with the bytes registered. The excerpt result is for a small selection in a multiline file, not a guarantee of constant memory for arbitrary huge individual lines or explicitly huge selections. No cross-invocation freshness cache is used.
 
@@ -121,7 +121,7 @@ These are design references, not endorsements or imported runtime dependencies. 
 
 ## Boundaries
 
-The controller cannot authenticate a human message, prove that an AI read a source, verify all scientific claims or ensure literary judgment. Its context budget does not clear context already loaded by the host. Provider checks freeze the selected **entry-file hash**; referenced resources, external tools and services have their own version/dependency requirements. Only registered project inputs can be checked for changes.
+The controller cannot authenticate a human message, prove that an AI read a source, verify all scientific claims or ensure literary judgment. Its context budget does not clear context already loaded by the host. Provider checks freeze the selected **entry-file hash** plus any **declared `--resource` files** (`entry_and_declared_resources` vs `entry_only`); undeclared resources, external tools and services have their own version/dependency requirements. Only registered project inputs can be checked for changes.
 
 The workflow retains these boundaries explicitly and leaves the corresponding content decisions with the author. Citation identity/support, publication requirements and output rendering still require real checks in the current project; an output role or a file's existence is not a substitute for those checks.
 
