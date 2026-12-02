@@ -12,7 +12,13 @@ import workflow_state as core
 from research_map import keyed, require
 
 LABEL = re.compile(r"\\label\s*\{([^{}]+)\}")
-UNSUPPORTED = re.compile(r"\\(?:verb\b|csname\b|(?:re)?newcommand\b|def\b)|\\begin\s*\{(?:verbatim\*?|lstlisting|minted)\}")
+ALWAYS_UNSUPPORTED = re.compile(r"\\(?:csname\b|def\b)")
+BODY_UNSUPPORTED = re.compile(r"\\(?:re)?newcommand\b")
+VERBATIM_BEGIN = re.compile(r"\\begin\s*\{(verbatim\*?|lstlisting|minted)\}")
+VERBATIM_BLOCK = re.compile(r"\\begin\s*\{(verbatim\*?|lstlisting|minted)\}.*?\\end\s*\{\1\}", re.S)
+PREAMBLE_MACRO = re.compile(r"\\(?:re)?newcommand\*?\s*(?:\{\s*\\([A-Za-z@]+)\s*\}|\\([A-Za-z@]+))")
+PROTECTED_COMMANDS = re.compile(r"^(?:label|cite\w*|includegraphics|input|include|begin|end|verb|def|csname)$")
+VERB_INLINE = re.compile(r"\\verb\b")
 NUMBER = re.compile(r"[+-]?\d{1,24}(?:\.\d{1,24})?(?:[eE][+-]?\d{1,2})?")
 MAX_TEXT = 8 * 1024 * 1024
 MAX_PASSAGE = 4000
@@ -92,22 +98,62 @@ def quoted_paragraph(lines, quote):
     return {"start": start + 1, "end": end + 1}
 
 
+def _verbatim_line_ranges(text):
+    ranges, covered = [], 0
+    for match in VERBATIM_BLOCK.finditer(text):
+        start_line = text.count("\n", 0, match.start()) + 1
+        end_line = text.count("\n", 0, match.end()) + 1
+        ranges.append((start_line, end_line))
+        covered += 1
+    if len(VERBATIM_BEGIN.findall(text)) != covered:
+        raise ValueError("unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+    return ranges
+
+
 def anchor(files, row):
     path = row["path"]
     require(Path(path).suffix.lower() == ".tex", "unsupported manuscript format; select LaTeX source")
     lines = [without_comments(line) for line in files.read(path).splitlines()]
     text = "\n".join(lines)
-    require(not UNSUPPORTED.search(text), "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+    require(not ALWAYS_UNSUPPORTED.search(text),
+            "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+    doc_match = re.search(r"\\begin\s*\{document\}", text)
+    preamble = text[:doc_match.start()] if doc_match else ""
+    body = text[doc_match.end():] if doc_match else text
+    require(not BODY_UNSUPPORTED.search(body),
+            "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+    preamble_macros = set()
+    for match in PREAMBLE_MACRO.finditer(preamble):
+        name = match.group(1) or match.group(2)
+        require(not PROTECTED_COMMANDS.match(name),
+                "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+        preamble_macros.add(name)
+    verbatim_ranges = _verbatim_line_ranges(text)
     if "quote" in row:
         require(not ({"label", "start", "end"} & row.keys()), "choose a literal quote or a label with line bounds")
         bounds = quoted_paragraph(lines, row["quote"])
-        return {**locator_fields(row), **bounds, "sha256": files.fingerprint(path), "text": passage(lines, bounds)}
-    label = row["label"]
-    hits = [text.count("\n", 0, m.start()) + 1 for m in LABEL.finditer(text) if m[1] == label]
-    require(len(hits) == 1, f"manuscript label {label!r}: {len(hits)} matches")
-    selected = passage(lines, row)
-    require(row["start"] <= hits[0] <= row["end"], "selected line range misses the manuscript label")
-    return {**locator_fields(row), "label_line": hits[0], "sha256": files.fingerprint(path), "text": selected}
+        selected = passage(lines, bounds)
+        require(not VERB_INLINE.search(selected)
+                and not any(lo <= bounds["end"] and bounds["start"] <= hi for lo, hi in verbatim_ranges),
+                "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+        locator = {**locator_fields(row), **bounds, "sha256": files.fingerprint(path), "text": selected}
+    else:
+        label = row["label"]
+        selected = passage(lines, row)
+        require(not VERB_INLINE.search(selected)
+                and not any(lo <= row["end"] and row["start"] <= hi for lo, hi in verbatim_ranges),
+                "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+        hits = [text.count("\n", 0, m.start()) + 1 for m in LABEL.finditer(text) if m[1] == label]
+        require(not any(lo <= line <= hi for line in hits for lo, hi in verbatim_ranges),
+                "unsupported LaTeX macros or verbatim source; select a plain LaTeX input")
+        require(len(hits) == 1, f"manuscript label {label!r}: {len(hits)} matches")
+        require(row["start"] <= hits[0] <= row["end"], "selected line range misses the manuscript label")
+        locator = {**locator_fields(row), "label_line": hits[0], "sha256": files.fingerprint(path), "text": selected}
+    used_macros = sorted("\\" + name for name in preamble_macros
+                         if re.search(r"\\" + re.escape(name) + r"(?![A-Za-z@])", selected))
+    if used_macros:
+        locator["preamble_macros_used"] = used_macros
+    return locator
 
 
 def passage_identity(locator):
@@ -142,10 +188,12 @@ def run_provenance(files, locator, spec):
     run = json.loads(files.read(manifest["path"]))
     require(run["version"] == "1" and core.nonempty(run["code_version"]) and isinstance(run["parameters"], dict),
             "run manifest needs version 1, a code version and recorded parameters")
-    default_roles = {"data", "code", "config", "output"}
+    allowed_roles = {"data", "code", "config", "output"}
+    required_roles = {"code", "output"}
     pins = [{**files.pin(row), "role": row["role"]} for row in run["files"]]
-    require(len({row["path"] for row in pins}) == len(pins) and {row["role"] for row in pins} == default_roles,
-            "run manifest needs uniquely identified data, code, config and output files")
+    roles = {row["role"] for row in pins}
+    require(len({row["path"] for row in pins}) == len(pins) and required_roles <= roles <= allowed_roles,
+            "run manifest needs uniquely identified code and output files (with optional data/config)")
     output = [row for row in pins if row["role"] == "output" and row["path"] == spec["output"]]
     rendered = re.findall(r"\\(?:includegraphics|input)(?:\[[^]]*\])?\s*\{([^{}]+)\}", locator["text"])
     expected_command = r"\\includegraphics" if spec["kind"] == "figure" else r"\\input"

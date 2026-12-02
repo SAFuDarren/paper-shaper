@@ -1267,6 +1267,119 @@ class FrameworkCLI(unittest.TestCase):
         self.approve()
         self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
 
+    def test_packet_preserves_started_budget_and_start_can_emit_packet_and_form(self):
+        big = self.root / "big.txt"
+        big.write_text("\n".join(f"line {i:03d} " + ("x" * 70) for i in range(1, 140)) + "\n", encoding="utf-8")
+        self.cli("attach", "--path", "big.txt", "--material-id", "big", "--start", "1", "--end", "105")
+        started = self.cli("start", "--max-chars", "16000", "--emit-packet", "--emit-form")
+        self.assertEqual(started["started"], "R01")
+        self.assertEqual(started["packet"]["budget_chars"], 16000)
+        self.assertEqual(started["form"]["node"], "R01")
+        resumed = self.cli("packet")
+        self.assertEqual(resumed["budget_chars"], 16000)
+        self.assertGreater(resumed["chars"], 8000)
+
+    def test_unassigned_builtin_capability_requires_stage_on_bind(self):
+        skill = self.root / "fig-skill" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("# Figure skill\n", encoding="utf-8")
+        self.cli("bind", "--capability", "scientific-figure", "--entry", str(skill), ok=False)
+        bound = self.cli("bind", "--capability", "scientific-figure", "--entry", str(skill), "--stage", "R06")
+        self.assertEqual(bound["bound"], "scientific-figure")
+
+    def test_validate_is_read_only_aggregates_errors_and_emits_comparison_hashes(self):
+        bad = self.work / "bad.json"
+        bad.write_text(json.dumps({"node": "R02", "summary": "", "artifacts": [], "choices": [],
+                                   "self_check": {"performed": False, "summary": ""},
+                                   "blocking_issues": "not-a-list", "open_items": []}), encoding="utf-8")
+        before = (self.work / "workflow-state.json").read_bytes()
+        report = self.cli("validate", "--result", str(bad), ok=False)
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["ready_to_submit"])
+        self.assertGreaterEqual(len(report["errors"]), 4)
+        self.assertEqual((self.work / "workflow-state.json").read_bytes(), before)
+
+        # Deliver R01 and verify R02 optional_outputs + prior_comparisons hash helper + R03 optional_outputs.
+        self.deliver()
+        self.approve()
+        r02_packet = self.cli("packet")
+        self.assertIn("prior_comparisons", [row["role"] for row in r02_packet["task"]["optional_outputs"]])
+        source = self.root / "prior.txt"
+        source.write_text("Synthetic prior result.\n", encoding="utf-8")
+        inv_path = self.work / "drafts/inv.json"
+        inv_path.parent.mkdir(parents=True, exist_ok=True)
+        inv = research_map.index(self.root, ["prior.txt"])
+        inv_path.write_text(json.dumps(inv), encoding="utf-8")
+        rmap_path = self.work / "drafts/map.json"
+        rmap = {
+            "version": "1",
+            "inventory_sha256": research_map.core.digest(inv_path),
+            "project": {k: "synthetic" for k in ("question", "object", "target", "baseline", "progress")},
+            "coverage_limits": ["synthetic scope"],
+            "files": [{"path": "prior.txt", "disposition": "read", "ranges": [[1, 1]], "reason": "fixture"}],
+            "coverage": [],
+            "claims": [{"id": "C1", "kind": "increment", "statement": "Synthetic bound",
+                        "scope": "fixture", "status": "proved", "caveats": [],
+                        "sources": [{"path": "prior.txt", "start": 1, "end": 1, "role": "proof", "check": "read"}]}],
+            "links": [],
+        }
+        rmap_path.write_text(json.dumps(rmap), encoding="utf-8")
+        rmap_hash = research_map.core.digest(rmap_path)
+        val_path = self.work / "drafts/value.json"
+        val_path.write_text(json.dumps({
+            "version": "1", "research_map_sha256": rmap_hash,
+            "options": [{"id": "V1", "label": "Bound", "claim_ids": ["C1"], "baseline": "old",
+                         "advance": "new", "value_case": "matters", "scope_costs": "narrow"}]
+        }), encoding="utf-8")
+        prior_path = self.work / "drafts/prior_comparisons.json"
+        prior_path.write_text(json.dumps({
+            "version": "1", "research_map_sha256": rmap_hash,
+            "search_scope": "fixture", "coverage_limits": "synthetic only",
+            "comparisons": [{"id": "CMP1", "claim_id": "C1", "identity": "Prior", "source_version": "v1",
+                             "task": "same", "assumptions": "same", "result": "old", "scope_fit": "matched",
+                             "increment": "new", "matched_scope": "matched", "relation": "extension",
+                             "access": "full_text",
+                             "passage": {"path": "prior.txt", "sha256": research_map.core.digest(source),
+                                         "start": 1, "end": 1}}]
+        }), encoding="utf-8")
+        for role in ("evidence_map", "reference_inventory"):
+            (self.work / f"drafts/{role}.md").write_text("# Synthetic\n", encoding="utf-8")
+        manifest = self.work / "r02-candidate.json"
+        manifest.write_text(json.dumps({
+            "node": "R02", "summary": "Synthetic R02 candidate",
+            "artifacts": [
+                {"role": "evidence_map", "path": "drafts/evidence_map.md"},
+                {"role": "reference_inventory", "path": "drafts/reference_inventory.md"},
+                {"role": "value_analysis", "path": "drafts/value.json"},
+                {"role": "source_inventory", "path": "drafts/inv.json"},
+                {"role": "research_map", "path": "drafts/map.json"},
+                {"role": "prior_comparisons", "path": "drafts/prior_comparisons.json"},
+            ],
+            "choices": [
+                {"id": "understanding", "prompt": "Confirm?", "options": [{"id": "A", "label": "Yes"}]},
+                {"id": "value_focus", "prompt": "Select?", "multiple": True, "options": [{"id": "V1", "label": "Bound"}]},
+            ],
+            "self_check": {"performed": True, "summary": "Synthetic preflight check"},
+            "blocking_issues": [], "open_items": [],
+        }), encoding="utf-8")
+        checked = self.cli("validate", "--result", str(manifest))
+        self.assertTrue(checked["ok"])
+        self.assertFalse(checked["ready_to_submit"])
+        self.assertIn("CMP1", checked["comparison_review_hashes"])
+        self.deliver()
+        self.approve()
+        r03_packet = self.cli("packet")
+        self.assertIn("venue_review", [row["role"] for row in r03_packet["task"]["optional_outputs"]])
+
+    def test_discover_finds_project_local_and_other_installed_skills(self):
+        local_skill = self.root / ".agents/skills/custom-lit-checker/SKILL.md"
+        local_skill.parent.mkdir(parents=True)
+        local_skill.write_text("# Custom checker\n", encoding="utf-8")
+        discovered = self.cli("discover", "--capability", "citation-verification")
+        others = {row["name"]: row["entry"] for row in discovered["capabilities"][0]["other_installed_skills"]}
+        self.assertIn("custom-lit-checker", others)
+        self.assertEqual(Path(others["custom-lit-checker"]).resolve(), local_skill.resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

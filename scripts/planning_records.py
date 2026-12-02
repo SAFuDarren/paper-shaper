@@ -1,6 +1,7 @@
 """Validate optional evidence-linked planning records in their workflow stages."""
 
 from datetime import date
+import json
 from math import isfinite
 from urllib.parse import urlsplit
 
@@ -31,6 +32,11 @@ def versioned(data, field, expected):
             "planning record needs version 1 and this workflow's " + field)
 
 
+def comparison_review_sha256(research_map_sha256, comparison):
+    return core.packed({"research_map_sha256": research_map_sha256, "comparison":
+                        {key: value for key, value in comparison.items() if key != "author_review"}})
+
+
 def comparisons(data, research, sha256, files):
     versioned(data, "research_map_sha256", sha256)
     claims = keyed(research["claims"], "claims")
@@ -56,8 +62,7 @@ def comparisons(data, research, sha256, files):
         review = row.get("author_review")
         if review is not None:
             text(review, "message_ref quote", cid)
-            expected = core.packed({"research_map_sha256": sha256, "comparison":
-                                    {key: value for key, value in row.items() if key != "author_review"}})
+            expected = comparison_review_sha256(sha256, row)
             require(review.get("sha256") == expected, cid + ": author comparison review is stale")
 
 
@@ -190,8 +195,10 @@ def strengthening(data, research, sha256, focus_sha256):
         require(type(strength) is int and 1 <= strength <= 3, gid + ": expected diagnostic strength from 1 to 3")
         require(type(cost) in {int, float} and isfinite(cost) and cost >= 0, gid + ": expected nonnegative cost hours")
         order.append((severity[item["kind"]], -strength, cost, gid))
-    require(data["ranked_ids"] == [row[-1] for row in sorted(order)],
-            "rank open items by consequence, diagnostic strength descending, cost hours, then ID")
+    expected_order = [row[-1] for row in sorted(order)]
+    require(data["ranked_ids"] == expected_order,
+            "rank open items by consequence, diagnostic strength descending, cost hours, then ID"
+            " (expected: " + json.dumps(expected_order) + ")")
 
 
 PAPER_PLACEMENTS = {"main", "appendix", "hold", "omit"}

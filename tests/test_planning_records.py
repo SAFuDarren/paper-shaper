@@ -200,3 +200,26 @@ class PlanningTest(unittest.TestCase):
         del assessments["narrative"]
         with self.assertRaisesRegex(ValueError, "assessment criteria"):
             planning.paper_plans(data, self.research, None, {"gaps": [], "ranked_ids": []})
+
+    def test_strengthening_mismatch_reports_expected_order_and_comparison_hash_helper_matches(self):
+        check = {"action": "Check edge case", "input": "small grid", "baseline": "same grid",
+                 "stop": "1h", "positive": "keep bound", "negative": "narrow bound", "claim_narrowing": "finite"}
+        plan = {"version": "1", "research_map_sha256": "fixture-map", "author_focus_sha256": "f" * 64,
+                "gaps": [{"id": "G1", "claim_ids": ["C"], "evidence": [{"path": "prior.txt", "start": 1, "end": 1}],
+                          "gap": "Lower priority", "kind": "enhancement", "decision": "appendix", "status": "proposed",
+                          "check": check, "diagnostic_strength": 1, "cost_hours": 4},
+                         {"id": "G2", "claim_ids": ["C"], "evidence": [{"path": "prior.txt", "start": 1, "end": 1}],
+                          "gap": "Blocker", "kind": "blocker", "decision": "main claim", "status": "proposed",
+                          "check": check, "diagnostic_strength": 3, "cost_hours": 1}],
+                "ranked_ids": ["G1", "G2"]}
+        with self.assertRaisesRegex(ValueError, r'expected: \["G2", "G1"\]'):
+            planning.strengthening(plan, self.research, "fixture-map", "f" * 64)
+        row = {"id": "CMP1", "claim_id": "C", "identity": "Prior", "source_version": "v1",
+               "task": "same", "assumptions": "same", "result": "bound", "scope_fit": "matched",
+               "increment": "tighter", "matched_scope": "matched", "relation": "extension",
+               "access": "full_text", "passage": self.ref}
+        digest = planning.comparison_review_sha256("fixture-map", row)
+        row["author_review"] = {"message_ref": "fixture", "quote": "Confirmed", "sha256": digest}
+        planning.comparisons({"version": "1", "research_map_sha256": "fixture-map",
+                              "search_scope": "local", "coverage_limits": "synthetic", "comparisons": [row]},
+                             self.research, "fixture-map", Files(self.root))

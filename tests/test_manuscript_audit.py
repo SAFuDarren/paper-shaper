@@ -107,3 +107,37 @@ class AuditTest(unittest.TestCase):
         for level in ("abstract", "inaccessible"):
             citation["access"] = level
             self.assertEqual(self.report(use)["findings"][0]["citation"]["status"], "unverified")
+
+    def test_preamble_notation_macros_and_code_only_runs_are_supported(self):
+        manuscript = (
+            "\\documentclass{article}\n"
+            "\\newcommand{\\E}{\\mathbb{E}}\n"
+            "\\begin{document}\n"
+            "\\label{claim}\\cite{fixture} Bound on $\\E[X]$ holds.\n"
+            "\\begin{verbatim}\nraw code\n\\end{verbatim}\n"
+            "\\label{figure}\\includegraphics{output.txt}\n"
+            "Score: 1.20 points.\n"
+            "\\end{document}\n"
+        )
+        self.put("paper.tex", manuscript)
+        claim = {**self.claim, "anchor": {"path": "paper.tex", "label": "claim", "start": 4, "end": 4}}
+        code_only_run = {**self.run, "files": [r for r in self.run["files"] if r["role"] in {"code", "output"}]}
+        figure = {**self.figure, "anchor": {"path": "paper.tex", "label": "figure", "start": 8, "end": 9},
+                  "run": {**self.figure["run"], "manifest": self.put("run.json", json.dumps(code_only_run))}}
+        findings = self.report(claim, figure)["findings"]
+        self.assertEqual(findings[0]["status"], "mechanical_checks_complete")
+        self.assertEqual(findings[0]["locator"]["preamble_macros_used"], [r"\E"])
+        self.assertEqual(findings[1]["status"], "mechanical_checks_complete")
+        self.assertEqual(findings[1]["run"]["status"], "verified_files")
+        self.assertNotIn("preamble_macros_used", findings[1]["locator"])
+
+        # Redefining protected commands in preamble or overlapping verbatim remains rejected.
+        for bad_tex, start, end in [
+            (manuscript.replace(r"\newcommand{\E}{\mathbb{E}}", r"\renewcommand{\label}[1]{}"), 4, 4),
+            (manuscript, 4, 6),
+        ]:
+            self.put("paper.tex", bad_tex)
+            bad_claim = {**self.claim, "anchor": {"path": "paper.tex", "label": "claim", "start": start, "end": end}}
+            finding = self.report(bad_claim)["findings"][0]
+            self.assertEqual(finding["status"], "unverified")
+            self.assertIn("unsupported LaTeX", finding["diagnostic"])

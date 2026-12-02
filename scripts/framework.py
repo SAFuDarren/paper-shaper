@@ -364,18 +364,24 @@ def route(state, work):
     return result
 
 
-def skill_roots(extra=()):
+def skill_roots(extra=(), project_root=None):
     paths = [Path(p).expanduser().resolve() for p in extra]
-    codex = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
-    paths += [codex / "skills", Path.home() / ".agents/skills"]
+    if project_root is not None:
+        base = Path(project_root).expanduser().resolve()
+        paths += [base / ".agents/skills", base / ".codex/skills", base / ".claude/skills"]
+    home = Path.home()
+    codex = Path(os.environ.get("CODEX_HOME", str(home / ".codex")))
+    paths += [codex / "skills", home / ".agents/skills", home / ".claude/skills"]
     paths += sorted((codex / "plugins/cache").glob("*/*/*/skills"), reverse=True)
+    paths += sorted((home / ".gemini/config/plugins").glob("*/skills"), reverse=True)
     return list(dict.fromkeys(paths))
 
 
-def discover(capability, extra=()):
+def discover(capability, extra=(), project_root=None):
     config = CAPS.get(capability, {"candidates": [], "description": "custom capability"})
     found = []
-    roots = skill_roots(extra)
+    roots = skill_roots(extra, project_root=project_root)
+    candidate_names = set(config.get("candidates", []))
     for name in config.get("candidates", []):
         entries = [root / name / "SKILL.md" for root in roots
                    if (root / name / "SKILL.md").is_file()]
@@ -385,7 +391,17 @@ def discover(capability, extra=()):
                       "entries": [str(p) for p in entries],
                       "discovery_status": "found" if entry else "not_found_in_searched_roots",
                       "bytes": entry.stat().st_size if entry else None})
+    others = {}
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for entry in sorted(root.glob("*/SKILL.md")):
+            name = entry.parent.name
+            if name in candidate_names or name == "paper-shaper" or name in others or not entry.is_file():
+                continue
+            others[name] = {"name": name, "entry": str(entry), "bytes": entry.stat().st_size}
     return {"capability": capability, "description": config.get("description", ""), "candidates": found,
+            "other_installed_skills": list(others.values()),
             "searched_roots": [str(p) for p in roots],
             "note": "installed copies, not a claim about which version the host has activated"}
 
@@ -498,18 +514,25 @@ def selected_mainline_context(state, work):
     return result
 
 
-def packet(state, work, max_chars=8000, request=None):
+def packet(state, work, max_chars=None, request=None):
     status = route(state, work)
     if status["record_check"] != "PASS":
         raise WorkflowError("; ".join(status["errors"]))
     if status.get("current") is None or status["action"] != "work_current_node":
         return status
     node = get_node(state, status["current"])
+    max_chars = node.get("packet_budget", 8000) if max_chars is None else max_chars
     stage = node["round"]
     contract = copy.deepcopy(STAGES[stage])
     contract["outputs"] = required_outputs(state, stage)
     if stage in {"R02", "R03", "R04"}:
         contract["planning_records"] = "For integrated manuscript planning and stage records, see references/planning-records.md."
+    if state.get("research_contract") == "1" and stage == "R02":
+        contract["optional_outputs"] = [{"role": "prior_comparisons",
+                                         "when": "structured closest-work comparison for R04 assessment.contribution.closest_comparison_id"}]
+    if state.get("research_contract") == "1" and stage == "R03":
+        contract["optional_outputs"] = [{"role": "venue_review",
+                                         "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"}]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
     if stage in {"R02", "R04"}:
@@ -605,6 +628,114 @@ def form(state, work):
                         for key in decision_keys(state, stage)],
             "self_check": {"performed": False, "summary": "record actual checks before submission"},
             "blocking_issues": [], "open_items": []}
+
+
+def validate_result(state, work, result_path):
+    """Read-only preflight check for a candidate stage result manifest."""
+    ensure(state, work)
+    nid = next_id(state)
+    if nid is None:
+        raise WorkflowError("workflow is complete for the current mode; nothing to validate")
+    node = get_node(state, nid)
+    result = load(result_path)
+    errors = []
+    if not isinstance(result, dict):
+        return {"ok": False, "node": nid, "ready_to_submit": False,
+                "errors": ["result manifest must be a JSON object"]}
+    if result.get("node") != nid or not core.nonempty(result.get("summary")) or len(result["summary"]) > 600:
+        errors.append("result needs matching node and a 1..600 character factual summary")
+    check = result.get("self_check")
+    if not isinstance(check, dict) or check.get("performed") is not True or not core.nonempty(check.get("summary")):
+        errors.append("record actual self-check before submitting")
+    for field in ["blocking_issues", "open_items"]:
+        if not isinstance(result.get(field), list):
+            errors.append(field + " must be a list")
+    try:
+        choice_schema(result.get("choices"), node["round"], state)
+    except (WorkflowError, ValueError, KeyError, TypeError) as exc:
+        errors.append(str(exc))
+    artifacts = result.get("artifacts")
+    sources, artifacts_ok = [], False
+    if not isinstance(artifacts, list) or any(not isinstance(a, dict) for a in artifacts):
+        errors.append("artifacts must be a list")
+    else:
+        roles = [a.get("role") for a in artifacts]
+        if len(roles) != len(set(roles)):
+            errors.append("duplicate output roles")
+        for role in roles:
+            if not isinstance(role, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", role):
+                errors.append("invalid artifact role: " + str(role))
+        missing = set(required_outputs(state, node["round"])) - set(roles)
+        if missing:
+            errors.append("missing required output roles: " + ", ".join(sorted(missing)))
+        for row in artifacts:
+            try:
+                path = core.file_path(work, row["path"])
+                if not path.is_file():
+                    errors.append("artifact does not exist: " + str(row.get("path")))
+                else:
+                    sources.append((row, path))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append("artifact " + str(row.get("role")) + ": " + str(exc))
+        artifacts_ok = not missing and len(sources) == len(artifacts) and len(roles) == len(set(roles))
+    if node["status"] == "working":
+        try:
+            packet(state, work, node["packet_budget"])
+        except (WorkflowError, OSError, ValueError) as exc:
+            errors.append(str(exc))
+        if any(core.digest(core.file_path(state["project_root"], i["path"])) != i["sha256"] for i in node["inputs"]):
+            errors.append("registered input changed during task; reopen before submission")
+    comparison_hashes = {}
+    if artifacts_ok:
+        by_role = {a["role"]: p for a, p in sources}
+        if node["round"] == "R02" and "prior_comparisons" in by_role and "research_map" in by_role:
+            try:
+                rm_hash = core.digest(by_role["research_map"])
+                prior = load(by_role["prior_comparisons"])
+                for row in prior.get("comparisons", []):
+                    if isinstance(row, dict) and core.nonempty(row.get("id")):
+                        comparison_hashes[row["id"]] = planning_records.comparison_review_sha256(rm_hash, row)
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+        scoped_edit = node.get("bounded_edit")
+        if scoped_edit:
+            try:
+                baseline = edit_scope.approved_baseline(state, work, scoped_edit)
+                target = by_role[scoped_edit["role"]]
+                report = edit_scope.scoped(baseline, target, scoped_edit, scoped_edit["sha256"])
+                if report["failures"]:
+                    errors.append("bounded edit failed: " + json.dumps(report, ensure_ascii=False))
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append(str(exc))
+        options = None
+        try:
+            options = research_delivery(state, work, node["round"], artifacts,
+                                        require_plan=node["round"] == "R04")
+        except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
+            errors.append(str(exc))
+        if node["round"] == "R02" and state.get("value_contract") == "1":
+            try:
+                value_choices(result["choices"], work, artifacts)
+            except (WorkflowError, OSError, ValueError, KeyError, TypeError, StopIteration) as exc:
+                errors.append(str(exc))
+        if options is not None:
+            try:
+                chosen = next(c for c in result["choices"] if c["id"] == "mainline")
+                if {o["id"] for o in chosen["options"]} != options:
+                    errors.append("mainline choice IDs differ from checked options")
+            except (KeyError, TypeError, StopIteration) as exc:
+                errors.append("mainline choice missing: " + str(exc))
+        if node["round"] == "R05":
+            try:
+                plans_from(by_role["unit_plan"], result["choices"])
+            except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append(str(exc))
+    output = {"ok": not errors, "node": nid, "status": node["status"],
+              "ready_to_submit": node["status"] == "working" and not errors,
+              "errors": list(dict.fromkeys(errors))}
+    if comparison_hashes:
+        output["comparison_review_hashes"] = comparison_hashes
+    return output
 
 
 def select(choices, given):
@@ -817,8 +948,10 @@ def mutate(state, work, args):
         entry = Path(args.entry).expanduser().resolve()
         if not entry.is_file():
             raise WorkflowError("skill entry is not installed/readable")
-        if args.capability not in CAPS and not args.stage:
-            raise WorkflowError("custom capability needs --stage to specify where it applies")
+        default_stages = {r for r, cfg in STAGES.items()
+                          if isinstance(cfg, dict) and args.capability in cfg.get("capabilities", [])}
+        if not default_stages and not args.stage:
+            raise WorkflowError("capability has no default stage; pass --stage to specify where it applies")
         state["extensions"]["bindings"][args.capability] = {
             "entry": str(entry), "sha256": core.digest(entry), "hint": args.hint,
             "required": args.required, "resources": provider_files.pin(entry, args.resource)}
@@ -886,7 +1019,12 @@ def mutate(state, work, args):
         node["status"] = "working"
         task = packet(state, work, args.max_chars)
         event(state, "start", nid, packet_sha256=core.packed(task), packet_chars=task.get("chars"))
-        return {"started": nid, "revision": node["revision"], "packet_chars": task.get("chars")}
+        response = {"started": nid, "revision": node["revision"], "packet_chars": task.get("chars")}
+        if getattr(args, "emit_packet", False):
+            response["packet"] = task
+        if getattr(args, "emit_form", False):
+            response["form"] = form(state, work)
+        return response
     if command == "attach":
         if not core.nonempty(args.material_id):
             raise WorkflowError("material-id must be a nonblank string")
@@ -1031,7 +1169,7 @@ def mutate(state, work, args):
         given = load(args.selection_file) if args.selection_file else {}
         chosen = select(node["choices"], given)
         if node["round"] == "R05":
-            plan_path = next(work / a["path"] for a in node["artifacts"] if a["role"] == "unit_plan")
+            plan_path = next(core.file_path(work, a["path"]) for a in node["artifacts"] if a["role"] == "unit_plan")
             selected = plans_from(plan_path, node["choices"])[chosen["architecture"]]
             state["units"], state["order"] = selected["units"], selected["order"]
             valid_units = {u["id"] for u in state["units"]}
@@ -1062,15 +1200,18 @@ def mutate(state, work, args):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
-        if name in {"packet", "start", "request"}:
-            s.add_argument("--max-chars", type=int, default=8000)
         if name == "start":
+            s.add_argument("--max-chars", type=int, default=8000)
             s.add_argument("--edit-spec", type=Path)
+            s.add_argument("--emit-packet", action="store_true")
+            s.add_argument("--emit-form", action="store_true")
+        if name in {"packet", "request"}:
+            s.add_argument("--max-chars", type=int, default=None)
         if name in {"audit", "audit-rebuttal"}:
             s.add_argument("--spec", type=Path, required=True)
         if name == "audit":
@@ -1101,7 +1242,7 @@ def parser():
         if name == "retire-input":
             s.add_argument("--path", required=True)
             s.add_argument("--reason", required=True)
-        if name == "submit":
+        if name in {"submit", "validate"}:
             s.add_argument("--result", type=Path, required=True)
         if name in {"review", "authorize"}:
             s.add_argument("--message-ref", required=True)
@@ -1147,8 +1288,9 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
+                      "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
                       "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT [--contribution TYPE] returns only relevant principles without workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -1156,6 +1298,7 @@ def main():
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
                       "manuscript_audit": "audit --existing WORK --spec SPEC to inspect an existing draft without a workflow; --previous compares selected uses",
+                      "rebuttal_audit": "audit-rebuttal WORK --spec SPEC checks reviewer comments and responses against exact frozen R08 deliveries",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
@@ -1198,12 +1341,15 @@ def main():
                         "role": args.output_role, "output": args.output})
                 elif args.command == "form":
                     result = form(state, work)
+                elif args.command == "validate":
+                    result = validate_result(state, work, args.result)
                 elif args.command == "discover":
                     ensure(state, work)
                     nid = next_id(state)
                     capabilities = [args.capability] if args.capability else (
                         active_caps(state, get_node(state, nid)["round"]) if nid else [])
-                    result = {"capabilities": [discover(c, args.root) for c in capabilities], "executed": False}
+                    result = {"capabilities": [discover(c, args.root, project_root=state["project_root"])
+                                               for c in capabilities], "executed": False}
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("record_check") == "FAIL" or result.get("ok") is False else 0
     except (OSError, ValueError, KeyError, TypeError, RecursionError, StopIteration) as exc:
