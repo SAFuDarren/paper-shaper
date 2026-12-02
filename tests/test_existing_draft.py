@@ -1,0 +1,104 @@
+"""Exercise existing draft audits through the supported CLI with synthetic inputs."""
+
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "framework.py"
+
+
+class ExistingDraftTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.manuscript = (
+            "\\documentclass{article}\n\\begin{document}\n\n"
+            "First claim. The result holds in the named setting \\cite{prior}.\n\n"
+            "Second claim. The comparison uses a fixed input \\cite{prior}.\n\n"
+            "The named setting fixes the preparation.\n\n"
+            "An unrelated note.\n\n\\end{document}\n")
+        self.put("paper.tex", self.manuscript)
+        self.put("prior.txt", "The synthetic result is conditional on the preparation.\n")
+        self.spec = {"version": "1", "draft": {"entry": "paper.tex", "role": "frozen"},
+                     "uses": [self.use("first", "First claim."), self.use("second", "Second claim.")]}
+        self.spec["uses"][0]["context"] = [{"path": "paper.tex", "quote": "The named setting"}]
+
+    def put(self, name, content):
+        path = self.root / name
+        path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+        return {"path": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+    def use(self, name, quote):
+        return {"id": name, "anchor": {"path": "paper.tex", "quote": quote},
+                "question": "Does the source support this synthetic passage?",
+                "citation": {"identity": "Synthetic source", "source_version": "v1", "access": "full_text",
+                             "key": "prior", "question": "Are the scopes compatible?", "proposed_support": "full",
+                             "passage": {**self.put("prior.txt", "The synthetic result is conditional on the preparation.\n"),
+                                         "start": 1, "end": 1}}}
+
+    def command(self, *args, code=0):
+        result = subprocess.run([sys.executable, "-B", str(SCRIPT), args[0], str(self.root), *args[1:]],
+                                capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode, code, result.stderr or result.stdout)
+        return json.loads(result.stdout or result.stderr)
+
+    def audit(self, *args):
+        self.put("spec.json", json.dumps(self.spec))
+        return self.command("audit", "--existing", "--spec", str(self.root / "spec.json"), *args)
+
+    def test_incremental_review_tracks_changes_to_selected_text_and_context(self):
+        report = self.audit()
+        self.assertEqual(report["draft"]["role"], "frozen")
+        self.assertFalse((self.root / "workflow-state.json").exists())
+        for use, finding in zip(self.spec["uses"], report["findings"]):
+            use["citation"]["author_review"] = {"review_sha256": finding["citation"]["review_sha256"],
+                                                  "support": "full", "message_ref": "fixture", "quote": "fixture"}
+        self.put("previous.json", json.dumps(self.audit()))
+        args = ("--previous", str(self.root / "previous.json"))
+        moved = "\n" + self.manuscript.replace("An unrelated note.", "A changed note.")
+        self.put("paper.tex", moved)
+        after = self.audit(*args)
+        self.assertNotEqual(after["draft"]["source_sha256"], report["draft"]["source_sha256"])
+        self.assertEqual(after["recheck"], [])
+        self.assertEqual([row["citation"]["status"] for row in after["findings"]], ["author_reviewed"] * 2)
+        self.put("paper.tex", moved.replace("fixes the preparation", "allows a moving preparation"))
+        after = self.audit(*args)
+        self.assertEqual([row["id"] for row in after["recheck"]], ["first"])
+        self.assertEqual(after["findings"][0]["citation"]["status"], "recheck")
+
+    def test_readiness_reuses_pinned_research_records_and_delivery_checks_bytes(self):
+        claim = {"id": "C1", "statement": "Fixture claim", "scope": "Fixed preparation", "status": "conditional",
+                 "sources": [{"path": "prior.txt", "start": 1, "end": 1}]}
+        inventory = {"files": [self.spec["uses"][0]["citation"]["passage"]]}
+        summary = self.put("inventory.json", json.dumps(inventory))
+        self.put("map.json", json.dumps({"inventory_sha256": summary["sha256"], "claims": [claim]}))
+        self.spec["records"] = {"source_inventory": "inventory.json", "research_map": "map.json"}
+        for use in self.spec["uses"]:
+            use["claim_id"] = "C1"
+        report = self.audit()
+        self.assertTrue(report["claim_decisions"][0]["needs_evidence_decision"])
+        pdf = self.put("delivery.pdf", b"%PDF-1.4\n% synthetic bytes for the fingerprint contract\n")
+        self.spec["delivery"] = {"source_sha256": report["draft"]["source_sha256"], "pdf": pdf}
+        self.assertEqual(self.audit()["delivery"]["status"], "matched_records")
+        self.put("paper.tex", self.manuscript.replace("An unrelated note.", "A newer note."))
+        delivery = self.audit()["delivery"]
+        self.assertEqual(delivery["status"], "unverified")
+        self.assertFalse(delivery["source_matches"])
+        self.put("paper.tex", self.manuscript)
+        self.put("delivery.pdf", b"%PDF-1.4\n% different synthetic bytes\n")
+        self.assertEqual(self.audit()["delivery"]["pdf"]["status"], "changed")
+
+    def test_ambiguity_is_reported_and_edit_check_accepts_a_plain_source_root(self):
+        self.put("paper.tex", self.manuscript.replace("An unrelated note.", "First claim."))
+        self.assertIn("2 matches", self.audit()["findings"][0]["diagnostic"])
+        self.put("paper.tex", self.manuscript)
+        self.put("revised.tex", self.manuscript.replace("named setting", "fixed setting", 1))
+        args = ("check-edit", "--before", "paper.tex", "--after", "revised.tex", "--lines", "4:4")
+        self.assertEqual(self.command(*args)["record_check"], "PASS")
+        self.put("revised.tex", self.manuscript.replace("An unrelated note.", "Out of scope."))
+        self.assertEqual(self.command(*args, code=1)["record_check"], "FAIL")

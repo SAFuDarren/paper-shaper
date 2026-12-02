@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 import copy
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -654,31 +655,45 @@ def plans_from(path, choices):
     return data["plans"]
 
 
-def audit_manuscript(state, work, args):
-    # Use the registered inventory even when a changed source made normal status fail.
-    node = get_node(state, "R02")
-    if node["status"] not in {"approved", "awaiting_review"}:
-        raise WorkflowError("audit needs an existing versioned R02 research delivery")
-    artifacts = {a["role"]: a for a in node["artifacts"]}
-    records, versions = [], {}
-    for role in ("source_inventory", "research_map"):
-        artifact = artifacts[role]
-        path = core.file_path(work, artifact["path"])
-        if core.digest(path) != artifact["sha256"]:
+def research_audit_records(paths, expected=None):
+    records, versions = {}, {}
+    for role, path in paths.items():
+        # Parse the same bytes whose digest is used in the evidence contract.
+        raw = path.read_bytes()
+        versions[role] = hashlib.sha256(raw).hexdigest()
+        if expected is not None and versions[role] != expected[role]:
             raise WorkflowError("stored research artifact changed: " + role)
-        records.append(load(path))
-        versions[role] = artifact["sha256"]
-    if records[1].get("inventory_sha256") != versions["source_inventory"]:
+        records[role] = json.loads(raw.decode("utf-8-sig"))
+    if records["research_map"].get("inventory_sha256") != versions["source_inventory"]:
         raise WorkflowError("research map refers to a different inventory")
-    report = manuscript_audit.audit(state["project_root"], *records, load(args.spec))
+    return records["source_inventory"], records["research_map"], versions
+
+
+def audit_manuscript(state, work, args):
+    spec = load(args.spec)
+    roles = ("source_inventory", "research_map")
+    if args.existing:
+        records = spec.get("records")
+        if records is None:
+            inventory, mapped, versions = {"files": []}, {"claims": []}, {}
+        else:
+            paths = {role: core.file_path(work, records[role]) for role in roles}
+            inventory, mapped, versions = research_audit_records(paths)
+        report = manuscript_audit.existing(work, spec, inventory, mapped)
+    else:
+        # Use the registered inventory even when a changed source made normal status fail.
+        node = get_node(state, "R02")
+        if node["status"] not in {"approved", "awaiting_review"}:
+            raise WorkflowError("audit needs an existing versioned R02 research delivery")
+        artifacts = {a["role"]: a for a in node["artifacts"]}
+        paths = {role: core.file_path(work, artifacts[role]["path"]) for role in roles}
+        inventory, mapped, versions = research_audit_records(paths, {role: artifacts[role]["sha256"] for role in roles})
+        report = manuscript_audit.audit(state["project_root"], inventory, mapped, spec)
     report["record_versions"] = versions
+    if mapped["claims"]:
+        report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
     if args.previous:
-        previous = load(args.previous)
-        old = {row["id"]: row for row in previous["findings"]}
-        report["recheck"] = [{"id": row["id"], "locator": row["locator"]}
-                             for row in report["findings"]
-                             if old.get(row["id"]) != row or previous.get("record_versions") != versions]
-        report["removed_uses"] = sorted(old.keys() - {row["id"] for row in report["findings"]})
+        manuscript_audit.compare(report, load(args.previous))
     return report
 
 
@@ -1060,6 +1075,7 @@ def parser():
             s.add_argument("--spec", type=Path, required=True)
         if name == "audit":
             s.add_argument("--previous", type=Path)
+            s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -1139,6 +1155,7 @@ def main():
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
+                      "manuscript_audit": "audit --existing WORK --spec SPEC to inspect an existing draft without a workflow; --previous compares selected uses",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
@@ -1152,6 +1169,10 @@ def main():
             work = args.work.expanduser().resolve()
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve())
+            elif args.command == "audit" and args.existing:
+                result = audit_manuscript(None, work, args)
+            elif args.command == "check-edit":
+                result = edit_scope.check_files(work, args)
             elif args.command in MUTATIONS or (args.command == "relocate" and args.apply):
                 with locked(work):
                     state = load(work / "workflow-state.json")
@@ -1167,8 +1188,6 @@ def main():
                     result = rebuttal_audit.audit(state, work, load(args.spec))
                 elif args.command == "audit":
                     result = audit_manuscript(state, work, args)
-                elif args.command == "check-edit":
-                    result = edit_scope.check_files(work, args)
                 elif args.command == "status":
                     result = route(state, work)
                 elif args.command == "packet":

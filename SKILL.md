@@ -19,7 +19,7 @@ metadata:
 4. R02/R04按当前包指针读`references/research-records.md`，用`research_map.py`索引实际入口、逐项记录成果去向和推理依据；程序检查来源、覆盖、关系及主线绑定，不能替代科学判断。R02另交价值分析，由作者显式选择value_focus（单项推荐也须选）；R03起及外接request继承author_focus的具体成果、理由与复核版本，重心变化回R02重审。其余轮不加载该说明。完成当前任务，用 `form <工作目录>` 获取结果格式；提交真实成果及自查，再运行 `submit <工作目录> --result <结果JSON>`。程序检查角色、文件、选择项和依赖，输出复核包，然后停止等待。
 5. 展示送审包时保留其 `delivery_id` 与展示消息的对应关系。收到针对该版本的真实回复后，用 `review ... --delivery-id ... --decision approve --message-ref ... --quote ...` 记录；版本不明时先展示待审版本，请作者明确决定；多方案及R02重点确认用 `--selection-file`，不能代选；只记录作者实际给出的理由。旧目录在主线前用`reopen --node R02 --adopt-value-focus --reason ...`补做重点复核；极旧契约另建目录。修改意见同样绑定该标识，用 `review --decision revise`；上游/输入变化用 `reopen`处理受影响节点。重开R05或其上游会退役旧写作节点并撤销旧授权，新架构确认后须重新授权。不会因“继续讨论”自动批准。
 
-检查现有 LaTeX 稿件时，用 `audit` 针对指定主张核对稿件、数值、图表运行记录和引用原文。输入格式见 [稿件审计](references/manuscript-audit.md)，使用原有文献能力补齐证据。
+接手已有 LaTeX 稿件时，先从项目现有入口确认工作稿或冻结基线。用 `audit <稿件目录> --existing --spec <清单>` 直接核对指定段落、主张和证据。局部修订用 `check-edit` 核对改动范围，再用 `audit --previous` 查受影响项。使用项目原有构建入口，交付时核对源文件版本和 PDF。格式见[稿件审计](references/manuscript-audit.md)。
 
 换机或整个项目移动后，先用 `relocate <工作目录> --project-root <新项目根>` 预检，移位的外接能力用 `--provider CAPABILITY=PATH` 指明入口。通过后加 `--apply`，再恢复任务。
 
