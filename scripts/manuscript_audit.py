@@ -3,10 +3,11 @@
 import hashlib
 import json
 import re
-from collections import Counter, defaultdict
+from bisect import bisect_right
+from collections import Counter, defaultdict, deque
 from decimal import Decimal
 from fractions import Fraction
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import workflow_state as core
 from research_map import keyed, require
@@ -373,8 +374,10 @@ REF_CMD = re.compile(r"\\(?:eq|page|auto|C|c)?ref\*?\s*\{([^{}]+)\}")
 CITE_CMD = re.compile(r"\\cite\w*\*?(?:\[[^]]*\])*\{([^{}]+)\}")
 BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s]+)")
 DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\\color\s*\{red\}|\?\?")
-AUTHOR_CMD = re.compile(r"\\author(?:\[[^]]*\])?\s*\{([^{}]*)\}")
-ANON_SAFE = re.compile(r"\b(?:anonymous|anonymized|double[- ]blind|under review)\b", re.I)
+TEX_COMMAND = re.compile(r"\\([A-Za-z@]+)\*?|\\[^\n]")
+HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include",
+                    "bibliography", "addbibresource", "includegraphics"}
+ANON_SAFE = re.compile(r"anonymous(?:\s+authors?(?:\(s\))?)?|anonymized|double[- ]blind|under review", re.I)
 ACK_FUNDING = re.compile(
     r"\\thanks\s*\{|\\begin\s*\{acknowledg(?:e)?ments?\*?\}"
     r"|\\(?:sub)?section\*?\s*\{acknowledg(?:e)?ments?\}"
@@ -385,66 +388,157 @@ IDENTITY_URL = re.compile(r"(?:https?://)?(?:www\.)?(?:github\.com|gitlab\.com|b
 EMAIL_ADDR = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 
 
-def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
-    """Read-only mechanical LaTeX hygiene scan across declared TeX and Bib files."""
-    files = files if files is not None else Files(root)
-    labels, refs, cites, draft_markers, blind_risks = set(), [], [], [], []
-    bibkeys = set()
-    bib_checked = False
-    for bpath in sorted(set(bib_paths)):
-        if files.fingerprint(bpath) is None:
+def latex_group(source, start, closing):
+    """Read a balanced argument while skipping escaped delimiters."""
+    stack = [closing]
+    index = start + 1
+    while index < len(source):
+        char = source[index]
+        if char == "\\":
+            index += 2
             continue
-        bib_checked = True
-        bibkeys.update(BIB_ENTRY.findall(files.read(bpath)))
-    for tpath in sorted(set(tex_paths)):
+        if char == stack[-1]:
+            stack.pop()
+            if not stack:
+                return source[start + 1:index], index + 1
+        elif char == "{":
+            stack.append("}")
+        elif char == "[" and stack[-1] == "]":
+            stack.append("]")
+        index += 1
+    return None, len(source)
+
+
+def latex_arguments(source, selected):
+    newlines = [m.start() for m in re.finditer("\n", source)]
+    for match in TEX_COMMAND.finditer(source):
+        command = match.group(1)
+        if command not in selected:
+            continue
+        offset = match.end()
+        while True:
+            while source[offset:offset + 1].isspace():
+                offset += 1
+            if source[offset:offset + 1] != "[":
+                break
+            _, offset = latex_group(source, offset, "]")
+        if source[offset:offset + 1] == "{":
+            content, _ = latex_group(source, offset, "}")
+            if content is not None:
+                yield command, content.strip(), 1 + bisect_right(newlines, match.start())
+
+
+def latex_source(text):
+    def mask(match):
+        return re.sub(r"[^\r\n]", " ", match.group())
+
+    return "\n".join(without_comments(line) for line in VERBATIM_BLOCK.sub(mask, text).splitlines())
+
+
+def resolve_latex_target(files, origin, target, extensions):
+    root = Path(files.root).resolve()
+    path = Path(target)
+    if (not target or any(char in target for char in "\\#{}\n") or path.is_absolute()
+            or PureWindowsPath(target).drive):
+        return None
+    names = [target]
+    if path.suffix.lower() not in extensions:
+        names.extend(target + extension for extension in extensions)
+    for parent in dict.fromkeys((Path(origin).parent, Path("."))):
+        for name in names:
+            try:
+                candidate = (root / parent / name).resolve()
+                relative = candidate.relative_to(root).as_posix()
+                if candidate.is_file():
+                    return relative
+            except (OSError, ValueError, RuntimeError):
+                continue
+    return None
+
+
+def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
+    """Read-only checks across declared files and root-confined literal dependencies."""
+    files = files if files is not None else Files(root)
+    labels, refs, cites, draft_markers, blind_risks = defaultdict(list), [], [], [], []
+    missing_includes, missing_figures = [], []
+    tex_checked = set()
+    pending = deque(sorted(set(tex_paths)))
+    scheduled = set(pending)
+    bibliography = set(bib_paths)
+    while pending:
+        tpath = pending.popleft()
         if Path(tpath).suffix.lower() != ".tex" or files.fingerprint(tpath) is None:
             continue
-        lines = [without_comments(line) for line in files.read(tpath).splitlines()]
-        for number, line in enumerate(lines, 1):
+        tex_checked.add(tpath)
+        source = latex_source(files.read(tpath))
+        for command, target, number in latex_arguments(source, HYGIENE_COMMANDS):
+            location = {"path": tpath, "line": number}
+            if command in {"author", "affiliation", "institute"}:
+                normalized = " ".join(target.split())
+                if double_blind and normalized and not ANON_SAFE.fullmatch(normalized):
+                    blind_risks.append({**location, "kind": "author_metadata", "excerpt": normalized[:160]})
+            elif command == "includegraphics":
+                if not resolve_latex_target(files, tpath, target, (".pdf", ".png", ".jpg", ".jpeg", ".eps")):
+                    missing_figures.append({**location, "target": target})
+            else:
+                is_bib = command in {"bibliography", "addbibresource"}
+                extension = ".bib" if is_bib else ".tex"
+                for name in target.split(",") if command == "bibliography" else [target]:
+                    name = name.strip()
+                    path = resolve_latex_target(files, tpath, name, (extension,))
+                    if path is None or Path(path).suffix.lower() != extension:
+                        missing_includes.append({**location, "command": command, "target": name})
+                        if is_bib:
+                            bibliography.add(None)
+                    elif is_bib:
+                        bibliography.add(path)
+                    elif path not in scheduled:
+                        pending.append(path)
+                        scheduled.add(path)
+        for number, line in enumerate(source.splitlines(), 1):
+            location = {"path": tpath, "line": number}
             for match in LABEL.finditer(line):
-                labels.add(match.group(1).strip())
-            for match in REF_CMD.finditer(line):
-                for key in match.group(1).split(","):
-                    key = key.strip()
-                    if key:
-                        refs.append({"path": tpath, "line": number, "key": key})
-            for match in CITE_CMD.finditer(line):
-                for key in match.group(1).split(","):
-                    key = key.strip()
-                    if key:
-                        cites.append({"path": tpath, "line": number, "key": key})
+                labels[match.group(1).strip()].append(location)
+            for pattern, rows in ((REF_CMD, refs), (CITE_CMD, cites)):
+                for match in pattern.finditer(line):
+                    rows.extend({**location, "key": key.strip()} for key in match.group(1).split(",") if key.strip())
             for match in DRAFT_MARKER.finditer(line):
-                draft_markers.append({"path": tpath, "line": number, "marker": match.group(0)})
+                draft_markers.append({**location, "marker": match.group(0)})
             if double_blind:
-                for match in AUTHOR_CMD.finditer(line):
-                    inner = match.group(1).strip()
-                    if inner and not ANON_SAFE.search(inner):
-                        blind_risks.append({"path": tpath, "line": number, "kind": "author_metadata",
-                                            "excerpt": line.strip()[:160]})
                 if ACK_FUNDING.search(line):
-                    blind_risks.append({"path": tpath, "line": number, "kind": "acknowledgment_or_funding",
+                    blind_risks.append({**location, "kind": "acknowledgment_or_funding",
                                         "excerpt": line.strip()[:160]})
                 for match in IDENTITY_URL.finditer(line):
                     if "anonymous" not in match.group(0).lower():
-                        blind_risks.append({"path": tpath, "line": number, "kind": "identifying_url",
+                        blind_risks.append({**location, "kind": "identifying_url",
                                             "excerpt": match.group(0)[:160]})
                 for match in EMAIL_ADDR.finditer(line):
                     addr = match.group(0).lower()
                     if "anonymous" not in addr and not addr.endswith("@example.com"):
-                        blind_risks.append({"path": tpath, "line": number, "kind": "email_address",
+                        blind_risks.append({**location, "kind": "email_address",
                                             "excerpt": match.group(0)[:160]})
+    bib_checked = [path for path in sorted(bibliography - {None}) if files.fingerprint(path) is not None]
+    bibkeys = {key for path in bib_checked for key in BIB_ENTRY.findall(files.read(path))}
+    bibliographies_complete = bool(bib_checked) and len(bib_checked) == len(bibliography)
     unresolved_refs = [row for row in refs if row["key"] not in labels]
-    unresolved_citations = [row for row in cites if row["key"] not in bibkeys] if bib_checked else []
+    unresolved_citations = [row for row in cites if row["key"] not in bibkeys] if bibliographies_complete else []
+    duplicate_labels = [{"key": key, "locations": locations} for key, locations in sorted(labels.items())
+                        if len(locations) > 1]
     result = {
-        "checked_tex_files": sorted({p for p in tex_paths if Path(p).suffix.lower() == ".tex" and files.fingerprint(p) is not None}),
-        "checked_bib_files": sorted({p for p in bib_paths if files.fingerprint(p) is not None}),
+        "checked_tex_files": sorted(tex_checked),
+        "checked_bib_files": bib_checked,
+        "bibliographies_complete": bibliographies_complete,
         "unresolved_refs": unresolved_refs,
         "unresolved_citations": unresolved_citations,
         "draft_markers": draft_markers,
+        "duplicate_labels": duplicate_labels,
+        "missing_figures": missing_figures,
+        "missing_includes": missing_includes,
         "double_blind_checked": double_blind,
     }
     if double_blind:
         result["double_blind_risks"] = blind_risks
-    issue_count = len(unresolved_refs) + len(unresolved_citations) + len(draft_markers) + len(blind_risks)
-    result["status"] = "issues_found" if issue_count else "clean"
+    result["status"] = ("issues_found" if any((unresolved_refs, unresolved_citations, draft_markers,
+                                            duplicate_labels, missing_figures, missing_includes, blind_risks))
+                        else "clean")
     return result

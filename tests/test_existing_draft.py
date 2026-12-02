@@ -103,6 +103,40 @@ class ExistingDraftTest(unittest.TestCase):
         self.put("revised.tex", self.manuscript.replace("An unrelated note.", "Out of scope."))
         self.assertEqual(self.command(*args, code=1)["record_check"], "FAIL")
 
+    def test_hygiene_follows_sources_and_handles_multiline_metadata_read_only(self):
+        sections = self.root / "sections"
+        sections.mkdir()
+        tex = self.root / "paper.tex"
+        tex.write_text(
+            "\\author[Short]{\n Jane Example\\thanks{Fictional Institute}\n}\n"
+            "\\input{sections/method}\n\\bibliography{refs}\n"
+            "\\ref{known} \\cite{synthetic} \\label{repeat}\n"
+            "\\includegraphics[width={1cm}]{omitted}\n\\includegraphics{present}\n"
+            "% \\input{ignored}\n\\input{absent}\n", encoding="utf-8")
+        (sections / "method.tex").write_text(
+            "\\label{known}\\label{repeat}\n\\input{../paper}\n"
+            "\\addbibresource{../refs.bib}\n\\affiliation{\n Fictional Institute\n}\n", encoding="utf-8")
+        (self.root / "refs.bib").write_text("@article{synthetic,title={Synthetic}}\n", encoding="utf-8")
+        (self.root / "present.png").write_bytes(b"synthetic figure marker")
+        self.spec["uses"] = [{"id": "synthetic", "anchor": {"path": "paper.tex", "start": 1, "end": 1},
+                              "question": "Check the synthetic source."}]
+        self.put("spec.json", json.dumps(self.spec))
+        args = ("audit", "--existing", "--spec", str(self.root / "spec.json"), "--double-blind")
+        before = {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
+        report = self.command(*args)["hygiene"]
+        self.assertEqual(report["checked_tex_files"], ["paper.tex", "sections/method.tex"])
+        self.assertEqual(report["checked_bib_files"], ["refs.bib"])
+        self.assertEqual(report["unresolved_refs"], [])
+        self.assertEqual(report["unresolved_citations"], [])
+        self.assertEqual([row["key"] for row in report["duplicate_labels"]], ["repeat"])
+        self.assertEqual([row["target"] for row in report["missing_figures"]], ["omitted"])
+        self.assertEqual([row["target"] for row in report["missing_includes"]], ["absent"])
+        self.assertEqual(sum(row["kind"] == "author_metadata" for row in report["double_blind_risks"]), 2)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
+        tex.write_text("\\author{\nAnonymous\nAuthor(s)\n}\n", encoding="utf-8")
+        clean = self.command(*args)["hygiene"]
+        self.assertEqual(clean["status"], "clean")
+
     def test_existing_draft_audit_supports_hygiene_and_double_blind_flags(self):
         self.put("refs.bib", "@article{prior,title={Synthetic}}\n")
         self.spec["draft"]["files"] = ["refs.bib"]

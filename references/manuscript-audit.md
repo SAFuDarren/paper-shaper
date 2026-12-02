@@ -28,6 +28,8 @@ A mechanical check reports what it could establish and keeps semantic questions 
 
 Pass `--hygiene` to `audit` (in workflow or `--existing` mode) to run a read-only mechanical scan across the declared `.tex` and `.bib` files for unresolved `\ref`/`\eqref` targets, missing citation keys, and stray draft markers (`TODO`, `FIXME`, `XXX`, `TBD`, red text, `??`). Add `--double-blind` (implies `--hygiene`) when double-blind review applies to flag non-anonymized `\author`, acknowledgments/funding lines, repository/ORCID URLs, and non-anonymous emails for author inspection.
 
+The scan follows literal input, include, bibliography and addbibresource paths through the manuscript, using the including directory then source root. It reports duplicate labels with every location, missing includes and figure targets (including common graphic suffixes), and reads multiline author, affiliation and institute blocks. Missing bibliographies limit citation coverage. Paths stay inside the source root. Macro-generated paths, TeX search paths and include conditionals require an engine build. The hygiene traversal does not change the draft delivery snapshot's explicit source list.
+
 At R08, you may optionally attach a `readiness_checklist` JSON artifact with `"version": "1"`, `manuscript_sha256` (digest of the delivered `manuscript`), `venue_context`, and `items` covering all five categories (`claims_scope`, `limitations`, `reproducibility_stats`, `code_data_availability`, `policy_ethics`). Each item records `id`, `category`, `question`, `answer` (`yes`, `no`, or `na`), nonblank `justification`, and an `anchor` whenever `answer` is `yes`.
 
 ## Check responses to reviewer comments
