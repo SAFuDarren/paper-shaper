@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="548" viewBox="0 0 1200 548" role="img" aria-label="PaperShaper 4-Step Shaping Pipeline">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#101722"/>
+    </linearGradient>
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#30363D" opacity="0.55"/>
+    </pattern>
+    <clipPath id="frameClip">
+      <rect x="1" y="1" width="1198" height="546" rx="18"/>
+    </clipPath>
+    
+  </defs>
+  <g clip-path="url(#frameClip)">
+    <rect x="0" y="0" width="1200" height="548" fill="url(#bgGrad)"/>
+    <rect x="0" y="0" width="1200" height="548" fill="url(#dotGrid)"/>
+    <rect x="0" y="0" width="1200" height="4" fill="url(#topAccent)"/>
+    <text x="44" y="48" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#F0F6FC">Core 4-Step Shaping Pipeline: From Raw Results to Submission Strategy</text>
+    <text x="44" y="72" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#9BA8B8">AI structures evidence, trade-offs, and candidate narratives; the author owns every scientific decision</text>
+    <rect x="968" y="34" width="192" height="28" rx="14.0" fill="#12213D" stroke="#1F3F75" stroke-width="1"/><text x="1064.0" y="51.7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.6" font-weight="600" fill="#60A5FA">plan-task --task shaping</text>
+    <rect x="40" y="96" width="1120" height="232" rx="14" fill="#101A2C" stroke="#1E3256" stroke-width="1"/>
+    <rect x="40" y="388" width="1120" height="124" rx="14" fill="#0C2120" stroke="#174743" stroke-width="1"/>
+    <rect x="54" y="110" width="118" height="24" rx="12.0" fill="#161B22" stroke="#1F3F75" stroke-width="1"/><text x="113.0" y="125.6" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#60A5FA">AI PREPARATION</text>
+    <rect x="54" y="400" width="118" height="24" rx="12.0" fill="#161B22" stroke="#175550" stroke-width="1"/><text x="113.0" y="415.6" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.2" font-weight="700" fill="#2DD4BF">AUTHOR OWNS</text>
+    <rect x="184" y="356.5" width="832" height="3" rx="1.5" fill="url(#topAccent)"/>
+    <rect x="56" y="147" width="256" height="168" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="56" y="144" width="256" height="168" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="57" y="145" width="254" height="4" rx="2" fill="#60A5FA"/>
+    <rect x="70" y="158" width="36" height="22" rx="11.0" fill="#12213D" stroke="#1F3F75" stroke-width="1"/><text x="88.0" y="172.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#60A5FA">01</text>
+    <text x="114" y="174" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">Outcome Packaging</text>
+    <text x="70" y="200" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Classify results into 4 roles:</text>
+    <text x="70" y="222" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Central · Load-Bearing · Defensive · Side</text>
+    <text x="70" y="248" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Run removal test for main text</text>
+    <text x="70" y="270" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Decide Merge vs. Split boundaries</text>
+    <line x1="184.0" y1="312" x2="184.0" y2="432" stroke="#60A5FA" stroke-width="1.6" stroke-dasharray="3 3"/>
+    <circle cx="184.0" cy="358" r="14" fill="#161B22" stroke="#60A5FA" stroke-width="2.5"/>
+    <text x="184.0" y="362" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#60A5FA">01</text>
+    <polygon points="317.0,352 328.0,358 317.0,364" fill="#7D8590"/>
+    <rect x="56" y="437" width="256" height="64" rx="10" fill="#000000" opacity="0.35"/>
+    <rect x="56" y="434" width="256" height="64" rx="10" fill="#161B22" stroke="#175550" stroke-width="1.1"/>
+    <circle cx="78" cy="456" r="9" fill="#0B2927" stroke="#175550" stroke-width="1"/>
+    <polyline points="74,456 77,459 82,453" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="94" y="460" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" fill="#F0F6FC">Own central claim &amp; scope</text>
+    <text x="72" y="483" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="400" fill="#9BA8B8">Avoid kitchen-sink or salami papers</text>
+    <rect x="332" y="147" width="256" height="168" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="332" y="144" width="256" height="168" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="333" y="145" width="254" height="4" rx="2" fill="#FBBF24"/>
+    <rect x="346" y="158" width="36" height="22" rx="11.0" fill="#2B1E08" stroke="#6B450C" stroke-width="1"/><text x="364.0" y="172.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#FBBF24">02</text>
+    <text x="390" y="174" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">Strengthening Matrix</text>
+    <text x="346" y="200" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#FB7185">Validity Blockers (baseline):</text>
+    <text x="346" y="222" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Required so claim holds, or narrow now</text>
+    <text x="346" y="248" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#FBBF24">Tier-Upgrade Bets (venue jump):</text>
+    <text x="346" y="270" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Cost vs. gain, stop rule &amp; fallback</text>
+    <line x1="460.0" y1="312" x2="460.0" y2="432" stroke="#FBBF24" stroke-width="1.6" stroke-dasharray="3 3"/>
+    <circle cx="460.0" cy="358" r="14" fill="#161B22" stroke="#FBBF24" stroke-width="2.5"/>
+    <text x="460.0" y="362" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#FBBF24">02</text>
+    <polygon points="593.0,352 604.0,358 593.0,364" fill="#7D8590"/>
+    <rect x="332" y="437" width="256" height="64" rx="10" fill="#000000" opacity="0.35"/>
+    <rect x="332" y="434" width="256" height="64" rx="10" fill="#161B22" stroke="#175550" stroke-width="1.1"/>
+    <circle cx="354" cy="456" r="9" fill="#0B2927" stroke="#175550" stroke-width="1"/>
+    <polyline points="350,456 353,459 358,453" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="370" y="460" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" fill="#F0F6FC">Approve bets &amp; stop rules</text>
+    <text x="348" y="483" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="400" fill="#9BA8B8">Narrow now, fix validity, or invest</text>
+    <rect x="608" y="147" width="256" height="168" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="608" y="144" width="256" height="168" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="609" y="145" width="254" height="4" rx="2" fill="#A78BFA"/>
+    <rect x="622" y="158" width="36" height="22" rx="11.0" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="640.0" y="172.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#A78BFA">03</text>
+    <text x="666" y="174" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">Narrative &amp; 3-Min Spine</text>
+    <text x="622" y="200" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Compare 4 scientific story arcs:</text>
+    <text x="622" y="222" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Challenge · Mechanism · Unify · Expose</text>
+    <text x="622" y="248" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Verify First-3-Minute closed loop:</text>
+    <text x="622" y="270" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Title → Abs → Fig 1 → Intro → Limits</text>
+    <line x1="736.0" y1="312" x2="736.0" y2="432" stroke="#A78BFA" stroke-width="1.6" stroke-dasharray="3 3"/>
+    <circle cx="736.0" cy="358" r="14" fill="#161B22" stroke="#A78BFA" stroke-width="2.5"/>
+    <text x="736.0" y="362" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#A78BFA">03</text>
+    <polygon points="869.0,352 880.0,358 869.0,364" fill="#7D8590"/>
+    <rect x="608" y="437" width="256" height="64" rx="10" fill="#000000" opacity="0.35"/>
+    <rect x="608" y="434" width="256" height="64" rx="10" fill="#161B22" stroke="#175550" stroke-width="1.1"/>
+    <circle cx="630" cy="456" r="9" fill="#0B2927" stroke="#175550" stroke-width="1"/>
+    <polyline points="626,456 629,459 634,453" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="646" y="460" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" fill="#F0F6FC">Choose framing &amp; boundaries</text>
+    <text x="624" y="483" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="400" fill="#9BA8B8">Every arc stays bounded by evidence</text>
+    <rect x="884" y="147" width="256" height="168" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="884" y="144" width="256" height="168" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="885" y="145" width="254" height="4" rx="2" fill="#2DD4BF"/>
+    <rect x="898" y="158" width="36" height="22" rx="11.0" fill="#0B2927" stroke="#175550" stroke-width="1"/><text x="916.0" y="172.8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="700" fill="#2DD4BF">04</text>
+    <text x="942" y="174" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">Venue Ladder &amp; Pitch</text>
+    <text x="898" y="200" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Build 3-tier submission ladder:</text>
+    <text x="898" y="222" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Reach → Primary → Soundness Fallback</text>
+    <text x="898" y="248" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="600" fill="#F0F6FC">Pre-plan step-down pivot (SI → main)</text>
+    <text x="898" y="270" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1" font-weight="400" fill="#9BA8B8">Draft 1-page non-abstract editor pitch</text>
+    <line x1="1012.0" y1="312" x2="1012.0" y2="432" stroke="#2DD4BF" stroke-width="1.6" stroke-dasharray="3 3"/>
+    <circle cx="1012.0" cy="358" r="14" fill="#161B22" stroke="#2DD4BF" stroke-width="2.5"/>
+    <text x="1012.0" y="362" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#2DD4BF">04</text>
+    <rect x="884" y="437" width="256" height="64" rx="10" fill="#000000" opacity="0.35"/>
+    <rect x="884" y="434" width="256" height="64" rx="10" fill="#161B22" stroke="#175550" stroke-width="1.1"/>
+    <circle cx="906" cy="456" r="9" fill="#0B2927" stroke="#175550" stroke-width="1"/>
+    <polyline points="902,456 905,459 910,453" fill="none" stroke="#2DD4BF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="922" y="460" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.2" font-weight="700" fill="#F0F6FC">Pick target ladder &amp; next step</text>
+    <text x="900" y="483" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="400" fill="#9BA8B8">Stop stateless or enter R01–R08</text>
+    <text x="44" y="533" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#7D8590">Invariant: every candidate shares the same verified evidence — upgrading a target venue never relaxes evidence standards.</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="546" rx="18" fill="none" stroke="#263140" stroke-width="1.2"/>
+</svg>

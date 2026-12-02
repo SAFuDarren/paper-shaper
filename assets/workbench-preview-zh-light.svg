@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="508" viewBox="0 0 1200 508" role="img" aria-label="PaperShaper Workbench Output Preview">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="100%" stop-color="#F2F5FA"/>
+    </linearGradient>
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="52%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.50"/>
+    </pattern>
+    <clipPath id="frameClip">
+      <rect x="1" y="1" width="1198" height="506" rx="18"/>
+    </clipPath>
+    
+  </defs>
+  <g clip-path="url(#frameClip)">
+    <rect x="0" y="0" width="1200" height="508" fill="url(#bgGrad)"/>
+    <rect x="0" y="0" width="1200" height="508" fill="url(#dotGrid)"/>
+    <rect x="0" y="0" width="1200" height="4" fill="url(#topAccent)"/>
+    <text x="44" y="46" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="21" font-weight="700" fill="#0F172A">真实输出效果预览（基于仓库内置公开虚构案例）</text>
+    <text x="44" y="70" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="12.8" font-weight="400" fill="#475569">左：无状态四步成稿策略决策；右：已有 LaTeX 稿件的主张-段落并排审计与机械防呆</text>
+    <rect x="42" y="95" width="548" height="384" rx="13" fill="#0F172A" opacity="0.05"/>
+    <rect x="42" y="92" width="548" height="384" rx="13" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <path d="M 42 105 Q 42 92 55 92 L 577 92 Q 590 92 590 105 L 590 130 L 42 130 Z" fill="#F1F5F9" stroke="#DCE3EE" stroke-width="1"/>
+    <circle cx="62" cy="111" r="5" fill="#EF4444" opacity="0.8"/>
+    <circle cx="78" cy="111" r="5" fill="#F59E0B" opacity="0.8"/>
+    <circle cx="94" cy="111" r="5" fill="#10B981" opacity="0.8"/>
+    <text x="112" y="115" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">Shaping · 有限尺寸理论稿策略</text>
+    <rect x="444" y="100" width="134" height="22" rx="11.0" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/><text x="511.0" y="114.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10" font-weight="600" fill="#2563EB">Stateless · 1 CLI</text>
+    <rect x="56" y="142" width="520" height="28" rx="7" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="0.9"/>
+    <text x="66" y="160" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="9.4" font-weight="500" fill="#1E293B">$ framework.py plan-task --task shaping --domain physics-math --contribution theory</text>
+    <rect x="56" y="182" width="520" height="64" rx="9" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1"/>
+    <rect x="66" y="192" width="108" height="21" rx="10.5" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/><text x="120.0" y="206.1" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#2563EB">01 成果角色</text>
+    <text x="184" y="206" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.4" font-weight="600" fill="#0F172A">核心主张：有限系统 + 对称性前提下的严格上界（proved）</text>
+    <text x="66" y="231" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.1" font-weight="400" fill="#475569">旁支 / 未证：无限尺寸外推（unproved）→ 严禁写入首屏承诺</text>
+    <rect x="56" y="254" width="520" height="64" rx="9" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1"/>
+    <rect x="66" y="264" width="108" height="21" rx="10.5" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/><text x="120.0" y="278.1" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#B45309">02 补强分层</text>
+    <text x="184" y="278" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.4" font-weight="600" fill="#0F172A">基础阻塞：补齐关键边界反例检查，否则立即收窄主张</text>
+    <text x="66" y="303" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.1" font-weight="400" fill="#475569">升档投入：尝试一般性证明（上限 24h，无果则直接投存档刊）</text>
+    <rect x="56" y="326" width="520" height="64" rx="9" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1"/>
+    <rect x="66" y="336" width="108" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="120.0" y="350.1" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#6D28D9">03 候选叙事弧</text>
+    <text x="184" y="350" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.4" font-weight="600" fill="#0F172A">方案 A（当前可写）：瓶颈到机制 → 精确有限界与实验参数窗口</text>
+    <text x="66" y="375" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.1" font-weight="400" fill="#475569">方案 B（有条件）：统一理论框架 → 仅在一般性引理证出后启用</text>
+    <rect x="56" y="398" width="520" height="64" rx="9" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1"/>
+    <rect x="66" y="408" width="108" height="21" rx="10.5" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/><text x="120.0" y="422.1" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="700" fill="#0D9488">04 投稿梯队</text>
+    <text x="184" y="422" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.4" font-weight="600" fill="#0F172A">冲刺：综合旗舰（需升档）  →  首选：学科存档长文（当前即达标）</text>
+    <text x="66" y="447" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.1" font-weight="400" fill="#475569">作者拍板点：立刻走首选存档刊，还是投入 24h 试探升档？</text>
+    <rect x="610" y="95" width="548" height="384" rx="13" fill="#0F172A" opacity="0.05"/>
+    <rect x="610" y="92" width="548" height="384" rx="13" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <path d="M 610 105 Q 610 92 623 92 L 1145 92 Q 1158 92 1158 105 L 1158 130 L 610 130 Z" fill="#F1F5F9" stroke="#DCE3EE" stroke-width="1"/>
+    <circle cx="630" cy="111" r="5" fill="#EF4444" opacity="0.8"/>
+    <circle cx="646" cy="111" r="5" fill="#F59E0B" opacity="0.8"/>
+    <circle cx="662" cy="111" r="5" fill="#10B981" opacity="0.8"/>
+    <text x="680" y="115" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="12.2" font-weight="700" fill="#0F172A">Audit · 主张核对与机械体检</text>
+    <rect x="1012" y="100" width="134" height="22" rx="11.0" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/><text x="1079.0" y="114.5" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10" font-weight="600" fill="#0D9488">Read-only · Guarded</text>
+    <rect x="624" y="142" width="520" height="28" rx="7" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="0.9"/>
+    <text x="634" y="160" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.1" font-weight="500" fill="#1E293B">$ framework.py audit ./draft --existing --hygiene --double-blind --render-md</text>
+    <rect x="624" y="182" width="520" height="170" rx="10" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1"/>
+    <rect x="625" y="183" width="518" height="28" rx="9" fill="#F1F5F9"/>
+    <text x="636" y="201" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#64748B">核查项</text>
+    <text x="700" y="201" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#64748B">已登记证据边界</text>
+    <text x="868" y="201" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#64748B">稿件实际措辞</text>
+    <text x="1096" y="201" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#64748B">判定</text>
+    <text x="636" y="232" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.8" font-weight="700" fill="#0F172A">scope</text>
+    <text x="700" y="230" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="600" fill="#0F172A">有条件 · 固定配置</text>
+    <text x="700" y="247" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="400" fill="#64748B">需满足 overlap 前提</text>
+    <text x="868" y="230" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.8" font-weight="600" fill="#BE123C">“在变化配置下仍成立”</text>
+    <text x="868" y="247" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.2" font-weight="400" fill="#475569">（摘要扩大了适用范围）</text>
+    <rect x="1048" y="224" width="96" height="22" rx="11.0" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/><text x="1096.0" y="238.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="700" fill="#BE123C">疑似超范围</text>
+    <line x1="634" y1="266" x2="1134" y2="266" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="636" y="288" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.8" font-weight="700" fill="#0F172A">score</text>
+    <text x="700" y="286" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600" fill="#0F172A">0.842 ± 0.001</text>
+    <text x="700" y="303" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#64748B">metrics.json:L1</text>
+    <text x="868" y="286" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.8" font-weight="600" fill="#BE123C">“表格准确率 0.860”</text>
+    <text x="868" y="303" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="400" fill="#475569">sections/results.tex:4</text>
+    <rect x="1048" y="280" width="96" height="22" rx="11.0" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/><text x="1096.0" y="294.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="700" fill="#BE123C">数值不一致</text>
+    <line x1="634" y1="316" x2="1134" y2="316" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="636" y="337" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="600" fill="#0D9488">其余已核对条目：摘要数值 0.842 在容差内 · 7 个跨 \input 文件完整遍历</text>
+    <rect x="624" y="364" width="254" height="46" rx="9" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/>
+    <text x="636" y="382" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#BE123C">双盲泄露拦截</text>
+    <text x="636" y="400" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#475569">2 处：多行 \author + 附录基金致谢</text>
+    <rect x="890" y="364" width="254" height="46" rx="9" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+    <text x="902" y="382" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#B45309">符号与宏漂移</text>
+    <text x="902" y="400" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#475569">1 处：未登记 \ShiftRate · 未用 \LegacyRate</text>
+    <rect x="624" y="420" width="254" height="46" rx="9" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/>
+    <text x="636" y="438" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#B45309">编译日志体检</text>
+    <text x="636" y="456" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#475569">超页 5/4 页 · Overfull hbox 6.125pt</text>
+    <rect x="890" y="420" width="254" height="46" rx="9" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/>
+    <text x="902" y="438" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#0D9488">受控改稿行锁</text>
+    <text x="902" y="456" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.5" font-weight="500" fill="#475569">check-edit 拦截越界修改 · 0 越权改动</text>
+    <text x="44" y="494" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#64748B">所有展示数据均为合成虚构样例；PaperShaper 负责结构化核验与边界提醒，科学判断与投稿由作者决定。</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="506" rx="18" fill="none" stroke="#D8E0EB" stroke-width="1.2"/>
+</svg>

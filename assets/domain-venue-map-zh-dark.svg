@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="592" viewBox="0 0 1200 592" role="img" aria-label="Cross-Disciplinary and Venue Evaluation Map">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0D1117"/>
+      <stop offset="100%" stop-color="#101722"/>
+    </linearGradient>
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="52%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#30363D" opacity="0.55"/>
+    </pattern>
+    <clipPath id="frameClip">
+      <rect x="1" y="1" width="1198" height="590" rx="18"/>
+    </clipPath>
+    
+  </defs>
+  <g clip-path="url(#frameClip)">
+    <rect x="0" y="0" width="1200" height="592" fill="url(#bgGrad)"/>
+    <rect x="0" y="0" width="1200" height="592" fill="url(#dotGrid)"/>
+    <rect x="0" y="0" width="1200" height="4" fill="url(#topAccent)"/>
+    <text x="44" y="46" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="21" font-weight="700" fill="#F0F6FC">跨学科透镜 × 出版物评价范式全景图</text>
+    <text x="44" y="70" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="12.8" font-weight="400" fill="#9BA8B8">将「学科共同体标准」「贡献方法」「期刊/会议评价范式」正交解耦，按需注入对应规则</text>
+    <text x="44" y="102" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#A78BFA" letter-spacing="0.4">1 · 5 个学科证据透镜 (--domain，支持跨学科多选)</text>
+    <rect x="42" y="115" width="212" height="112" rx="11" fill="#000000" opacity="0.35"/>
+    <rect x="42" y="112" width="212" height="112" rx="11" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="43" y="113" width="210" height="3.5" rx="2" fill="#A78BFA"/>
+    <rect x="54" y="124" width="188" height="21" rx="10.5" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="148.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#A78BFA">physics-math</text>
+    <text x="54" y="165" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="13.8" font-weight="700" fill="#F0F6FC">物理与数学</text>
+    <text x="54" y="187" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#9BA8B8">最小前提 · 极限与标度律</text>
+    <text x="54" y="208" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="500" fill="#FB7185">反问：隐含理想化 / 有限外推</text>
+    <rect x="268" y="115" width="212" height="112" rx="11" fill="#000000" opacity="0.35"/>
+    <rect x="268" y="112" width="212" height="112" rx="11" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="269" y="113" width="210" height="3.5" rx="2" fill="#A78BFA"/>
+    <rect x="280" y="124" width="188" height="21" rx="10.5" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="374.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#A78BFA">cs-ai-systems</text>
+    <text x="280" y="165" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="13.8" font-weight="700" fill="#F0F6FC">计算机 · AI · 系统</text>
+    <text x="280" y="187" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#9BA8B8">强基线同口径 · 决定性消融</text>
+    <text x="280" y="208" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="500" fill="#FB7185">反问：预算不等 / 基准污染</text>
+    <rect x="494" y="115" width="212" height="112" rx="11" fill="#000000" opacity="0.35"/>
+    <rect x="494" y="112" width="212" height="112" rx="11" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="495" y="113" width="210" height="3.5" rx="2" fill="#A78BFA"/>
+    <rect x="506" y="124" width="188" height="21" rx="10.5" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="600.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#A78BFA">bio-med</text>
+    <text x="506" y="165" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="13.8" font-weight="700" fill="#F0F6FC">生命科学与医学</text>
+    <text x="506" y="187" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#9BA8B8">随机盲法对照 · 样本独立性</text>
+    <text x="506" y="208" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="500" fill="#FB7185">反问：伪重复 / 关联当因果</text>
+    <rect x="720" y="115" width="212" height="112" rx="11" fill="#000000" opacity="0.35"/>
+    <rect x="720" y="112" width="212" height="112" rx="11" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="721" y="113" width="210" height="3.5" rx="2" fill="#A78BFA"/>
+    <rect x="732" y="124" width="188" height="21" rx="10.5" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="826.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#A78BFA">chem-materials-eng</text>
+    <text x="732" y="165" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="13.8" font-weight="700" fill="#F0F6FC">化学 · 材料 · 工程</text>
+    <text x="732" y="187" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#9BA8B8">多手段表征闭环 · 批次重复</text>
+    <text x="732" y="208" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="500" fill="#FB7185">反问：单器件最优 / 缺工况</text>
+    <rect x="946" y="115" width="212" height="112" rx="11" fill="#000000" opacity="0.35"/>
+    <rect x="946" y="112" width="212" height="112" rx="11" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="947" y="113" width="210" height="3.5" rx="2" fill="#A78BFA"/>
+    <rect x="958" y="124" width="188" height="21" rx="10.5" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="1052.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#A78BFA">social-econ</text>
+    <text x="958" y="165" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="13.8" font-weight="700" fill="#F0F6FC">社会科学与经济学</text>
+    <text x="958" y="187" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11" font-weight="500" fill="#9BA8B8">构念效度 · 因果识别假设</text>
+    <text x="958" y="208" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="10.6" font-weight="500" fill="#FB7185">反问：遗漏变量 / 事后假设</text>
+    <rect x="42" y="238" width="1116" height="32" rx="16" fill="#1C232D" stroke="#303B4A" stroke-width="1"/>
+    <text x="600" y="258" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="600" fill="#9BA8B8">×   6 种贡献方法正交组合：  theory (理论证明)  ·  empirical (实证)  ·  causal (因果机制)  ·  tool (工具系统)  ·  benchmark (基准数据)  ·  negative (否定结果/反例)   ×</text>
+    <text x="44" y="296" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="700" fill="#60A5FA" letter-spacing="0.4">2 · 6 类出版物评价范式 (--venue-type，单刊具体硬规则仍由 R03 核查当届官方原文)</text>
+    <rect x="42" y="311" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="42" y="308" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="42" y="322" width="4" height="94" rx="2" fill="#60A5FA"/>
+    <text x="58" y="334" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">综合旗舰期刊</text>
+    <text x="58" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">Nature · Science · PNAS</text>
+    <rect x="242" y="320" width="148" height="22" rx="11.0" fill="#12213D" stroke="#1F3F75" stroke-width="1"/><text x="316.0" y="334.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#60A5FA">守门：专职编辑初筛</text>
+    <line x1="58" y1="364" x2="388" y2="364" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="58" y="386" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：跨领域概念突破 + 决定性主图</text>
+    <text x="58" y="409" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：狭隘专刊开篇 / 增量包装突破</text>
+    <rect x="420" y="311" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="420" y="308" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="420" y="322" width="4" height="94" rx="2" fill="#A78BFA"/>
+    <text x="436" y="334" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">学科旗舰短文</text>
+    <text x="436" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">PRL · JACS Comm. · Nano Lett.</text>
+    <rect x="620" y="320" width="148" height="22" rx="11.0" fill="#1F163D" stroke="#483187" stroke-width="1"/><text x="694.0" y="334.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#A78BFA">守门：学科编辑 + 严苛字限</text>
+    <line x1="436" y1="364" x2="766" y2="364" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="436" y="386" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：首页说服跨子领域读者为何关心</text>
+    <text x="436" y="409" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：长文压缩版 / 常规方法套新例</text>
+    <rect x="798" y="311" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="798" y="308" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="798" y="322" width="4" height="94" rx="2" fill="#2DD4BF"/>
+    <text x="814" y="334" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">学科存档长文</text>
+    <text x="814" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">PRX · PRA/B · JMLR · IEEE Trans.</text>
+    <rect x="998" y="320" width="148" height="22" rx="11.0" fill="#0B2927" stroke="#175550" stroke-width="1"/><text x="1072.0" y="334.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#2DD4BF">守门：细分方向硬核专家</text>
+    <line x1="814" y1="364" x2="1144" y2="364" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="814" y="386" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：完整推导/协议 + 失败区间 + 复现</text>
+    <text x="814" y="409" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：跳过关键假设 / 漏比经典基线</text>
+    <rect x="42" y="447" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="42" y="444" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="42" y="458" width="4" height="94" rx="2" fill="#FBBF24"/>
+    <text x="58" y="470" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">高选择性顶会</text>
+    <text x="58" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">NeurIPS · ICML · STOC · SOSP</text>
+    <rect x="242" y="456" width="148" height="22" rx="11.0" fill="#2B1E08" stroke="#6B450C" stroke-width="1"/><text x="316.0" y="470.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#FBBF24">守门：多审稿人 + 领域主席</text>
+    <line x1="58" y1="500" x2="388" y2="500" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="58" y="522" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：技术概览 / 同口径强基线与消融</text>
+    <text x="58" y="545" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：超范围宣称 / 调参不公 / 缺局限</text>
+    <rect x="420" y="447" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="420" y="444" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="420" y="458" width="4" height="94" rx="2" fill="#2DD4BF"/>
+    <text x="436" y="470" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">有效性优先期刊</text>
+    <text x="436" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">PLOS ONE · Registered Reports</text>
+    <rect x="620" y="456" width="148" height="22" rx="11.0" fill="#0B2927" stroke="#175550" stroke-width="1"/><text x="694.0" y="470.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#2DD4BF">守门：方法严谨性学术编辑</text>
+    <line x1="436" y1="500" x2="766" y2="500" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="436" y="522" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：设计严密 · 透明复现 · 否定结果</text>
+    <text x="436" y="545" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：控制统计缺陷 / 选择性报告</text>
+    <rect x="798" y="447" width="360" height="122" rx="12" fill="#000000" opacity="0.35"/>
+    <rect x="798" y="444" width="360" height="122" rx="12" fill="#161B22" stroke="#2B3544" stroke-width="1.1"/>
+    <rect x="798" y="458" width="4" height="94" rx="2" fill="#FB7185"/>
+    <text x="814" y="470" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#F0F6FC">综述 · 观点 · 基准</text>
+    <text x="814" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#7D8590">Reviews · Perspectives · Datasets</text>
+    <rect x="998" y="456" width="148" height="22" rx="11.0" fill="#33101B" stroke="#7A1D35" stroke-width="1"/><text x="1072.0" y="470.4" text-anchor="middle" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="9.8" font-weight="600" fill="#FB7185">守门：栏目编辑 + 社区评审</text>
+    <line x1="814" y1="500" x2="1144" y2="500" stroke="#2B3544" stroke-width="0.9"/>
+    <text x="814" y="522" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.5" font-weight="500" fill="#F0F6FC">买点：新分类洞见 / 公平无污染协议</text>
+    <text x="814" y="545" text-anchor="start" font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', -apple-system, sans-serif" font-size="11.2" font-weight="500" fill="#FB7185">雷区：逐篇流水账 / 测试集污染</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="590" rx="18" fill="none" stroke="#263140" stroke-width="1.2"/>
+</svg>

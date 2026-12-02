@@ -85,4 +85,55 @@ Search, paper reading, citation verification, writing, figures, review and docum
 
 For example, bind an installed anti-defensive-writing skill as `narrative-review` at R04 or R06. The host AI executes the bounded `request` and includes its output in the stage’s `artifacts`. Add bindings before `start`; use `reopen` when adding one during a working task.
 
+```sh
+python3 scripts/framework.py discover ./paper-work --capability paper-reading
+python3 scripts/framework.py bind ./paper-work \
+  --capability paper-reading \
+  --entry /absolute/path/to/selected-skill/SKILL.md \
+  --hint "Analyze only the requested paper and return a reference card."
+```
+
+Use `bind --resource relative/path` once per additional provider file used alongside the entry. An entry-only binding covers only the entry; reopen and rebind to adopt changed provider bytes. Providers are optional and replaceable, with their own licenses and instructions.
+
+## Controller walkthrough (R01–R08)
+
+These commands work from the repository root as a smoke check. For real work, pass your project's root and a work directory outside the public source tree.
+
+```sh
+python3 scripts/framework.py doctor
+python3 scripts/framework.py init ./paper-work --project-root .
+python3 scripts/framework.py status ./paper-work
+python3 scripts/framework.py packet ./paper-work
+python3 scripts/framework.py start ./paper-work
+python3 scripts/framework.py form ./paper-work
+```
+
+Use `template ./paper-work --role ROLE --out drafts/ROLE.json` to generate a version-bound JSON starter populated with current frozen hashes and approved focus IDs. Fill the unknowns, run read-only preflight validation, freeze the delivery, and render a readable author review table:
+
+```sh
+python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
+python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
+python3 scripts/framework.py render ./paper-work
+```
+
+Record an actual, unambiguous author decision with `review --delivery-id ... --decision approve|revise --message-ref ... --quote ...`. Multi-option choices and R02 `value_focus` (even with a single recommended option) require `--selection-file`, for example `{"value_focus":{"selected":["V1"],"reason":"Your reason, if supplied"}}`. Run `python3 scripts/framework.py review --help` and `python3 scripts/framework.py help` for exact arguments.
+
+## Understand complex projects & keep context focused
+
+Before proposing mainlines, R02 produces a project brief, a source-indexed research map (`references/research-records.md`), a reasoning chain, and value cards separating baseline, advance, value case, and scope costs. The controller checks source versions, candidate dispositions, cross-record references, derivation cycles, and declared gaps. Existing legacy work directories preserve their recorded contract; use `reopen --node R02 --adopt-value-focus` to adopt explicit value-focus tracking.
+
+- `packet` includes only the current stage, relevant approved summaries and decisions, selected material excerpts, and active capabilities.
+- The default packet budget is **8,000 characters** (not tokens). Required content exceeding the limit raises an explicit error; optional omissions are listed.
+- `attach` selects source files and line ranges; `detach` drops an excerpt while keeping its source hash; `retire-input` retires a moved/deleted input after `reopen` so its historical hash stays intact.
+
+## Bounded edits & relocating a project
+
+Check explicit revision bounds on work-relative paths with `check-edit WORK --before OLD --after NEW`:
+
+- Repeat `--lines FIRST:LAST` to restrict edits to baseline line ranges; add `--require-text` / `--forbid-text` for whole-file assertions.
+- Supply `--target-begin`, `--target-end`, and `--target-require-text` / `--target-forbid-text` to verify wording inside unique whole-line markers.
+- For a writing or manuscript delivery, pass `--edit-spec` to `start` (`version: "1"`, `node`, `role`, `sha256`, `begin`/`end` markers, and optional `require`/`forbid` lists).
+
+To resume after moving a project, copy the project and work directory preserving internal paths, preview with `relocate ./paper-work --project-root ./moved-project` (adding `--provider CAPABILITY=PATH` for moved skills), and run again with `--apply` once the preview passes.
+
 The controller maintains records, versions and workflow order; the author reviews the research and expression. This page and its diagrams explain the collaboration. Stage contracts live in [`config/stages.json`](../config/stages.json); ordering and state checks are implemented by [`scripts/framework.py`](../scripts/framework.py) and [`scripts/workflow_state.py`](../scripts/workflow_state.py). During use, the agent loads the materials needed for the current stage to keep context focused.

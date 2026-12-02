@@ -1,82 +1,76 @@
+<div align="center">
+
 # PaperShaper
 
-*From research to a clear paper, with you in charge.*
+**把原始研究成果塑造成清晰、站得住的论文，关键取舍始终由你掌控。**
 
-**把研究成果组织成清晰的论文，关键取舍由你决定。**
+[English](README.md) · [协同工作流指南](docs/workflow.zh-CN.md) · [验证与边界](docs/validation.md) · [环境覆盖](docs/environment.md) · [贡献规范](CONTRIBUTING.md)
 
-[English](README.md) · [MIT 许可证](LICENSE)
+[![Tests](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml/badge.svg)](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20%E9%9B%B6%E4%BE%9D%E8%B5%96%E6%A0%87%E5%87%86%E5%BA%93-2563EB)
+![Entry Size](https://img.shields.io/badge/SKILL.md-%3C%203%20KB-0D9488)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-PaperShaper 把项目资料整理成有依据的论文主线和逐节写作方案。AI 梳理成果、实现与文献，追踪证据和推理关系，提出可比较的组织建议；作者决定贡献、结构、详略与最终表达。每轮留下具体成果和已定选择，让后续协作沿着同一条思路推进。
+</div>
 
-从论文规划开始，再逐节选择写作方式。需要检索、引用核查、绘图或审稿时，接入对应的专业 skill。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/hero-zh-light.svg">
+  <img alt="PaperShaper 全景图：面向多领域的三档按需入口与确定性护栏" src="assets/hero-zh-light.svg" width="100%">
+</picture>
 
-## 如何协作
+PaperShaper 是一个面向跨学科研究者的 Agent Skill 与零依赖 Python 控制器。你可以用它来**组织散乱成果、分析最小补强与升档代价、打磨叙事弧与选刊梯队、对已有 LaTeX 稿件做证据与机械体检，或逐条核对审稿意见回复**——同时杜绝 AI 编造卖点、悄然扩大结论范围或越权改写未授权段落。
 
-资料与目标 → 成果与证据 → 主线与提纲 → 逐节协作 → 复核与定稿。AI 准备材料与方案，作者核对、选择并确认下一步。
-
-```mermaid
 ---
-config:
-  theme: base
-  look: classic
-  layout: dagre
-  themeCSS: ".edgeLabel rect, .labelBkg { opacity: 1 !important; }"
-  themeVariables:
-    fontFamily: 'Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
-    fontSize: 16px
-    primaryColor: '#ffffff'
-    primaryTextColor: '#24292f'
-    primaryBorderColor: '#8c959f'
-    lineColor: '#8c959f'
-    textColor: '#24292f'
-    edgeLabelBackground: '#f6f8fa'
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 24
-    rankSpacing: 24
-    padding: 12
-    wrappingWidth: 180
-    curve: linear
+
+## 为什么用 PaperShaper，而不是直接裸问大模型？
+
+| 论文写作中的高频风险 | 直接裸问大模型 | PaperShaper |
+| --- | --- | --- |
+| **过度主张与口径漂移** | 容易把有限条件、特例或观测相关润色成无条件突破。 | 强制区分 `proved` / `conditional` / `finite_check` / `open`；用 `audit --render-md` 把已登记边界与稿件段落并排核对。 |
+| **忽视学科与期刊差异** | 不管学科和期刊档位，套用同一种通用写法。 | 按需正交加载 **5 大学科透镜 × 6 种贡献方法 × 6 类出版物评价范式**，对齐编辑初筛与硬核专家视角。 |
+| **越权乱改未授权段落** | 润色或改稿时顺手改坏已定公式、前提或未授权段落。 | 用 `check-edit` 锁定修改行范围与锚点标记，并在交付时核对 PDF 与源码快照字节一致。 |
+| **上下文膨胀失控** | 每轮塞进大段规范提示词，挤占正文与证据空间。 | 常驻入口 `SKILL.md` 严控在 **3 KB 以内**（≤ 3,200 字符），按需加载当前任务原则与选定片段（默认 8,000 字符上限）。 |
+| **AI 替作者做科学决定** | 自动选定“最炫卖点”直接开写全文。 | 默认规划模式，强制作者显式拍板（`value_focus`、`delivery_id`），写作须逐单元授权。 |
+
 ---
-flowchart LR
-    A["资料与目标<br/>人：确定目标<br/>AI：初读项目"]
-    B["成果与证据<br/>人：核对补充<br/>AI：梳理成果"]
-    C["主线与提纲<br/>人：决定取舍<br/>AI：提供方案"]
-    D["逐节协作<br/>人：确认写作<br/>AI：规划反馈"]
-    E["复核与定稿<br/>人：修改定稿<br/>AI：整合检查"]
 
-    A --> B --> C
-    C -->|确认| D
-    D -->|完成| E
-    D -.->|调方案| C
-    E -.->|改章节| D
-```
+## 核心四步成稿策展链路
 
-每轮交付经作者复核后推进，修改意见带回对应步骤。从主线与提纲开始，再由作者逐节选择：自己写并获取反馈、获得表达支持，或授权 AI 起草指定内容。
+当你手头有一批研究成果，想先理顺成稿策略——**无需初始化任何状态文件**——直接运行无状态四步策展契约（`plan-task --task shaping`）：
 
-[每轮输入、交付与具体操作见协同指南 →](docs/workflow.zh-CN.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/shaping-pipeline-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/shaping-pipeline-zh-light.svg">
+  <img alt="PaperShaper 核心四步成稿策展链路：AI 准备分析与作者主导拍板双泳道" src="assets/shaping-pipeline-zh-light.svg" width="100%">
+</picture>
 
-## 理解复杂项目
+### 跨学科透镜 × 出版物评价范式图谱
 
-前期先交付项目理解、成果与证据表、研究推理链及价值分析。AI 可以推荐；作者明确选定重点后，再比较文章主线。标准库程序从选定入口追踪文件、定位成果候选，并检查每个候选是否已映射、合并、排除或保留为待核项。AI 逐项解释成果条件、证据状态和推理依据；主线建议绑定具体成果与推理步骤，研究依赖关系与文章呈现顺序分开处理。
+PaperShaper 将**学科共同体证据标准**（`--domain`）、**贡献方法**（`--contribution`）与**出版物评价范式**（`--venue-type`）正交解耦；交叉学科可多选组合，具体单刊格式与政策仍由 R03 核查当届官方原文。
 
-成果保留适用条件、来源位置与证据状态，推理记录写明前提、结论和待补桥梁。每项价值分析分开已有基线、实际增量、可能价值及范围成本；后续每轮和外接 skill 请求继承选中成果的具体内容、作者给出的理由和确认版本。程序核对版本、候选覆盖与关系一致性；AI 解释内容，作者判断成果价值并选择主线。[这一轮的记录契约](references/research-records.md)按需加载。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/domain-venue-map-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/domain-venue-map-zh-light.svg">
+  <img alt="5 个学科证据透镜、6 种贡献方法与 6 类出版物评价范式全景图" src="assets/domain-venue-map-zh-light.svg" width="100%">
+</picture>
 
-新工作目录默认启用这些检查。已有目录保留记录的契约与复核历史；要采用新版契约做诊断，可另建目录，将结果作为待复核建议。
+---
 
-## 安装与使用
+## 60 秒上手
 
-需要 Python 3.9+，建议使用仍在维护的版本。运行时和测试均只使用标准库。CI 覆盖 Linux、Windows、macOS 上的 CPython 3.11–3.15，并检查 Linux 上的 CPython 3.9/3.10 和 PyPy 3.11。宿主需要能读取 `SKILL.md` 并执行本地 Python。[环境选择、覆盖范围与恢复说明](docs/environment.md)。
+仅需 **Python 3.9+**（纯标准库、无需 `pip install`）与任意支持读取 `SKILL.md` 和执行本地 Python 命令的 Agent 宿主。详见[环境覆盖说明](docs/environment.md)。
 
-Codex 用户可以安装到 skills 目录：
+**安装到 Codex（或将完整仓库放入兼容宿主的 skills 目录）：**
 
 ```sh
 mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-git clone https://github.com/SAFuDarren/paper-shaper.git \
-  "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper"
+git clone https://github.com/SAFuDarren/paper-shaper.git "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper"
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper/scripts/framework.py" doctor
 ```
 
-Windows PowerShell 安装方式：
+<details>
+<summary>Windows PowerShell 安装方式</summary>
 
 ```powershell
 $paperSkillRoot = if ($env:CODEX_HOME) { Join-Path $env:CODEX_HOME "skills" } else { Join-Path $HOME ".codex\skills" }
@@ -85,59 +79,73 @@ git clone https://github.com/SAFuDarren/paper-shaper.git (Join-Path $paperSkillR
 py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 ```
 
-选择实际使用的解释器：虚拟环境用 `python`，Windows 常用 `py -3` 或 `python`，macOS/Linux 常用 `python3`。首次安装或切换环境先运行 `doctor`；不需要额外安装包。
+</details>
 
-然后在研究项目中说：
+**在你的研究项目中直接用自然语言启动：**
 
-> 使用 $paper-shaper 读取这个项目，恢复已确认的决定，只完成当前一轮交付。先规划，不写正文，交我复核后再继续。
+- **筹备新论文（四步策展）：**
+  > 用 `$paper-shaper` 的 `plan-task --task shaping` 梳理这批物理理论与数值结果：按角色区分正文/附录、拆出基础补强与升档补强、给两套候选叙事弧，并列出三级投稿梯队交我拍板。
+- **体检已有 LaTeX 稿件：**
+  > 用 `$paper-shaper` 对 `./manuscript` 运行 `--existing --hygiene --double-blind --render-md`，逐条核对主张范围与证据、查双盲泄露和跨文件引用，不要改原文件。
+- **核对审稿意见回复（Rebuttal）：**
+  > 用 `$paper-shaper`（`plan-task --task rebuttal` 与 `audit-rebuttal --existing`）核对每条审稿回复是否与提交稿和修订稿的真实改动一致。
 
-其他兼容宿主可将完整仓库放到对应位置，保留 `SKILL.md`、`scripts/`、`config/`、`references/` 和 `agents/`。
+### 真实输出效果预览
 
-完整命令和示例见[英文说明](README.md)。程序的常用动作包括初始化、恢复进度、生成任务包、登记材料、提交、人审、重新打开任务以及绑定可选 skill。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/workbench-preview-zh-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/workbench-preview-zh-light.svg">
+  <img alt="PaperShaper 工作台效果预览：左侧四步策展策略，右侧主张与段落并排审校及机械体检" src="assets/workbench-preview-zh-light.svg" width="100%">
+</picture>
 
-## 按场景选入口
+<details>
+<summary>直接体验只读 CLI（零状态写入）</summary>
 
-| 场景 | 命令与交付 |
-| --- | --- |
-| 完整成稿 | `doctor`、`init`、`status`、`packet`、`start`、`form`、`template`、`validate`、`submit`、`render`、`review`。R04 必须交五项评估与补强清单。`validate` 只读预检，`render` 从冻结交付生成复核表。 |
-| 单项问题 | `plan-task --task TASK --goal TEXT` 取当前问题的原则。可以重复指定 `--contribution` 和 `--domain`，选刊时也可用 `--venue-type` 比较投稿类型。 |
-| 轻量成稿 | `plan-task --task shaping --goal TEXT` 给出成果、补强、叙事、投向四步讨论契约。三个选择参数均适用，最终由作者决定。 |
-| 章节写作与接续 | `authorize` 记录作者对指定单元的写作授权。`attach`、`detach`、`retire-input`、`reopen`、`relocate` 管理材料与决定。`discover`、`bind`、`request` 按需接入专门能力。 |
-| 审计稿件 | `audit WORK --spec audit.json` 可用工作流的研究记录，`--existing` 直接检查已有稿件。`--hygiene` 检查多文件引用、图表与草稿标记，`--double-blind` 再查身份泄露。`--notation` 核对符号表，`--build-log` 读取已有引擎日志。 |
-| 局部改稿与回复审稿 | `check-edit` 核对改动范围，`audit --previous` 增量复核。`audit-rebuttal` 核对指定交付版本，已有稿可用 `--existing` 绑定提交稿及修订稿。 |
+```sh
+# 1. 无状态四步策展契约（--domain、--contribution、--venue-type 均可重复选择）
+python3 scripts/framework.py plan-task --task shaping \
+  --goal "有限尺寸严格上界与小规模数值验证；比较学科存档长文与综合旗舰" \
+  --domain physics-math --contribution theory \
+  --venue-type archival-disciplinary --venue-type multidisciplinary-flagship
 
-用 `help` 查看接口，每个命令的 `--help` 列参数。R05/R06 可交 `figure_plan` 与 `notation_ledger`，R03/R08 可交 `mock_review`。R08 的 `readiness_checklist` 在预检、提交、待审状态和复核表中呈现。作者继续决定采用哪些判断、授权哪些改动以及何时投稿。[工作流程](docs/workflow.md) · [写作与审稿标准](references/writing-and-review-standards.md) · [稿件审计与回复契约](references/manuscript-audit.md)
+# 2. 单项问题原则提取
+python3 scripts/framework.py plan-task --task strengthening \
+  --goal "含重复测量的观察性临床关联研究，存在混杂因素" \
+  --domain bio-med --contribution causal --contribution empirical
 
-已有 LaTeX 稿件可走三步流程。
+# 3. 运行内置缺陷合成 LaTeX 稿件的确定性体检基准
+python3 tests/benchmark_draft_quality.py
+```
 
-1. 用 `plan-task` 获取所需原则，再用 `audit SOURCE_ROOT --existing --spec audit.json --hygiene` 诊断选定段落和依赖。
-2. 作者确认改动范围后，用 `check-edit` 检查。
-3. 用 `audit --previous` 核对变化，并对照登记的 PDF 与源快照。需要构建时走项目自己的构建入口。
+</details>
 
-## 小上下文与能力组合
+---
 
-- 常驻入口保持精简。八轮契约由程序读取，每次只给当前轮。
-- 已确认成果用简短摘要、具体选择和文件指针继承；需要原文时显式选取片段。
-- 默认任务包上限为 8,000 字符。必需内容超限时报错，可选内容省略时列出。
-- `request` 可以为单个能力、选定材料和一个输出生成小请求，例如一次只分析一篇论文并保存参考卡。
-- 外接 skill 可发现、绑定和替换，也可增加指定阶段的领域能力；每次处理一个明确任务，安装由用户选择。
+## 按需求选择使用深度
 
-任务包控制本轮交给 AI 的材料量；会话上下文由宿主管理。选择外部 skill 时，也应考虑其必读入口的大小。
+| 使用深度 | 适用场景 | 核心命令 |
+| --- | --- | --- |
+| **1 · 单项规划提问** | 零配置咨询单一问题（选刊、贡献、叙事、成果取舍、补强、写作、图表、审稿回复）。 | `plan-task --task TASK --goal 问题 [--domain ...] [--contribution ...] [--venue-type ...]` |
+| **2 · 无状态四步策展** | 把一批新成果快速理顺为成果分工、补强权衡、2 套叙事弧与投稿梯队，交作者决策。 | `plan-task --task shaping --goal 问题 [...]` |
+| **3 · 已有 LaTeX 审校与回复** | 核对主张/数值/运行记录/引用，扫多文件 `\input`/`.bib`/双盲/符号/编译日志，锁局部改动并核对 Rebuttal。 | `audit 目录 --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`、`check-edit`、`audit --previous`、`audit-rebuttal --existing` |
+| **4 · 完整 R01–R08 协同成稿** | 严肃投稿或多人协作：版本冻结、作者显式 `value_focus`、逐单元写作授权、`template` / `validate` / `render`、`reopen` 与跨机 `relocate`。 | `init`、`packet`、`start`、`form`、`template`、`validate`、`submit`、`render`、`review`、`authorize`、`discover`/`bind`/`request` |
 
-## 进度与复核
+完整 R01–R08 操作步骤、外接专业 skill 绑定（`discover`/`bind`/`request`）、`--edit-spec` 与跨目录迁移 `relocate` 见[协同工作流指南](docs/workflow.zh-CN.md)；稿件审计与回复格式见[稿件审计契约](references/manuscript-audit.md)。
 
-交付时程序核对必需文件、自查记录和待选事项，冻结版本并生成复核包。批准或发回修改都需要 `--delivery-id`，使用展示该版送审包时保存的标识。无法确认回复对应版本时，重新展示待审稿交作者决定。已有待审记录可用 `status` 或 `packet` 接续。材料或已定方案变化时，按影响范围重新打开任务。修改 R05 或其上游后，在新架构确认时重新选择写作单元与授权方式。移动或移除的材料可用 `retire-input` 留存历史，再登记替代文件。
+---
 
-程序维护已登记输入、版本和流程记录；AI 提供分析，作者复核内容并作出研究与表达上的判断。具体检查范围见[验证说明](docs/validation.md)。
+## 验证覆盖、边界与开发
 
-## 测试与贡献
+- **零依赖跨平台 CI**：覆盖 18 组环境矩阵（Linux/Windows/macOS 上的 CPython 3.11–3.15，以及 Linux 上的 CPython 3.9/3.10 与 PyPy 3.11），每组均跑无 `pip` 的独立虚拟环境冒烟测试与 `CP1252` 管道兼容测试。
+- **诚实的能力边界**：程序保证记录一致性、文件哈希、修改行界和机械 TeX/Bib 核查；**不替代**作者判断科学价值、证明正确性或投稿决定。详细实测数据与合成基准见[需求与验证记录](docs/validation.md)。
+- **本地运行测试**：
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 tests/smoke_venv.py
+python3 scripts/check_public_content.py --tracked
 ```
 
-测试套件覆盖流程约束及中文路径/输出兼容性。补充覆盖授权失效、缺文件恢复、处理顺序一致性、BOM、环境诊断和大文件内存边界。每个 CI 环境另运行无 pip 的独立虚拟环境检查。批准记录使用虚构测试样例。[需求映射与验证记录](docs/validation.md)。欢迎用最小化的虚构材料报告问题；请勿提交论文原稿、私有结果、个人路径、凭据或真实运行状态。详见[贡献说明](CONTRIBUTING.md)。
+真实论文原稿、私有结果与运行工作目录请放在公开源码树之外；提交复现前请阅[贡献说明](CONTRIBUTING.md)。
 
-## 许可证
-
-本框架采用 [MIT](LICENSE)。可选第三方 skill 单独安装，遵守各自许可证。
+**许可证：** [MIT](LICENSE)。可选第三方 skill 按各自许可证独立安装。
