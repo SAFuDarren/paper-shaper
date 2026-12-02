@@ -199,11 +199,21 @@ def author_focus(state, work):
 
 
 def research_delivery(state, work, stage, artifacts, *, require_plan=False):
-    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04"}:
+    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06"}:
         return
     from research_map import validate
     paths = {a["role"]: core.file_path(work, a["path"]) for a in artifacts}
     files = manuscript_audit.Files(state["project_root"])
+    if stage in {"R05", "R06"}:
+        if "figure_plan" in paths or "notation_ledger" in paths:
+            research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
+                            if a["role"] == "research_map")
+            research_sha = core.digest(research)
+            if "figure_plan" in paths:
+                planning_records.figure_plan(load(paths["figure_plan"]), load(research), research_sha)
+            if "notation_ledger" in paths:
+                planning_records.notation_ledger(load(paths["notation_ledger"]), research_sha)
+        return
     if stage == "R03":
         if "venue_review" in paths:
             approved = {a["role"]: a["sha256"] for a in nodes(state)["R01"]["artifacts"]}
@@ -514,6 +524,38 @@ def selected_mainline_context(state, work):
     return result
 
 
+def approved_writing_guides(state, work, node):
+    stage = node["round"]
+    if stage not in {"R06", "R07", "R08"} or state.get("research_contract") != "1":
+        return {}
+    by_id = nodes(state)
+    sources = ["R05"]
+    if stage == "R07" and node["unit"]:
+        sources.append("R06:" + node["unit"])
+    elif stage == "R08":
+        sources += ["R06:" + u["id"] for u in state["units"]]
+    guides = {}
+    for ref in sources:
+        approved = by_id.get(ref)
+        if not approved or approved["status"] != "approved":
+            continue
+        for artifact in approved["artifacts"]:
+            role = artifact["role"]
+            if role == "figure_plan":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["figure_plan"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "item_ids": [item["id"] for item in data["items"]],
+                }
+            elif role == "notation_ledger":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["notation_ledger"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "symbols": [entry["symbol"] for entry in data["entries"]],
+                }
+    return {"writing_guides": guides} if guides else {}
+
+
 def packet(state, work, max_chars=None, request=None):
     status = route(state, work)
     if status["record_check"] != "PASS":
@@ -533,6 +575,13 @@ def packet(state, work, max_chars=None, request=None):
     if state.get("research_contract") == "1" and stage == "R03":
         contract["optional_outputs"] = [{"role": "venue_review",
                                          "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"}]
+    if stage in {"R05", "R06", "R07", "R08"}:
+        contract["writing_standards"] = "See references/writing-and-review-standards.md for front-matter, exposition, display-item and notation standards."
+    if state.get("research_contract") == "1" and stage in {"R05", "R06"}:
+        contract["optional_outputs"] = [
+            {"role": "figure_plan", "when": "pin display-item messages, claims and self-contained caption requirements"},
+            {"role": "notation_ledger", "when": "freeze cross-section symbols, meanings and scopes"},
+        ]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
     if stage in {"R02", "R04"}:
@@ -545,7 +594,9 @@ def packet(state, work, max_chars=None, request=None):
             raise WorkflowError("capability request needs a nonempty goal of at most 1000 characters")
         if node["status"] != "working" or request["capability"] not in capabilities:
             raise WorkflowError("capability request needs a current working task and an active capability")
-        if request["role"] not in contract["outputs"] + ["supporting_note"]:
+        opt_roles = [row["role"] if isinstance(row, dict) else row for row in contract.get("optional_outputs", [])]
+        allowed_roles = contract["outputs"] + opt_roles + ["supporting_note"]
+        if request["role"] not in allowed_roles:
             raise WorkflowError("request output role must belong to this stage or be supporting_note")
         ids = {m["id"] for m in node["context_materials"]}
         if set(request["materials"]) - ids:
@@ -577,6 +628,7 @@ def packet(state, work, max_chars=None, request=None):
         result["author_focus"] = focus
     if stage in {"R05", "R06"}:
         result.update(selected_mainline_context(state, work))
+    result.update(approved_writing_guides(state, work, node))
     revision = revision_context(node)
     if revision:
         result["revision_context"] = revision
@@ -1304,8 +1356,9 @@ def main():
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
         elif args.command == "plan-task":
-            result = planning_tasks.packet(ROOT / "references/evaluation-methods.md",
-                                           args.task, args.goal, args.contribution)
+            result = planning_tasks.packet(
+                (ROOT / "references/evaluation-methods.md", ROOT / "references/writing-and-review-standards.md"),
+                args.task, args.goal, args.contribution)
         else:
             if CONFIG_ERROR:
                 raise WorkflowError(CONFIG_ERROR)
