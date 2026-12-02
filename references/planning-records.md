@@ -2,6 +2,10 @@
 
 Add a JSON artifact with the named role to the current result from `form`. The controller checks each version, source reference and required field before it freezes the delivery. The author reviews substantive judgments and decisions. Existing stage requirements still apply.
 
+Use `template WORK --role ROLE [--out PATH]` for an editable JSON starter. Current frozen hashes and approved focus IDs are populated when available. Nulls and empty lists identify missing inputs or open content for the author and agent to complete before validation. Output is JSON on stdout. `--out` additionally creates a new WORK-relative file. Use the research map index command to generate a source inventory.
+
+Use `render WORK [--node R04|R08]` for a deterministic Markdown review. The default is the current pending delivery. The read-only view includes option statuses, open blockers and unresolved comparisons, then fatal or major objections and checklist findings when present. A recorded R08 checklist adds `readiness_summary` (counts and open item IDs) to `validate`, `submit` and pending `status`.
+
 Use the literature-search and paper-reading capabilities to locate original prior work, official venue requirements and representative papers. Use the existing paper-review capability for reviewer perspectives. Send one bounded request at a time when a provider is needed.
 
 ## 成稿决策流程
