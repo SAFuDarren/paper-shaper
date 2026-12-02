@@ -71,6 +71,14 @@ The R05 `unit_plan` names the units and their order. A unit can be a section or 
 
 The default `plan_only` mode delivers all section plans. When ready to write together, the author chooses units and support modes and records explicit authorization with `authorize`. The controller advances through that agreed scope and keeps the remaining units available for a later decision.
 
+## Lightweight loop for an existing LaTeX draft
+
+When a project already has a working LaTeX manuscript and needs focused shaping or pre-submission revision without initializing the full R01–R08 workflow state, run the 3-step stateless loop:
+
+1. **Diagnose**: load only the needed evaluation or writing principles with `plan-task --task TASK --goal ... [--contribution TYPE]`, then run `audit <draft-root> --existing --spec audit.json --hygiene [--double-blind]` to snapshot source files, check selected passages/numbers/runs/citations, and surface unresolved refs, draft markers, or anonymity leaks.
+2. **Apply bounded edits**: after author approval of the exact change scope, verify local revisions with `check-edit <draft-root> --before OLD --after NEW --lines FIRST:LAST` (or `--target-begin`/`--target-end`) so untouched text stays intact.
+3. **Incremental re-audit and delivery lock**: run `audit <draft-root> --existing --spec audit.json --previous report1.json [--hygiene]` to re-check only changed passages and verify that the compiled PDF matches the declared `source_sha256`.
+
 ## Where specialist skills fit
 
 Search, paper reading, citation verification, writing, figures, review and document output are optional capabilities. Give the selected skill **the current goal, necessary materials and one defined output**. Bring its result into the current delivery and use the same author review. Each specialist works toward the approved goal and returns the requested result. If it identifies a reason to revisit an earlier decision, it brings that recommendation to the author.

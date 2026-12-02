@@ -111,6 +111,22 @@ Manual content inspection also found a minor filename-pointer mismatch in the re
 
 This is one targeted trial of recovery and author-review behavior. It is not a broad model benchmark or a judgment that the skill always identifies the best contribution or writing style. Model token/time telemetry was not supplied by the agent backend, so no model-efficiency statistic is reported.
 
+## Synthetic flawed-manuscript benchmark (lightweight 3-step loop)
+
+A deterministic, model-free benchmark exercises the 3-step existing-draft shaping loop (`plan-task` -> `audit --existing --hygiene [--double-blind]` -> `check-edit` + `audit --previous` + delivery PDF lock) against two synthetic flawed manuscripts:
+
+- **Synthetic theory draft**: conditional finite-window scope jump, preamble `\newcommand` macro surfaced in `preamble_macros_used`, unresolved `\ref`, stray `TODO` marker, and double-blind author/funding leaks (5 planted defects; 4 CLI calls).
+- **Synthetic empirical draft**: numeric mismatch, stale figure run manifest, abstract-only citation, unresolved `.bib` key, out-of-bounds edit rejection, bounded numeric fix, and delivery PDF byte-lock verification (4 planted defects; 6 CLI calls).
+
+Reproduce from the repository root:
+
+```sh
+python3 tests/benchmark_draft_quality.py
+python3 -m unittest discover -s tests -p "test_draft_quality_benchmark.py" -v
+```
+
+This benchmark verifies mechanical recall (9/9 planted defects, 0 false alarms), bounded-edit enforcement, and incremental `recheck` precision on synthetic fixtures. It does not measure LLM writing quality or substitute for author scientific review on real manuscripts.
+
 ## Practices borrowed from established skills
 
 - [OpenAI skill-creator](https://github.com/openai/skills/blob/main/skills/.system/skill-creator/SKILL.md): keep the entry short, reveal details when needed, and use scripts for repeated deterministic operations. Here, the stage contracts, state checks and context budgets live in the controller.
