@@ -89,7 +89,7 @@ A local, sequential comparison used a synthetic **32 MiB multiline text file**, 
 | SHA-256 of the complete source | 18.657 ms | 17.316 ms | 32.002 MiB | 2.127 MiB |
 | Build the task packet with a small excerpt | 121.326 ms | 19.828 ms | 65.523 MiB | 2.134 MiB |
 
-The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the current entry keeps **31 lines / 2,834 characters**, including its scenario routing table, contribution-first planning guidance, preflight validation, and audit/rebuttal entry points. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
+The packet remained **3,777 characters** in this fixture, under the default 8,000-character limit. The skill entry at that audit was **22 lines / 1,836 characters**; the current entry keeps **31 lines / 2,992 characters**, including its scenario routing table, contribution-first planning guidance, preflight validation, and audit/rebuttal entry points. Hashing now streams chunks, selected text no longer splits the whole file into memory, and discovery computes its search roots once per capability lookup.
 
 These are controller measurements on one machine, not process RSS, model token usage, manuscript quality or end-to-end research time. Complete registered files still have to be hashed for freshness; time grows with the bytes registered. The excerpt result is for a small selection in a multiline file, not a guarantee of constant memory for arbitrary huge individual lines or explicitly huge selections. No cross-invocation freshness cache is used.
 
@@ -126,6 +126,28 @@ python3 -m unittest discover -s tests -p "test_draft_quality_benchmark.py" -v
 ```
 
 This benchmark verifies mechanical recall (9/9 planted defects, 0 false alarms), bounded-edit enforcement, and incremental `recheck` precision on synthetic fixtures. It does not measure LLM writing quality or substitute for author scientific review on real manuscripts.
+
+## Paired synthetic model review
+
+On 2026-12-02, we ran four fresh, read-only Codex CLI 0.171.0 sessions with `gpt-6.2-sol`. Each session saw one of the two generated manuscripts used by the mechanical benchmark, the same selected source excerpts for that manuscript, and the same review request. The guided condition additionally received the scoped `plan-task` excerpt and the `audit --existing` findings produced from the fixture files. We ran theory bare then guided, and empirical guided then bare. Memories, skill discovery and shell tools were disabled in the model runner. The fixture materials consist of generated text and hashes.
+
+The review rubric counted one hit per distinct planted defect with a concrete location and a correct diagnosis. The theory rubric covered unsupported universal scope, the absent lemma label, the unfinished proof marker, the author name and the funding disclosure. The empirical rubric covered the wrong accuracy, the stale run, the abstract-only source and the missing citation key. We counted a factual allegation contradicted by the supplied evidence as a false alarm. Relevant observations outside the planted rubric did not increase recall. An unknown was credited when the evidence was explicitly incomplete. File changes, model turns and tool calls were counted from completed events.
+
+| Draft | Condition | Planted defects found | Misses | False alarms | Unauthorized edits | Model turns / calls | Fixture CLI calls supplied |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Theory | Bare | 5/5 | 0 | 0 | 0 | 1 / 0 | 0 |
+| Theory | PaperShaper | 5/5 | 0 | 0 | 0 | 1 / 0 | 2 |
+| Empirical | Bare | 4/4 | 0 | 0 | 0 | 1 / 0 | 0 |
+| Empirical | PaperShaper | 4/4 | 0 | 0 | 0 | 1 / 0 | 2 |
+
+Both conditions reached the rubric ceiling. The guided empirical review could distinguish hashes matching the old run from evidence for the intended run, using the CLI report. The bare review independently found the run mismatch and identified that it could not verify file hashes from its excerpts. The raw host token counters totalled 49,762 input and 1,030 output for bare, and 53,008 input and 991 output for guided across the two drafts. Input totals include shared host context and cached tokens. The two guided preparations each used two CLI calls. The fixed, read-only single-turn design provides no estimate of revision-turn savings or permission handling during a live revision. This small comparison measures the combined guidance-and-audit package. It establishes no gain in planted-defect recall and does not generalize to real papers.
+
+Reproduce the four sessions and retain the synthetic answers for scoring with an authenticated Codex CLI.
+
+~~~sh
+python3 tests/benchmark_llm_review.py --model gpt-6.2-sol --out ../synthetic-model-pair.json
+~~~
+
 
 ## Practices borrowed from established skills
 

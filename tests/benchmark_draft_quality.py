@@ -34,7 +34,7 @@ def _write(root, rel, content):
     return {"path": rel, "sha256": digest(path)}
 
 
-def run_theory_case():
+def run_theory_case(*, review_inputs=None):
     """Synthetic theory draft: conditional scope jump, preamble macro, hygiene & blind leaks."""
     cli_calls = 0
     with tempfile.TemporaryDirectory(prefix="ps-bench-theory-") as tmp:
@@ -87,6 +87,8 @@ def run_theory_case():
         code, report1 = _run_cli("audit", str(root), "--existing", "--spec", str(spec_path), "--double-blind")
         cli_calls += 1
         assert code == 0
+        if review_inputs:
+            return review_inputs(root, guidance, report1)
         report1_path = root / "report1.json"
         report1_path.write_text(json.dumps(report1), encoding="utf-8")
 
@@ -128,7 +130,7 @@ def run_theory_case():
         }
 
 
-def run_empirical_case():
+def run_empirical_case(*, review_inputs=None):
     """Synthetic empirical draft: numeric mismatch, stale run, abstract-only cite, delivery lock."""
     cli_calls = 0
     with tempfile.TemporaryDirectory(prefix="ps-bench-empirical-") as tmp:
@@ -184,6 +186,8 @@ def run_empirical_case():
         code, report1 = _run_cli("audit", str(root), "--existing", "--spec", str(spec_path), "--double-blind")
         cli_calls += 1
         assert code == 0
+        if review_inputs:
+            return review_inputs(root, guidance, report1)
         finding = report1["findings"][0]
         planted = {
             "numeric_mismatch": finding["numerical_check"]["status"] == "mismatch",

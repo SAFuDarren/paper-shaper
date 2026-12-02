@@ -95,6 +95,24 @@ py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 
 完整命令和示例见[英文说明](README.md)。程序的常用动作包括初始化、恢复进度、生成任务包、登记材料、提交、人审、重新打开任务以及绑定可选 skill。
 
+## 按场景选入口
+
+| 场景 | 命令与交付 |
+| --- | --- |
+| 完整成稿 | `doctor`、`init`、`status`、`packet`、`start`、`form`、`template`、`validate`、`submit`、`render`、`review`。R04 必须交五项评估与补强清单。`validate` 只读预检，`render` 从冻结交付生成复核表。 |
+| 单项问题 | 用 `plan-task --task TASK --goal TEXT [--contribution TYPE]` 取选刊、贡献、叙事、成果、补强、写作、图表或审稿回复的原则，无需创建工作流。任务名为 `venue`、`contribution`、`narrative`、`results`、`strengthening`、`writing`、`figures`、`rebuttal`。 |
+| 章节写作与接续 | `authorize` 记录作者对指定单元的写作授权。`attach`、`detach`、`retire-input`、`reopen`、`relocate` 管理材料与决定。`discover`、`bind`、`request` 按需接入专门能力。 |
+| 审计稿件 | `audit WORK --spec audit.json` 可用工作流的研究记录，`--existing` 直接检查已有稿件。`--hygiene` 检查多文件引用、图表与草稿标记，`--double-blind` 再查身份泄露。`--notation` 核对符号表，`--build-log` 读取已有引擎日志。 |
+| 局部改稿与回复审稿 | `check-edit` 核对改动范围，`audit --previous` 增量复核。`audit-rebuttal` 核对指定交付版本，已有稿可用 `--existing` 绑定提交稿及修订稿。 |
+
+用 `help` 查看接口，每个命令的 `--help` 列参数。R05/R06 可交 `figure_plan` 与 `notation_ledger`，R03/R08 可交 `mock_review`。R08 的 `readiness_checklist` 在预检、提交、待审状态和复核表中呈现。作者继续决定采用哪些判断、授权哪些改动以及何时投稿。[工作流程](docs/workflow.md) · [写作与审稿标准](references/writing-and-review-standards.md) · [稿件审计与回复契约](references/manuscript-audit.md)
+
+已有 LaTeX 稿件可走三步流程。
+
+1. 用 `plan-task` 获取所需原则，再用 `audit SOURCE_ROOT --existing --spec audit.json --hygiene` 诊断选定段落和依赖。
+2. 作者确认改动范围后，用 `check-edit` 检查。
+3. 用 `audit --previous` 核对变化，并对照登记的 PDF 与源快照。需要构建时走项目自己的构建入口。
+
 ## 小上下文与能力组合
 
 - 常驻入口保持精简。八轮契约由程序读取，每次只给当前轮。
