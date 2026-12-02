@@ -1333,6 +1333,7 @@ def template_artifact(state, work, args):
             content = artifact_templates.skeleton(args.role, hashes, author_focus(state, work), ids)
     if args.out:
         destination = core.file_path(work, args.out)
+        destination.parent.mkdir(parents=True, exist_ok=True)
         with destination.open("x", encoding="utf-8") as stream:
             json.dump(content, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
@@ -1351,7 +1352,12 @@ def render_review(state, work, wanted):
         prior = frozen_artifacts(state, "R02").get("prior_comparisons")
         if prior:
             rows["prior_comparisons"] = prior
-    names = {"mainline_options", "strengthening_plan", "prior_comparisons", "mock_review", "readiness_checklist"}
+    if node["round"] == "R06":
+        for role, artifact in frozen_artifacts(state, "R05").items():
+            if role in {"unit_plan", "figure_plan", "notation_ledger"}:
+                rows.setdefault(role, artifact)
+    names = {"value_analysis", "venue_review", "mainline_options", "strengthening_plan",
+             "prior_comparisons", "unit_plan", "figure_plan", "notation_ledger", "mock_review", "readiness_checklist"}
     records = {role: load(core.file_path(work, record["path"])) for role, record in rows.items() if role in names}
     delivery_id = (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
     return review_render.render(node, delivery_id, records)

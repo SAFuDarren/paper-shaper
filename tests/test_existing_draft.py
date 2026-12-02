@@ -145,6 +145,20 @@ class ExistingDraftTest(unittest.TestCase):
                                encoding="utf-8", check=True)
         self.assertEqual([row["id"] for row in json.loads(trial.stdout)["principles"]], ["rebuttal"])
 
+    def test_double_blind_accepts_anonymous_headers_without_hiding_real_names(self):
+        clean_prefix = (
+            "\\author{Anonymous Authors \\\\ Paper under double-blind review}\n"
+            "\\author{Anonymous Submission \\#42}\n"
+            "\\affiliation{Anonymous Institution}\n"
+        )
+        self.put("paper.tex", clean_prefix + self.manuscript)
+        self.assertEqual(self.audit("--double-blind")["hygiene"]["double_blind_risks"], [])
+        for name in ("Jane Example (anonymous review)", r"Anonymous Authors \\ Jane Example"):
+            with self.subTest(name=name):
+                self.put("paper.tex", clean_prefix + "\\author{" + name + "}\n" + self.manuscript)
+                risks = self.audit("--double-blind")["hygiene"]["double_blind_risks"]
+                self.assertEqual([risk["kind"] for risk in risks], ["author_metadata"])
+
     def test_hygiene_follows_sources_and_handles_multiline_metadata_read_only(self):
         sections = self.root / "sections"
         sections.mkdir()

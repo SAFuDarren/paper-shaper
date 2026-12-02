@@ -15,7 +15,7 @@ def skeleton(role, hashes, focus=None, architecture_ids=()):
     research = {"version": "1", "research_map_sha256": hashes.get("research_map")}
     focused = {**research, "author_focus_sha256": focus["sha256"] if focus else None}
     reference = blanks("path sha256")
-    passage = {**reference, **blanks("start end")}
+    mapped_source = blanks("path start end role check")
     if role == "research_map":
         return {"version": "1", "inventory_sha256": hashes.get("source_inventory"),
                 "project": blanks("question object target baseline progress"), "files": [], "coverage": [],
@@ -37,17 +37,21 @@ def skeleton(role, hashes, focus=None, architecture_ids=()):
     if role == "mainline_options":
         option = {**blanks("id question contribution central_claim emphasis tradeoffs assertion"),
                   "focus_ids": [row["id"] for row in focus["selected"]] if focus else [],
-                  "claim_ids": [], "steps": [], "baseline_sources": [passage], "open_items": [],
+                  "claim_ids": [], "steps": [], "baseline_sources": [mapped_source], "open_items": [],
                   "narrative": {**blanks("opening reader_payoff tradeoff"), "reader_path": [
                       {**blanks("id section role transition reader_gain claim_id stance"),
-                       "evidence": [passage], "step_ids": [], "assumptions": []}]},
+                       "evidence": [blanks("path start end")], "step_ids": [], "assumptions": []}]},
                   "paper_plan": {**blanks("venue_profile_id audience_fit"),
                                  "placements": [blanks("claim_id where reason")], "gap_ids": [],
                                  "assessment": {name: blanks("status basis next")
                                                 for name in sorted(ASSESSMENT_CRITERIA)}}}
         return {**focused, "options": [option]}
     if role == "strengthening_plan":
-        return {**focused, "gaps": [], "ranked_ids": []}
+        return {**focused, "gaps": [{
+            **blanks("id gap kind decision status diagnostic_strength cost_hours"),
+            "claim_ids": [], "evidence": [blanks("path start end")],
+            "check": blanks("action input baseline stop positive negative claim_narrowing"),
+        }], "ranked_ids": []}
     if role == "unit_plan":
         return {"plans": {key: {"units": [blanks("id title")], "order": None}
                           for key in architecture_ids or ("<architecture-option-id>",)}}
@@ -68,6 +72,8 @@ def skeleton(role, hashes, focus=None, architecture_ids=()):
         data = {"version": "1", "uses": [{"id": None, "anchor": blanks("path quote"), "question": None}]}
         if role == "audit_existing":
             data["draft"] = {"entry": None, "role": None, "files": []}
+        else:
+            data["uses"][0]["claim_id"] = None
         return data
     if role in {"rebuttal", "rebuttal_existing"}:
         item = blanks("id comment response kind")

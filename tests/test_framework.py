@@ -425,6 +425,10 @@ class FrameworkCLI(unittest.TestCase):
 
         with patch.object(self, "cli", side_effect=submit_venue):
             self.deliver()
+        venue_view = self.render()
+        self.assertIn("## Author choices", venue_view)
+        self.assertIn("Fictional Theory Venue", venue_view)
+        self.assertIn("Show the fixture evidence first", venue_view)
         self.approve()
 
         def submit_plan(command, *args, **kwargs):
@@ -1436,17 +1440,66 @@ class FrameworkCLI(unittest.TestCase):
             {"role": "notation_ledger", "path": "drafts/notation_ledger.json"},
         ])
         self.approve()
+        view = self.render("--node", "R05")
+        self.assertIn("## Unit plan", view)
+        self.assertIn("## Figure and table plan", view)
+        self.assertIn("## Notation ledger", view)
         r06_packet = self.cli("packet")
         self.assertIn("writing-and-review-standards.md", r06_packet["task"]["writing_standards"])
         self.assertEqual(r06_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
         self.assertEqual(r06_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
         self.deliver()
+        view = self.render()
+        self.assertIn("## Unit plan", view)
+        self.assertIn("Synthetic overview plot", view)
+        self.assertIn("Synthetic parameter", view)
         self.approve()
         self.cli("authorize", "--unit", "intro", "--method", "author_drafts",
                  "--message-ref", "test-fixture-only", "--quote", QUOTE)
         r07_packet = self.cli("packet")
         self.assertEqual(r07_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
         self.assertEqual(r07_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
+
+    def test_filled_mainline_and_audit_templates_follow_public_contracts(self):
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        view = self.render("--node", "R02")
+        self.assertIn("## Author choices", view)
+        self.assertIn("value&#95;focus", view)
+        self.assertIn("Synthetic increment", view)
+        audit = self.cli("template", "--role", "audit")
+        use = audit["uses"][0]
+        self.assertEqual(set(use), {"id", "claim_id", "anchor", "question"})
+        use.update(id="synthetic", claim_id="C1", question="Check the fixture")
+        use["anchor"].update(path="fixture.tex", quote="Synthetic tested fixture.")
+        path = self.work / "filled-audit.json"
+        path.write_text(json.dumps(audit), encoding="utf-8")
+        report = self.cli("audit", "--spec", str(path))
+        self.assertEqual(report["findings"][0]["semantic_review"]["status"], "needs_author_review")
+        raw_cli = self.cli
+
+        def fill(skeleton, specimen):
+            if isinstance(skeleton, dict):
+                return {key: fill(value, specimen.get(key)) for key, value in skeleton.items()}
+            if isinstance(skeleton, list) and skeleton:
+                return [fill(skeleton[0], value) for value in specimen]
+            return specimen
+
+        def submit(command, *args, **kwargs):
+            if command == "submit":
+                template = raw_cli("template", "--role", "mainline_options")
+                self.assertEqual(set(template["options"][0]["baseline_sources"][0]),
+                                 {"path", "start", "end", "role", "check"})
+                result = research_map.load(args[1])
+                source = self.work / next(row["path"] for row in result["artifacts"]
+                                          if row["role"] == "mainline_options")
+                research_map.save(source, fill(template, research_map.load(source)))
+                self.assertTrue(raw_cli("validate", *args)["ready_to_submit"])
+            return raw_cli(command, *args, **kwargs)
+
+        with patch.object(self, "cli", side_effect=submit):
+            self.deliver()
 
     def test_artifact_templates_bind_frozen_hashes_and_do_not_overwrite(self):
         import artifact_templates
@@ -1456,6 +1509,13 @@ class FrameworkCLI(unittest.TestCase):
             self.approve()
         path = self.work / "workflow-state.json"
         before = path.read_bytes()
+        target = "nested/drafts/value.json"
+        value = self.cli("template", "--role", "value_analysis", "--out", target)
+        self.assertEqual(json.loads((self.work / target).read_text()), value)
+        self.cli("template", "--role", "value_analysis", "--out", target, ok=False)
+        gap = self.cli("template", "--role", "strengthening_plan")["gaps"][0]
+        self.assertEqual(set(gap), {"id", "claim_ids", "evidence", "gap", "kind", "decision",
+                                    "status", "check", "diagnostic_strength", "cost_hours"})
         frozen = next(node["artifacts"] for node in self.state()["nodes"] if node["id"] == "R02")
         research = next(row["sha256"] for row in frozen if row["role"] == "research_map")
         for role in artifact_templates.ROLES:

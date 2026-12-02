@@ -377,7 +377,12 @@ DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\
 TEX_COMMAND = re.compile(r"\\([A-Za-z@]+)\*?|\\[^\n]")
 HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include",
                     "bibliography", "addbibresource", "includegraphics"}
-ANON_SAFE = re.compile(r"anonymous(?:\s+authors?(?:\(s\))?)?|anonymized|double[- ]blind|under review", re.I)
+ANON_SAFE = re.compile(
+    r"anonymous(?:\s+(?:authors?(?:\s*\(s\))?|institution|affiliation|submission(?:\s*\\#\s*\d+)?))?"
+    r"|anonymized|(?:paper\s+)?under\s+(?:double[- ]blind\s+)?review|double[- ]blind",
+    re.I,
+)
+METADATA_BREAK = re.compile(r"\\\\(?:\s*\[[^]\n]*\])?|\\(?:newline|linebreak)\b")
 ACK_FUNDING = re.compile(
     r"\\thanks\s*\{|\\begin\s*\{acknowledg(?:e)?ments?\*?\}"
     r"|\\(?:sub)?section\*?\s*\{acknowledg(?:e)?ments?\}"
@@ -456,6 +461,11 @@ def resolve_latex_target(files, origin, target, extensions):
     return None
 
 
+def anonymous_metadata(text):
+    pieces = [" ".join(part.split()) for part in METADATA_BREAK.split(text)]
+    return all(not segment or ANON_SAFE.fullmatch(segment) for segment in pieces)
+
+
 def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     """Read-only checks across declared files and root-confined literal dependencies."""
     files = files if files is not None else Files(root)
@@ -475,7 +485,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
             location = {"path": tpath, "line": number}
             if command in {"author", "affiliation", "institute"}:
                 normalized = " ".join(target.split())
-                if double_blind and normalized and not ANON_SAFE.fullmatch(normalized):
+                if double_blind and normalized and not anonymous_metadata(target):
                     blind_risks.append({**location, "kind": "author_metadata", "excerpt": normalized[:160]})
             elif command == "includegraphics":
                 if not resolve_latex_target(files, tpath, target, (".pdf", ".png", ".jpg", ".jpeg", ".eps")):

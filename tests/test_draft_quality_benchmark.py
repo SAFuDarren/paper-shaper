@@ -1,6 +1,10 @@
 """Regression test exercising the synthetic flawed-manuscript 3-step benchmark."""
 
+from pathlib import Path
+import sys
 import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import benchmark_draft_quality as bench
 
