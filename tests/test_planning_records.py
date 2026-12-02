@@ -223,3 +223,30 @@ class PlanningTest(unittest.TestCase):
         planning.comparisons({"version": "1", "research_map_sha256": "fixture-map",
                               "search_scope": "local", "coverage_limits": "synthetic", "comparisons": [row]},
                              self.research, "fixture-map", Files(self.root))
+
+    def test_figure_plan_and_notation_ledger_enforce_bindings_and_scope_uniqueness(self):
+        figs = {"version": "1", "research_map_sha256": "fixture-map",
+                "items": [{"id": "Fig1", "kind": "figure", "placement": "main", "claim_ids": ["C"],
+                           "message": "Synthetic method tightens the bound", "comparison": "Against baseline A",
+                           "caption_requirements": "Define axes, units, error bars and regime",
+                           "source": "scripts/plot_fig1.py"}]}
+        planning.figure_plan(figs, self.research, "fixture-map")
+        bad_claim = deepcopy(figs)
+        bad_claim["items"][0]["claim_ids"] = ["UNKNOWN"]
+        with self.assertRaisesRegex(ValueError, "distinct existing claim IDs"):
+            planning.figure_plan(bad_claim, self.research, "fixture-map")
+        bad_kind = deepcopy(figs)
+        bad_kind["items"][0]["kind"] = "diagram"
+        with self.assertRaisesRegex(ValueError, "kind must be figure or table"):
+            planning.figure_plan(bad_kind, self.research, "fixture-map")
+
+        ledger = {"version": "1", "research_map_sha256": "fixture-map",
+                  "entries": [{"symbol": "L_m", "meaning": "Synthetic window length",
+                               "scope": "global", "first_defined_in": "Section 2"},
+                              {"symbol": "L_m", "meaning": "Local auxiliary index",
+                               "scope": "Appendix A", "first_defined_in": "Appendix A"}]}
+        planning.notation_ledger(ledger, "fixture-map")
+        dup = deepcopy(ledger)
+        dup["entries"][1]["scope"] = "global"
+        with self.assertRaisesRegex(ValueError, "duplicate symbol within the same scope"):
+            planning.notation_ledger(dup, "fixture-map")

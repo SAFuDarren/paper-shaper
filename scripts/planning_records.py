@@ -330,3 +330,31 @@ def paper_plans(mainlines, research, venue, strengthening_record, prior=None, *,
         if assessed:
             assess_plan(option, profiles, claims, [gaps[gid] for gid in gap_ids], comparisons,
                         require_comparison=option["central_claim"] in comparison_claims)
+
+
+def figure_plan(data, research, sha256):
+    """Validate optional R05/R06 display-item plan bound to the frozen R02 research map."""
+    versioned(data, "research_map_sha256", sha256)
+    claims = keyed(research["claims"], "claims")
+    items = keyed(data.get("items"), "figure plan items")
+    require(items, "record at least one display item or omit the optional figure_plan")
+    for fid, item in items.items():
+        require(item.get("kind") in {"figure", "table"}, fid + ": kind must be figure or table")
+        require(item.get("placement") in {"main", "appendix"}, fid + ": placement must be main or appendix")
+        claim_refs(item.get("claim_ids"), set(claims), fid)
+        text(item, "message comparison caption_requirements source", fid)
+
+
+def notation_ledger(data, sha256):
+    """Validate optional R05/R06 notation/terminology freeze ledger bound to R02 research map."""
+    versioned(data, "research_map_sha256", sha256)
+    entries = data.get("entries")
+    require(isinstance(entries, list) and entries and all(isinstance(row, dict) for row in entries),
+            "notation_ledger needs a nonempty list of entries")
+    seen = set()
+    for index, row in enumerate(entries, 1):
+        label = f"notation[{index}]"
+        text(row, "symbol meaning scope first_defined_in", label)
+        key = (row["symbol"].strip(), row["scope"].strip())
+        require(key not in seen, label + ": duplicate symbol within the same scope: " + row["symbol"])
+        seen.add(key)

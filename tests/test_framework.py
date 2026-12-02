@@ -107,7 +107,7 @@ class FrameworkCLI(unittest.TestCase):
             research_map.save(drafts / (role + ".json"), data)
         return {role: drafts / (role + ".json") for role in records}
 
-    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None):
+    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None, extra_artifacts=None):
         self.cli("start")
         value = self.cli("form")
         value["summary"] = "Synthetic research fixture for " + value["node"]
@@ -147,6 +147,8 @@ class FrameworkCLI(unittest.TestCase):
                 text = manuscript if row["role"] == "manuscript" and manuscript else "Synthetic artifact " + row["role"]
                 path.write_text(text, encoding="utf-8")
             row["path"] = str(path.relative_to(self.work))
+        if extra_artifacts:
+            value["artifacts"].extend(extra_artifacts)
         manifest = self.work / "test-result.json"
         manifest.write_text(json.dumps(value))
         return self.cli("submit", "--result", str(manifest))
@@ -1379,6 +1381,63 @@ class FrameworkCLI(unittest.TestCase):
         others = {row["name"]: row["entry"] for row in discovered["capabilities"][0]["other_installed_skills"]}
         self.assertIn("custom-lit-checker", others)
         self.assertEqual(Path(others["custom-lit-checker"]).resolve(), local_skill.resolve())
+
+    def test_plan_task_loads_writing_and_figures_standards_without_state(self):
+        writing = subprocess.run(
+            [sys.executable, str(SCRIPT), "plan-task", "--task", "writing",
+             "--goal", "Tighten abstract and technical overview", "--contribution", "theory"],
+            text=True, encoding="utf-8", capture_output=True)
+        self.assertEqual(writing.returncode, 0, writing.stderr)
+        wdata = json.loads(writing.stdout)
+        self.assertEqual([row["id"] for row in wdata["principles"]],
+                         ["frontmatter", "exposition", "notation", "theory"])
+
+        figures = subprocess.run(
+            [sys.executable, str(SCRIPT), "plan-task", "--task", "figures",
+             "--goal", "Design main figure 1 and its caption"],
+            text=True, encoding="utf-8", capture_output=True)
+        self.assertEqual(figures.returncode, 0, figures.stderr)
+        fdata = json.loads(figures.stdout)
+        self.assertEqual([row["id"] for row in fdata["principles"]], ["figures", "results"])
+
+    def test_optional_figure_plan_and_notation_ledger_propagate_to_section_and_writing_packets(self):
+        for _ in range(4):
+            self.deliver()
+            self.approve()
+        r02 = next(n for n in self.state()["nodes"] if n["id"] == "R02")
+        rmap_art = next(a for a in r02["artifacts"] if a["role"] == "research_map")
+        rmap_data = json.loads((self.work / rmap_art["path"]).read_text(encoding="utf-8"))
+        claim_id = rmap_data["claims"][0]["id"]
+        fig_path = self.work / "drafts/figure_plan.json"
+        fig_path.parent.mkdir(parents=True, exist_ok=True)
+        fig_path.write_text(json.dumps({
+            "version": "1", "research_map_sha256": rmap_art["sha256"],
+            "items": [{"id": "Fig1", "kind": "figure", "placement": "main", "claim_ids": [claim_id],
+                       "message": "Synthetic overview plot", "comparison": "Against baseline",
+                       "caption_requirements": "State units and sample size", "source": "plot.py"}]
+        }), encoding="utf-8")
+        not_path = self.work / "drafts/notation_ledger.json"
+        not_path.write_text(json.dumps({
+            "version": "1", "research_map_sha256": rmap_art["sha256"],
+            "entries": [{"symbol": "alpha", "meaning": "Synthetic parameter",
+                         "scope": "global", "first_defined_in": "Section 2"}]
+        }), encoding="utf-8")
+        self.deliver(extra_artifacts=[
+            {"role": "figure_plan", "path": "drafts/figure_plan.json"},
+            {"role": "notation_ledger", "path": "drafts/notation_ledger.json"},
+        ])
+        self.approve()
+        r06_packet = self.cli("packet")
+        self.assertIn("writing-and-review-standards.md", r06_packet["task"]["writing_standards"])
+        self.assertEqual(r06_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
+        self.assertEqual(r06_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
+        self.deliver()
+        self.approve()
+        self.cli("authorize", "--unit", "intro", "--method", "author_drafts",
+                 "--message-ref", "test-fixture-only", "--quote", QUOTE)
+        r07_packet = self.cli("packet")
+        self.assertEqual(r07_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
+        self.assertEqual(r07_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
 
 
 if __name__ == "__main__":
