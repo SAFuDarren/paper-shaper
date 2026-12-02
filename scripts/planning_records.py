@@ -41,6 +41,14 @@ def comparisons(data, research, sha256, files):
     versioned(data, "research_map_sha256", sha256)
     claims = keyed(research["claims"], "claims")
     text(data, "search_scope coverage_limits", "prior work")
+    protocol = data.get("search_protocol")
+    if protocol is not None:
+        require(isinstance(protocol, dict), "prior work: search_protocol must be an object")
+        text(protocol, "snowballing recent_window", "prior work search_protocol")
+        for field in ("terminology_variants", "databases"):
+            values = protocol.get(field)
+            require(isinstance(values, list) and values and all(core.nonempty(v) for v in values),
+                    "prior work search_protocol: " + field + " needs a nonempty text list")
     rows = keyed(data["comparisons"], "prior-work comparisons")
     require(rows, "record at least one comparison or omit the optional artifact")
     for cid, row in rows.items():
@@ -358,3 +366,33 @@ def notation_ledger(data, sha256):
         key = (row["symbol"].strip(), row["scope"].strip())
         require(key not in seen, label + ": duplicate symbol within the same scope: " + row["symbol"])
         seen.add(key)
+
+
+REVIEW_ROLES = {"editor_triage", "domain_novelty", "method_soundness"}
+REVIEW_SEVERITIES = {"fatal", "major", "minor"}
+
+
+def mock_review(data, research, sha256):
+    """Validate optional R03/R08 multi-role adversarial review bound to R02 research map."""
+    versioned(data, "research_map_sha256", sha256)
+    text(data, "target_context", "mock_review")
+    claims = {claim["id"] for claim in research["claims"]}
+    roles = data.get("roles")
+    require(isinstance(roles, dict) and set(roles) == REVIEW_ROLES,
+            "mock_review roles must cover editor_triage, domain_novelty and method_soundness")
+    for role_name in sorted(REVIEW_ROLES):
+        role_obj = roles[role_name]
+        label = "mock_review/" + role_name
+        require(isinstance(role_obj, dict), label + ": role entry must be an object")
+        text(role_obj, "verdict_summary", label)
+        findings = keyed(role_obj.get("findings"), label + " findings")
+        require(findings, label + ": record at least one concrete finding")
+        for fid, row in findings.items():
+            item_label = label + "/" + fid
+            require(row.get("severity") in REVIEW_SEVERITIES, item_label + ": severity must be fatal, major or minor")
+            text(row, "anchor objection decisive_question", item_label)
+            require(row.get("claim_id") in claims or core.nonempty(row.get("section")),
+                    item_label + ": anchor finding to an existing claim_id or section")
+    questions = data.get("decisive_questions")
+    require(isinstance(questions, list) and questions and all(core.nonempty(q) for q in questions),
+            "mock_review: decisive_questions needs a nonempty list of actionable questions")

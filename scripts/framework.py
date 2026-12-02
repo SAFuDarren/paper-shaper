@@ -199,7 +199,7 @@ def author_focus(state, work):
 
 
 def research_delivery(state, work, stage, artifacts, *, require_plan=False):
-    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06"}:
+    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06", "R08"}:
         return
     from research_map import validate
     paths = {a["role"]: core.file_path(work, a["path"]) for a in artifacts}
@@ -214,14 +214,16 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             if "notation_ledger" in paths:
                 planning_records.notation_ledger(load(paths["notation_ledger"]), research_sha)
         return
-    if stage == "R03":
-        if "venue_review" in paths:
+    if stage in {"R03", "R08"}:
+        research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
+                        if a["role"] == "research_map")
+        if stage == "R03" and "venue_review" in paths:
             approved = {a["role"]: a["sha256"] for a in nodes(state)["R01"]["artifacts"]}
             version_ids = {"goal_brief": approved["goal_brief"],
                            **{role: core.digest(paths[role]) for role in ("target_requirements", "exemplar_analysis")}}
-            research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
-                            if a["role"] == "research_map")
             planning_records.venue_review(load(paths["venue_review"]), version_ids, load(research), files)
+        if "mock_review" in paths:
+            planning_records.mock_review(load(paths["mock_review"]), load(research), core.digest(research))
         return
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
@@ -567,20 +569,26 @@ def packet(state, work, max_chars=None, request=None):
     stage = node["round"]
     contract = copy.deepcopy(STAGES[stage])
     contract["outputs"] = required_outputs(state, stage)
-    if stage in {"R02", "R03", "R04"}:
-        contract["planning_records"] = "For integrated manuscript planning and stage records, see references/planning-records.md."
+    if stage in {"R02", "R03", "R04", "R08"}:
+        contract["planning_records"] = "For integrated manuscript planning, prior-work coverage and multi-role mock review records, see references/planning-records.md."
     if state.get("research_contract") == "1" and stage == "R02":
         contract["optional_outputs"] = [{"role": "prior_comparisons",
                                          "when": "structured closest-work comparison for R04 assessment.contribution.closest_comparison_id"}]
     if state.get("research_contract") == "1" and stage == "R03":
-        contract["optional_outputs"] = [{"role": "venue_review",
-                                         "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"}]
+        contract["optional_outputs"] = [
+            {"role": "venue_review", "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"},
+            {"role": "mock_review", "when": "multi-role adversarial triage (editor_triage, domain_novelty, method_soundness)"},
+        ]
     if stage in {"R05", "R06", "R07", "R08"}:
         contract["writing_standards"] = "See references/writing-and-review-standards.md for front-matter, exposition, display-item and notation standards."
     if state.get("research_contract") == "1" and stage in {"R05", "R06"}:
         contract["optional_outputs"] = [
             {"role": "figure_plan", "when": "pin display-item messages, claims and self-contained caption requirements"},
             {"role": "notation_ledger", "when": "freeze cross-section symbols, meanings and scopes"},
+        ]
+    if state.get("research_contract") == "1" and stage == "R08":
+        contract["optional_outputs"] = [
+            {"role": "mock_review", "when": "multi-role pre-submission adversarial review with decisive questions"},
         ]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)

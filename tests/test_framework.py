@@ -1439,6 +1439,53 @@ class FrameworkCLI(unittest.TestCase):
         self.assertEqual(r07_packet["writing_guides"]["figure_plan"]["item_ids"], ["Fig1"])
         self.assertEqual(r07_packet["writing_guides"]["notation_ledger"]["symbols"], ["alpha"])
 
+    def test_optional_multi_role_mock_review_is_validated_at_r03_and_r08(self):
+        for _ in range(2):
+            self.deliver()
+            self.approve()
+        r02 = next(n for n in self.state()["nodes"] if n["id"] == "R02")
+        rmap_art = next(a for a in r02["artifacts"] if a["role"] == "research_map")
+        rmap_data = json.loads((self.work / rmap_art["path"]).read_text(encoding="utf-8"))
+        claim_id = rmap_data["claims"][0]["id"]
+        mock_path = self.work / "drafts/mock_review.json"
+        mock_path.parent.mkdir(parents=True, exist_ok=True)
+        mock_payload = {
+            "version": "1", "research_map_sha256": rmap_art["sha256"],
+            "target_context": "Synthetic target venue category",
+            "roles": {
+                "editor_triage": {"verdict_summary": "Explain broad interest early",
+                                  "findings": [{"id": "E1", "severity": "major", "anchor": "Abstract",
+                                                "section": "Abstract", "objection": "Too narrow",
+                                                "decisive_question": "Who outside the subfield cares?"}]},
+                "domain_novelty": {"verdict_summary": "Compare closest prior bound",
+                                   "findings": [{"id": "N1", "severity": "major", "anchor": "Intro",
+                                                 "claim_id": claim_id, "objection": "Missing recent work",
+                                                 "decisive_question": "Does prior work cover the same regime?"}]},
+                "method_soundness": {"verdict_summary": "Make finite scope explicit",
+                                     "findings": [{"id": "M1", "severity": "minor", "anchor": "Theorem 1",
+                                                   "claim_id": claim_id, "objection": "Boundary edge case",
+                                                   "decisive_question": "Does hypothesis H1 hold at boundary?"}]},
+            },
+            "decisive_questions": ["Verify boundary hypothesis H1 and contrast with closest prior work."],
+        }
+        mock_path.write_text(json.dumps(mock_payload), encoding="utf-8")
+        r03_packet = self.cli("packet")
+        self.assertIn("mock_review", [row["role"] for row in r03_packet["task"]["optional_outputs"]])
+        self.deliver(extra_artifacts=[{"role": "mock_review", "path": "drafts/mock_review.json"}])
+        self.approve()
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        self.cli("authorize", "--unit", "intro", "--method", "author_drafts",
+                 "--message-ref", "test-fixture-only", "--quote", QUOTE)
+        self.deliver()
+        self.approve()
+        r08_packet = self.cli("packet")
+        self.assertIn("mock_review", [row["role"] for row in r08_packet["task"]["optional_outputs"]])
+        self.deliver(extra_artifacts=[{"role": "mock_review", "path": "drafts/mock_review.json"}])
+        self.approve()
+        self.assertEqual(self.cli("status")["action"], "manuscript_review_complete_no_submission")
+
 
 if __name__ == "__main__":
     unittest.main()
