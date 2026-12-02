@@ -161,7 +161,7 @@ python3 tests/benchmark_llm_review.py --suite multifile --out ../multifile-trial
 python3 tests/benchmark_llm_review.py --suite multifile --runner-cmd 'python /absolute/path/to/runner.py' --model MODEL_LABEL --out ../custom-trial.json
 ~~~
 
-A custom runner is a command with POSIX-style argument quoting. It consumes a UTF-8 prompt on stdin and emits its answer on stdout. The default Codex adapter records the usage and tool events it receives. A plain custom runner records completed invocations, with unavailable token and tool telemetry left null. The standard regression suite uses a local Python mock, and running live comparisons requires invoking the CLI explicitly.
+A custom runner is a command with POSIX-style argument quoting. It reads a UTF-8 prompt on stdin and writes a UTF-8 answer to stdout. On failure, exit with a nonzero status and write the diagnostic to stderr. The benchmark reports the diagnostic and leaves the trial report unwritten. The default Codex adapter records the usage and tool events it receives. A plain custom runner records completed invocations, with unavailable token and tool telemetry left null. The standard regression suite uses a local Python mock, and running live comparisons requires invoking the CLI explicitly.
 
 
 

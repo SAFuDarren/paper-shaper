@@ -78,11 +78,18 @@ def run_toy(reviewer):
 
 
 def run_custom(command, directory, prompt):
-    result = subprocess.run(command, cwd=directory, input=prompt, text=True, encoding="utf-8",
-                            capture_output=True, timeout=180, check=True)
-    if not result.stdout.strip():
+    result = subprocess.run(command, cwd=directory, input=prompt.encode("utf-8"),
+                            capture_output=True, timeout=180)
+    if result.returncode:
+        message = f"custom runner exited with status {result.returncode}"
+        diagnostic = result.stderr.decode("utf-8", errors="backslashreplace").strip()
+        if diagnostic:
+            message += f"\n{diagnostic}"
+        raise RuntimeError(message)
+    review = result.stdout.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not review:
         raise RuntimeError("the custom runner returned empty stdout")
-    return {"review": result.stdout.strip(), "turns": 1, "model_tool_calls": None,
+    return {"review": review, "turns": 1, "model_tool_calls": None,
             "file_changes": None, "usage": None}
 
 
@@ -227,7 +234,10 @@ def main():
         model = args.model
 
         def reviewer(directory, prompt):
-            return run_custom(command, directory, prompt)
+            try:
+                return run_custom(command, directory, prompt)
+            except RuntimeError as exc:
+                parser.exit(1, f"{exc}\n")
     else:
         model = args.model or "gpt-6.2-sol"
 

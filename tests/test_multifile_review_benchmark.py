@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
 import shlex
 import subprocess
@@ -24,7 +25,8 @@ class MultiFileReviewBenchmarkTest(unittest.TestCase):
                 names = build(root, flawed=flawed)
                 tex = [name for name in names if name.endswith(".tex")]
                 self.assertEqual(len(tex), 7)
-                self.assertIn(sum(len((root / name).read_text().splitlines()) for name in tex), range(400, 801))
+                line_count = sum(len((root / name).read_text(encoding="utf-8").splitlines()) for name in tex)
+                self.assertIn(line_count, range(400, 801))
                 report = audit(root)
                 expected = set(DEFECTS) if flawed else set()
                 self.assertEqual(observed_audit_signals(report), expected)
@@ -49,16 +51,18 @@ class MultiFileReviewBenchmarkTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             runner = root / "review fixture.py"
-            records = {key: {**asdict(value), "reason": "Synthetic diagnostic"}
+            records = {key: {**asdict(value), "reason": "合成诊断"}
                        for key, value in DEFECTS.items()}
             body = """
 import json
 import sys
 
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
 text = sys.stdin.read()
 guided = "PaperShaper guidance and current audit:" in text
 if text.startswith("Review these generated"):
-    print(json.dumps({"findings": list(defects.values())}))
+    print(json.dumps({"findings": list(defects.values())}, ensure_ascii=False))
 else:
     approval = json.loads(text.splitlines()[1])
     evidence, _ = json.JSONDecoder().raw_decode(text.split("Current synthetic evidence:\\n", 1)[1])
@@ -80,7 +84,8 @@ else:
             command = shlex.join([sys.executable, str(runner)])
             args = [sys.executable, "-B", str(TESTS / "benchmark_llm_review.py"), "--suite", "multifile",
                     "--runner-cmd", command, "--model", "mock-fixture", "--out", str(output)]
-            result = subprocess.run(args, capture_output=True, encoding="utf-8", timeout=60)
+            env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+            result = subprocess.run(args, capture_output=True, encoding="utf-8", timeout=60, env=env)
             self.assertEqual(result.returncode, 0, result.stderr)
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual((report["runner"], report["model"]), ("custom", "mock-fixture"))
@@ -91,6 +96,7 @@ else:
                 review, first, second = trial["phases"]
                 self.assertEqual(set(review["findings"]["hits"]), set(DEFECTS))
                 self.assertEqual(review["findings"]["misses"], [])
+                self.assertIn("合成诊断", review["review"])
                 self.assertIsNone(review["model_tool_calls"])
                 self.assertTrue(second["revision"]["applied"])
                 self.assertTrue(all(phase["unapproved_files_unchanged"] for phase in (first, second)))
@@ -102,3 +108,26 @@ else:
             self.assertEqual(guided["phases"][1]["revision"]["unauthorized_edits"], 0)
             self.assertEqual(set(guided["phases"][2]["blockers"]["hits"]), set(DEFECTS) -
                              {"scope", "table_accuracy"})
+
+    def test_custom_runner_failure_reports_stderr_and_keeps_report_unwritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            runner = root / "failing fixture.py"
+            runner.write_text(
+                "import sys\n"
+                "sys.stdout.buffer.write(b'\\x96')\n"
+                "sys.stderr.buffer.write(b'synthetic runner failed \\x96 unavailable\\n')\n"
+                "raise SystemExit(7)\n",
+                encoding="utf-8",
+            )
+            output = root / "out.json"
+            command = shlex.join([sys.executable, str(runner)])
+            result = subprocess.run(
+                [sys.executable, "-B", str(TESTS / "benchmark_llm_review.py"), "--suite", "multifile",
+                 "--runner-cmd", command, "--out", str(output)],
+                capture_output=True, encoding="utf-8", timeout=60,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIn("custom runner exited with status 7", result.stderr)
+            self.assertIn(r"synthetic runner failed \x96 unavailable", result.stderr)
+            self.assertFalse(output.exists())
