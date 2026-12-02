@@ -24,6 +24,12 @@ An optional `citation` records the literal citing `key`, source `identity` and `
 
 A mechanical check reports what it could establish and keeps semantic questions visible. For a pilot, have the author mark a small reference set before inspecting the output. Compare actual findings with that reference, record misses and false alarms, and count the passages the author had to reopen.
 
+## Pre-submission LaTeX hygiene and R08 readiness checklist
+
+Pass `--hygiene` to `audit` (in workflow or `--existing` mode) to run a read-only mechanical scan across the declared `.tex` and `.bib` files for unresolved `\ref`/`\eqref` targets, missing citation keys, and stray draft markers (`TODO`, `FIXME`, `XXX`, `TBD`, red text, `??`). Add `--double-blind` (implies `--hygiene`) when double-blind review applies to flag non-anonymized `\author`, acknowledgments/funding lines, repository/ORCID URLs, and non-anonymous emails for author inspection.
+
+At R08, you may optionally attach a `readiness_checklist` JSON artifact with `"version": "1"`, `manuscript_sha256` (digest of the delivered `manuscript`), `venue_context`, and `items` covering all five categories (`claims_scope`, `limitations`, `reproducibility_stats`, `code_data_availability`, `policy_ethics`). Each item records `id`, `category`, `question`, `answer` (`yes`, `no`, or `na`), nonblank `justification`, and an `anchor` whenever `answer` is `yes`.
+
 ## Check responses to reviewer comments
 
 Run the controller with `audit-rebuttal WORK --spec rebuttal.json`. The v1 input records `baseline_delivery_id`, `target_delivery_id`, and `comments`. Use the exact final-review delivery IDs. Keep the original comments and response draft in the project. The response-writing capability can prepare prose from this report.

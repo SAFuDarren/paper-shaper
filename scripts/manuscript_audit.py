@@ -367,3 +367,84 @@ def existing(root, spec, inventory, mapped):
                               "status": "matched_records" if draft_matches and artifact["status"] == "current"
                               else "unverified"}
     return report
+
+
+REF_CMD = re.compile(r"\\(?:eq|page|auto|C|c)?ref\*?\s*\{([^{}]+)\}")
+CITE_CMD = re.compile(r"\\cite\w*\*?(?:\[[^]]*\])*\{([^{}]+)\}")
+BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s]+)")
+DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\\color\s*\{red\}|\?\?")
+AUTHOR_CMD = re.compile(r"\\author(?:\[[^]]*\])?\s*\{([^{}]*)\}")
+ANON_SAFE = re.compile(r"\b(?:anonymous|anonymized|double[- ]blind|under review)\b", re.I)
+ACK_FUNDING = re.compile(
+    r"\\thanks\s*\{|\\begin\s*\{acknowledg(?:e)?ments?\*?\}"
+    r"|\\(?:sub)?section\*?\s*\{acknowledg(?:e)?ments?\}"
+    r"|\b(?:funded by|supported by|grant\s+(?:no\.?|number|#)?\s*[A-Z0-9-]+|NSF|NSFC|ERC|NIH|DOE)\b",
+    re.I,
+)
+IDENTITY_URL = re.compile(r"(?:https?://)?(?:www\.)?(?:github\.com|gitlab\.com|bitbucket\.org|orcid\.org)/[^\s}\])]+", re.I)
+EMAIL_ADDR = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+
+
+def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
+    """Read-only mechanical LaTeX hygiene scan across declared TeX and Bib files."""
+    files = files if files is not None else Files(root)
+    labels, refs, cites, draft_markers, blind_risks = set(), [], [], [], []
+    bibkeys = set()
+    bib_checked = False
+    for bpath in sorted(set(bib_paths)):
+        if files.fingerprint(bpath) is None:
+            continue
+        bib_checked = True
+        bibkeys.update(BIB_ENTRY.findall(files.read(bpath)))
+    for tpath in sorted(set(tex_paths)):
+        if Path(tpath).suffix.lower() != ".tex" or files.fingerprint(tpath) is None:
+            continue
+        lines = [without_comments(line) for line in files.read(tpath).splitlines()]
+        for number, line in enumerate(lines, 1):
+            for match in LABEL.finditer(line):
+                labels.add(match.group(1).strip())
+            for match in REF_CMD.finditer(line):
+                for key in match.group(1).split(","):
+                    key = key.strip()
+                    if key:
+                        refs.append({"path": tpath, "line": number, "key": key})
+            for match in CITE_CMD.finditer(line):
+                for key in match.group(1).split(","):
+                    key = key.strip()
+                    if key:
+                        cites.append({"path": tpath, "line": number, "key": key})
+            for match in DRAFT_MARKER.finditer(line):
+                draft_markers.append({"path": tpath, "line": number, "marker": match.group(0)})
+            if double_blind:
+                for match in AUTHOR_CMD.finditer(line):
+                    inner = match.group(1).strip()
+                    if inner and not ANON_SAFE.search(inner):
+                        blind_risks.append({"path": tpath, "line": number, "kind": "author_metadata",
+                                            "excerpt": line.strip()[:160]})
+                if ACK_FUNDING.search(line):
+                    blind_risks.append({"path": tpath, "line": number, "kind": "acknowledgment_or_funding",
+                                        "excerpt": line.strip()[:160]})
+                for match in IDENTITY_URL.finditer(line):
+                    if "anonymous" not in match.group(0).lower():
+                        blind_risks.append({"path": tpath, "line": number, "kind": "identifying_url",
+                                            "excerpt": match.group(0)[:160]})
+                for match in EMAIL_ADDR.finditer(line):
+                    addr = match.group(0).lower()
+                    if "anonymous" not in addr and not addr.endswith("@example.com"):
+                        blind_risks.append({"path": tpath, "line": number, "kind": "email_address",
+                                            "excerpt": match.group(0)[:160]})
+    unresolved_refs = [row for row in refs if row["key"] not in labels]
+    unresolved_citations = [row for row in cites if row["key"] not in bibkeys] if bib_checked else []
+    result = {
+        "checked_tex_files": sorted({p for p in tex_paths if Path(p).suffix.lower() == ".tex" and files.fingerprint(p) is not None}),
+        "checked_bib_files": sorted({p for p in bib_paths if files.fingerprint(p) is not None}),
+        "unresolved_refs": unresolved_refs,
+        "unresolved_citations": unresolved_citations,
+        "draft_markers": draft_markers,
+        "double_blind_checked": double_blind,
+    }
+    if double_blind:
+        result["double_blind_risks"] = blind_risks
+    issue_count = len(unresolved_refs) + len(unresolved_citations) + len(draft_markers) + len(blind_risks)
+    result["status"] = "issues_found" if issue_count else "clean"
+    return result

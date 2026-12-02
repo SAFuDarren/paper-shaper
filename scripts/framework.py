@@ -224,6 +224,8 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             planning_records.venue_review(load(paths["venue_review"]), version_ids, load(research), files)
         if "mock_review" in paths:
             planning_records.mock_review(load(paths["mock_review"]), load(research), core.digest(research))
+        if stage == "R08" and "readiness_checklist" in paths:
+            planning_records.readiness_checklist(load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))
         return
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
@@ -589,6 +591,7 @@ def packet(state, work, max_chars=None, request=None):
     if state.get("research_contract") == "1" and stage == "R08":
         contract["optional_outputs"] = [
             {"role": "mock_review", "when": "multi-role pre-submission adversarial review with decisive questions"},
+            {"role": "readiness_checklist", "when": "structured claims, limitations, reproducibility and policy checklist"},
         ]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
@@ -883,6 +886,20 @@ def audit_manuscript(state, work, args):
     report["record_versions"] = versions
     if mapped["claims"]:
         report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
+    if getattr(args, "hygiene", False) or getattr(args, "double_blind", False):
+        scan_root = work if args.existing else state["project_root"]
+        all_paths = set()
+        if args.existing:
+            all_paths.update(report.get("draft", {}).get("files", {}).keys())
+        else:
+            all_paths.update(row["path"] for row in inventory.get("files", []))
+            for use in spec.get("uses", []):
+                all_paths.add(use["anchor"]["path"])
+                all_paths.update(item["path"] for item in use.get("context", []))
+        tex_paths = [p for p in all_paths if Path(p).suffix.lower() == ".tex"]
+        bib_paths = [p for p in all_paths if Path(p).suffix.lower() == ".bib"]
+        report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
+                                                     double_blind=getattr(args, "double_blind", False))
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report
@@ -1277,6 +1294,8 @@ def parser():
         if name == "audit":
             s.add_argument("--previous", type=Path)
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
+            s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
+            s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
