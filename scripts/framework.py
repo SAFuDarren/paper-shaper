@@ -20,6 +20,7 @@ import value_focus
 import provider_files
 import edit_scope
 import manuscript_audit
+import latex_review
 import rebuttal_audit
 import planning_records
 import planning_tasks
@@ -886,8 +887,11 @@ def audit_manuscript(state, work, args):
     report["record_versions"] = versions
     if mapped["claims"]:
         report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
-    if getattr(args, "hygiene", False) or getattr(args, "double_blind", False):
-        scan_root = work if args.existing else state["project_root"]
+    scan_root = work if args.existing else state["project_root"]
+    if args.max_pages is not None and not args.build_log:
+        raise WorkflowError("--max-pages requires --build-log")
+    if args.hygiene or args.double_blind or args.notation:
+        files = manuscript_audit.Files(scan_root)
         all_paths = set()
         if args.existing:
             all_paths.update(report.get("draft", {}).get("files", {}).keys())
@@ -899,7 +903,16 @@ def audit_manuscript(state, work, args):
         tex_paths = [p for p in all_paths if Path(p).suffix.lower() == ".tex"]
         bib_paths = [p for p in all_paths if Path(p).suffix.lower() == ".bib"]
         report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
-                                                     double_blind=getattr(args, "double_blind", False))
+                                                     double_blind=args.double_blind, files=files)
+        if args.notation:
+            ledger = json.loads(files.read(args.notation))
+            expected = versions.get("research_map", ledger.get("research_map_sha256"))
+            if not core.nonempty(expected):
+                raise WorkflowError("notation ledger needs a research_map_sha256")
+            planning_records.notation_ledger(ledger, expected)
+            report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+    if args.build_log:
+        report["build_log"] = latex_review.build_log(scan_root, args.build_log, args.max_pages)
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report
@@ -1296,6 +1309,9 @@ def parser():
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
             s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
+            s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
+            s.add_argument("--build-log", help="project-relative log from an existing TeX build")
+            s.add_argument("--max-pages", type=int, help="page limit to compare with --build-log")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)

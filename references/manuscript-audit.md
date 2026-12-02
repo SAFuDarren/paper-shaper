@@ -30,6 +30,10 @@ Pass `--hygiene` to `audit` (in workflow or `--existing` mode) to run a read-onl
 
 The scan follows literal input, include, bibliography and addbibresource paths through the manuscript, using the including directory then source root. It reports duplicate labels with every location, missing includes and figure targets (including common graphic suffixes), and reads multiline author, affiliation and institute blocks. Missing bibliographies limit citation coverage. Paths stay inside the source root. Macro-generated paths, TeX search paths and include conditionals require an engine build. The hygiene traversal does not change the draft delivery snapshot's explicit source list.
 
+Add `--notation notation_ledger.json` to compare the comment-free manuscript body with ledger entries and preamble macros. Findings are informational: unused globals and used, undocumented declarations can be intentional. Exact command and literal symbol matching cannot establish semantic consistency.
+
+Use `--build-log paper.log [--max-pages N]` to inspect an existing engine log. The report identifies the final reported page count, overfull boxes with their worst width and reported location, undefined references/citations and rerun warnings. Missing page counts and their limit verdicts are null. The tool reads root-relative files only and never starts TeX. A supplied log represents that recorded build.
+
 At R08, you may optionally attach a `readiness_checklist` JSON artifact with `"version": "1"`, `manuscript_sha256` (digest of the delivered `manuscript`), `venue_context`, and `items` covering all five categories (`claims_scope`, `limitations`, `reproducibility_stats`, `code_data_availability`, `policy_ethics`). Each item records `id`, `category`, `question`, `answer` (`yes`, `no`, or `na`), nonblank `justification`, and an `anchor` whenever `answer` is `yes`.
 
 ## Check responses to reviewer comments

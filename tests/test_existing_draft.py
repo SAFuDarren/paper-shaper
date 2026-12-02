@@ -137,6 +137,49 @@ class ExistingDraftTest(unittest.TestCase):
         clean = self.command(*args)["hygiene"]
         self.assertEqual(clean["status"], "clean")
 
+    def test_notation_and_build_log_audits_from_cli(self):
+        self.put("notation.tex", "\\newcommand{\\used}{A}\n\\renewcommand{\\unused}{B}\n")
+        self.put("body.tex", "The quantity $\\used$ is measured.\n")
+        self.put("paper.tex", self.manuscript.replace("\\begin{document}",
+                 "\\input{notation}\n\\begin{document}\n\\input{body}"))
+        self.put("notation.json", json.dumps({
+            "version": "1", "research_map_sha256": "f" * 64,
+            "entries": [{"symbol": "\\unused", "meaning": "Toy value", "scope": "global",
+                         "first_defined_in": "notation.tex"}],
+        }))
+        log = (
+            "This is pdfTeX, synthetic fixture\n"
+            "./body.tex:17: Overfull \\hbox (4.125pt too wide) in paragraph at lines 17--19\n"
+            "Overfull \\hbox (1.0pt too wide) detected at line 21\n"
+            "LaTeX Warning: Reference 'unknown' on page 3 undefined on input line 9.\n"
+            "Package natbib Warning: Citation 'uncited' on page 4 undefined on input line 11.\n"
+            "LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.\n"
+            "Output written on paper.pdf (5 pages, 1545 bytes).\n"
+        )
+        self.put("paper.log", log)
+        report = self.audit("--notation", "notation.json", "--build-log", "paper.log", "--max-pages", "4")
+        self.assertEqual(report["notation"]["unused_declared_symbols"], ["\\unused"])
+        self.assertEqual(report["notation"]["undocumented_preamble_macros"], ["\\used"])
+        self.assertEqual(report["notation"]["status"], "informational")
+        details = report["build_log"]
+        self.assertEqual(details["pages"], 5)
+        self.assertTrue(details["page_limit_exceeded"])
+        self.assertEqual(details["overfull_hboxes"]["count"], 2)
+        self.assertEqual(details["overfull_hboxes"]["worst"]["overflow_pt"], 4.125)
+        self.assertEqual(details["overfull_hboxes"]["worst"]["source_lines"], [17, 19])
+        self.assertEqual(details["overfull_hboxes"]["worst"]["source_file"], "./body.tex")
+        self.assertEqual([r["key"] for r in details["undefined_references"]], ["unknown"])
+        self.assertEqual([r["key"] for r in details["undefined_citations"]], ["uncited"])
+        self.assertEqual(len(details["rerun_warnings"]), 1)
+        self.assertEqual((self.root / "paper.log").read_text(), log)
+        self.put("failed.log", "Synthetic incomplete engine log.")
+        incomplete = self.audit("--build-log", "failed.log", "--max-pages", "4")["build_log"]
+        self.assertIsNone(incomplete["pages"])
+        self.assertIsNone(incomplete["page_limit_exceeded"])
+        args = ("audit", "--existing", "--spec", str(self.root / "spec.json"))
+        self.assertIn("requires --build-log", self.command(*args, "--max-pages", "3", code=2)["error"])
+        self.assertIn("project-relative", self.command(*args, "--build-log", "../outside.log", code=2)["error"])
+
     def test_existing_draft_audit_supports_hygiene_and_double_blind_flags(self):
         self.put("refs.bib", "@article{prior,title={Synthetic}}\n")
         self.spec["draft"]["files"] = ["refs.bib"]
