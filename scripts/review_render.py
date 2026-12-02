@@ -109,3 +109,22 @@ def render(node, delivery_id, records):
                  for row in sorted(readiness["items"], key=lambda row: (row["answer"] != "no", row["id"]))]
         table(lines, "Pre-submission readiness", ["ID", "Category", "Answer", "Question", "Justification", "Anchor"], items)
     return "\n".join(lines) + "\n"
+
+
+def render_audit(report):
+    lines = ["# Manuscript passages and registered claims"]
+    claims = {row["claim_id"]: row for row in report.get("claim_decisions", [])}
+    rows = []
+    for finding in report["findings"]:
+        locator = finding["locator"]
+        path = locator["path"]
+        if locator.get("start") and locator.get("end"):
+            path += f":{locator['start']}–{locator['end']}"
+        claim_id = finding.get("claim_id")
+        claim = claims.get(claim_id, {})
+        rows.append((finding["id"], path, claim_id, claim.get("recorded_evidence_status"),
+                     claim.get("scope"), "\n".join(map(str, claim.get("caveats", []))),
+                     locator.get("text"), finding.get("diagnostic") or finding["status"]))
+    table(lines, "Audited uses", ["Use", "Location", "Claim", "Registered status", "Scope", "Caveats",
+                                 "Manuscript passage", "Audit finding"], rows)
+    return "\n".join(lines) + "\n"

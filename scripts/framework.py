@@ -1390,6 +1390,7 @@ def parser():
             s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
             s.add_argument("--build-log", help="project-relative log from an existing TeX build")
             s.add_argument("--max-pages", type=int, help="page limit to compare with --build-log")
+            s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage Markdown view")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -1539,6 +1540,9 @@ def main():
                         active_caps(state, get_node(state, nid)["round"]) if nid else [])
                     result = {"capabilities": [discover(c, args.root, project_root=state["project_root"])
                                                for c in capabilities], "executed": False}
+        if args.command == "audit" and args.render_md:
+            print(review_render.render_audit(result), end="")
+            return 0
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("record_check") == "FAIL" or result.get("ok") is False else 0
     except (OSError, ValueError, KeyError, TypeError, RecursionError, StopIteration) as exc:

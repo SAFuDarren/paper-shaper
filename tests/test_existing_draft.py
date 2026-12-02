@@ -93,6 +93,26 @@ class ExistingDraftTest(unittest.TestCase):
         self.put("delivery.pdf", b"%PDF-1.4\n% different synthetic bytes\n")
         self.assertEqual(self.audit()["delivery"]["pdf"]["status"], "changed")
 
+    def test_audit_markdown_shows_passage_beside_versioned_claim(self):
+        source = self.spec["uses"][0]["citation"]["passage"]
+        inventory = self.put("inventory.json", json.dumps({"files": [source]}))
+        self.put("map.json", json.dumps({"inventory_sha256": inventory["sha256"], "claims": [{
+            "id": "C1", "statement": "Synthetic claim", "status": "conditional",
+            "scope": "Finite preparations only", "caveats": ["Bound needs condition A | B"],
+            "sources": [{"path": "prior.txt", "start": 1, "end": 1}],
+        }]}))
+        self.spec["records"] = {"source_inventory": "inventory.json", "research_map": "map.json"}
+        for item in self.spec["uses"]:
+            item["claim_id"] = "C1"
+        self.put("spec.json", json.dumps(self.spec))
+        args = [sys.executable, "-B", str(SCRIPT), "audit", str(self.root), "--existing",
+                "--spec", str(self.root / "spec.json"), "--render-md"]
+        result = subprocess.run(args, capture_output=True, encoding="utf-8", check=True)
+        first = next(line for line in result.stdout.splitlines() if line.startswith("| first |"))
+        self.assertIn("| C1 | conditional | Finite preparations only | Bound needs condition A &#124; B |", first)
+        self.assertIn("First claim.", first)
+        self.assertFalse((self.root / "workflow-state.json").exists())
+
     def test_ambiguity_is_reported_and_edit_check_accepts_a_plain_source_root(self):
         self.put("paper.tex", self.manuscript.replace("An unrelated note.", "First claim."))
         self.assertIn("2 matches", self.audit()["findings"][0]["diagnostic"])

@@ -9,6 +9,7 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
 
+import bibtex_hygiene
 import workflow_state as core
 from research_map import keyed, require
 
@@ -334,7 +335,8 @@ def decision_summary(mapped, report):
         status = claim.get("status", "unverified")
         blockers = [row["id"] for row in uses if row["status"] in {"unverified", "mismatch"}]
         rows.append({"claim_id": claim["id"], "statement": claim["statement"], "scope": claim["scope"],
-                     "recorded_evidence_status": status, "uses": [row["id"] for row in uses],
+                     "recorded_evidence_status": status, "caveats": claim.get("caveats", []),
+                     "uses": [row["id"] for row in uses],
                      "check_blockers": blockers,
                      "needs_evidence_decision": status in {"conditional", "unverified", "open", "refuted"}})
     return rows
@@ -371,12 +373,12 @@ def existing(root, spec, inventory, mapped):
 
 
 REF_CMD = re.compile(r"\\(?:eq|page|auto|C|c)?ref\*?\s*\{([^{}]+)\}")
-CITE_CMD = re.compile(r"\\cite\w*\*?(?:\[[^]]*\])*\{([^{}]+)\}")
-BIB_ENTRY = re.compile(r"@\w+\s*\{\s*([^,\s]+)")
+CITE_CMD = re.compile(r"\\(?:cite\w*|nocite)\*?(?:\s*\[[^]]*\])*\s*\{([^{}]+)\}")
 DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\\color\s*\{red\}|\?\?")
 TEX_COMMAND = re.compile(r"\\([A-Za-z@]+)\*?|\\[^\n]")
 HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include",
-                    "bibliography", "addbibresource", "includegraphics"}
+                    "bibliography", "addbibresource", "includegraphics", "begin", "end", "label"}
+DISPLAY_ENVIRONMENTS = {"figure", "figure*", "table", "table*"}
 ANON_SAFE = re.compile(
     r"anonymous(?:\s+(?:authors?(?:\s*\(s\))?|institution|affiliation|submission(?:\s*\\#\s*\d+)?))?"
     r"|anonymized|(?:paper\s+)?under\s+(?:double[- ]blind\s+)?review|double[- ]blind",
@@ -471,6 +473,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     files = files if files is not None else Files(root)
     labels, refs, cites, draft_markers, blind_risks = defaultdict(list), [], [], [], []
     missing_includes, missing_figures = [], []
+    display_labels = defaultdict(list)
     tex_checked = set()
     pending = deque(sorted(set(tex_paths)))
     scheduled = set(pending)
@@ -481,9 +484,20 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
             continue
         tex_checked.add(tpath)
         source = latex_source(files.read(tpath))
+        display_stack = []
         for command, target, number in latex_arguments(source, HYGIENE_COMMANDS):
             location = {"path": tpath, "line": number}
-            if command in {"author", "affiliation", "institute"}:
+            if command in {"begin", "end"}:
+                if command == "begin" and target in DISPLAY_ENVIRONMENTS:
+                    display_stack.append(target)
+                elif command == "end" and display_stack and target == display_stack[-1]:
+                    display_stack.pop()
+            elif command == "label":
+                if target:
+                    labels[target].append(location)
+                    if display_stack or target.startswith(("fig:", "tab:")):
+                        display_labels[target].append(location)
+            elif command in {"author", "affiliation", "institute"}:
                 normalized = " ".join(target.split())
                 if double_blind and normalized and not anonymous_metadata(target):
                     blind_risks.append({**location, "kind": "author_metadata", "excerpt": normalized[:160]})
@@ -507,8 +521,6 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                         scheduled.add(path)
         for number, line in enumerate(source.splitlines(), 1):
             location = {"path": tpath, "line": number}
-            for match in LABEL.finditer(line):
-                labels[match.group(1).strip()].append(location)
             for pattern, rows in ((REF_CMD, refs), (CITE_CMD, cites)):
                 for match in pattern.finditer(line):
                     rows.extend({**location, "key": key.strip()} for key in match.group(1).split(",") if key.strip())
@@ -528,10 +540,14 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                         blind_risks.append({**location, "kind": "email_address",
                                             "excerpt": match.group(0)[:160]})
     bib_checked = [path for path in sorted(bibliography - {None}) if files.fingerprint(path) is not None]
-    bibkeys = {key for path in bib_checked for key in BIB_ENTRY.findall(files.read(path))}
+    bibkeys, bib_findings = bibtex_hygiene.inspect(files, bib_checked, {row["key"] for row in cites})
     bibliographies_complete = bool(bib_checked) and len(bib_checked) == len(bibliography)
     unresolved_refs = [row for row in refs if row["key"] not in labels]
-    unresolved_citations = [row for row in cites if row["key"] not in bibkeys] if bibliographies_complete else []
+    unresolved_citations = ([row for row in cites if row["key"] != "*" and row["key"] not in bibkeys]
+                            if bibliographies_complete else [])
+    cited_displays = {row["key"] for row in refs}
+    unreferenced_displays = [{"key": key, "locations": locations}
+                             for key, locations in sorted(display_labels.items()) if key not in cited_displays]
     duplicate_labels = [{"key": key, "locations": locations} for key, locations in sorted(labels.items())
                         if len(locations) > 1]
     result = {
@@ -540,6 +556,8 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
         "bibliographies_complete": bibliographies_complete,
         "unresolved_refs": unresolved_refs,
         "unresolved_citations": unresolved_citations,
+        "unreferenced_display_labels": unreferenced_displays,
+        **bib_findings,
         "draft_markers": draft_markers,
         "duplicate_labels": duplicate_labels,
         "missing_figures": missing_figures,
@@ -549,6 +567,8 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     if double_blind:
         result["double_blind_risks"] = blind_risks
     result["status"] = ("issues_found" if any((unresolved_refs, unresolved_citations, draft_markers,
-                                            duplicate_labels, missing_figures, missing_includes, blind_risks))
+                                            duplicate_labels, missing_figures, missing_includes, blind_risks,
+                                            unreferenced_displays, bib_findings["duplicate_bib_keys"],
+                                            bib_findings["incomplete_bib_entries"]))
                         else "clean")
     return result
