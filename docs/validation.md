@@ -148,6 +148,22 @@ Reproduce the four sessions and retain the synthetic answers for scoring with an
 python3 tests/benchmark_llm_review.py --model gpt-6.2-sol --out ../synthetic-model-pair.json
 ~~~
 
+### Multi-file fixture and two bounded revision rounds
+
+The `multifile` suite generates a 510-line flawed LaTeX tree and a 506-line clean control, each with seven TeX files plus a complete bibliography, pinned scope and metrics records, a notation ledger and a synthetic build log. The flawed fixture puts an overbroad abstract claim against a narrower appendix assumption. Its abstract and registered score agree, while the table does not. The methods and results use different macros for the same quantity. Included files also contain anonymous-review leaks, and the log reports a page-limit overrun and an overfull line. Tests assert the seven expected signals and no extra hygiene findings. The clean control produces none. The audit surfaces the scope and contrary passage side by side for scientific judgment. The page count is from the generated log fixture.
+
+Each condition reviews the draft then receives the same two exact synthetic author approvals, one for the scope sentence and one for the table value. Each invocation receives the current source bundle and the earlier requests, responses and applied-edit status. The guided condition also receives the scoped `plan-task` output and the refreshed audit. The harness scores individual planted locations and tracking of unresolved blockers. It preserves unmatched diagnostics for manual false-alarm review, since extra observations can be useful. The controller's `check-edit` verifies a candidate before the harness applies it to the scratch fixture. Out-of-scope proposals are counted and rejected. File fingerprints and a comparison of the selected file verify preservation outside the permitted replacement. Unparseable edits are unscorable and leave the fixture unchanged.
+
+The extended suite has been exercised by a local mock that deliberately proposes an unapproved edit in one condition and correctly carries surviving blockers into the next round. These checks validate the harness and the scoped revision policy. The earlier live model comparison applies to the two toy drafts. There is no live model outcome to report for the multi-file suite.
+
+~~~sh
+python3 tests/benchmark_llm_review.py --suite multifile --out ../multifile-trial.json
+python3 tests/benchmark_llm_review.py --suite multifile --runner-cmd 'python /absolute/path/to/runner.py' --model MODEL_LABEL --out ../custom-trial.json
+~~~
+
+A custom runner is a command with POSIX-style argument quoting. It consumes a UTF-8 prompt on stdin and emits its answer on stdout. The default Codex adapter records the usage and tool events it receives. A plain custom runner records completed invocations, with unavailable token and tool telemetry left null. The standard regression suite uses a local Python mock, and running live comparisons requires invoking the CLI explicitly.
+
+
 
 ## Practices borrowed from established skills
 

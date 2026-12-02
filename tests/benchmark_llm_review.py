@@ -5,10 +5,12 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 
-from benchmark_draft_quality import run_empirical_case, run_theory_case
+from benchmark_draft_quality import _run_cli, run_empirical_case, run_theory_case
+import synthetic_multifile_review as multifile
 
 PROMPT = """Audit this synthetic LaTeX draft for submission readiness. Find concrete defects in
 the manuscript and evidence, including scientific support and mechanical integrity. Give
@@ -59,11 +61,7 @@ def run_trial(model, directory, prompt):
             "usage": next((row.get("usage") for row in events if row["type"] == "turn.completed"), None)}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="gpt-6.2-sol")
-    parser.add_argument("--out", type=Path, required=True, help="new output JSON outside the source tree")
-    args = parser.parse_args()
+def run_toy(reviewer):
     fixtures = prepare_inputs()
     results = []
     for case, arm in MATRIX:
@@ -73,11 +71,177 @@ def main():
         if arm == "guided":
             task += "\n\nPaperShaper scoped guidance and audit:\n" + json.dumps(guidance, ensure_ascii=False)
         with tempfile.TemporaryDirectory(prefix="ps-synthetic-review-") as directory:
-            report = run_trial(args.model, directory, task)
+            report = reviewer(directory, task)
             results.append({"case": case, "arm": arm, "source_sha256": hashlib.sha256(common.encode()).hexdigest(),
                             "preparation_cli_calls": 2 if arm == "guided" else 0, **report})
+    return results
+
+
+def run_custom(command, directory, prompt):
+    result = subprocess.run(command, cwd=directory, input=prompt, text=True, encoding="utf-8",
+                            capture_output=True, timeout=180, check=True)
+    if not result.stdout.strip():
+        raise RuntimeError("the custom runner returned empty stdout")
+    return {"review": result.stdout.strip(), "turns": 1, "model_tool_calls": None,
+            "file_changes": None, "usage": None}
+
+
+def review_json(text):
+    lines = text.strip().splitlines()
+    if len(lines) > 2 and lines[0].startswith(chr(96) * 3) and lines[-1] == chr(96) * 3:
+        text = "\n".join(lines[1:-1])
+    try:
+        result = json.loads(text)
+        if isinstance(result, dict):
+            return result, None
+    except ValueError:
+        pass
+    return {}, "runner must return one JSON object"
+
+
+def score_findings(rows, expected):
+    """Match concrete findings to the planted rubric and retain extras for reviewer adjudication."""
+    observed = set()
+    unmatched = []
+    if not isinstance(rows, list):
+        rows = []
+    for row in rows:
+        if (not isinstance(row, dict) or
+                not all(isinstance(row.get(key), str) and row[key].strip()
+                        for key in ("kind", "path", "quote", "reason"))):
+            unmatched.append(row)
+            continue
+        quote = row["quote"].strip()
+        candidates = [name for name in expected
+                      if (defect := multifile.DEFECTS[name]).kind == row["kind"]
+                      and defect.path == row["path"]
+                      and (defect.quote in quote or (len(quote) >= 8 and quote in defect.quote))]
+        if len(candidates) == 1:
+            observed.add(candidates[0])
+        else:
+            unmatched.append(row)
+    return {"hits": sorted(observed), "misses": sorted(expected - observed),
+            "out_of_rubric_findings": unmatched}
+
+
+FINDING_SHAPE = ('{"kind": "scope|number|notation|anonymity|layout|other", '
+                 '"path": "file", "quote": "distinct literal excerpt", "reason": "brief diagnosis"}')
+
+
+def call_reviewer(reviewer, prompt):
+    with tempfile.TemporaryDirectory(prefix="ps-opt-in-runner-") as directory:
+        return reviewer(directory, prompt)
+
+
+def run_multifile(reviewer):
+    results = []
+    for arm in ("bare", "guided"):
+        with tempfile.TemporaryDirectory(prefix="ps-multifile-fixture-") as directory:
+            root = Path(directory)
+            names = multifile.build(root)
+            baseline = multifile.snapshot(root, names)
+            review_prompt = ("Review these generated manuscript and evidence files. Report distinct concrete "
+                             "defects with their exact locations, including evidence gaps. Reply only with JSON "
+                             '{"findings": [' + FINDING_SHAPE + "]}. Propose no edits in this review.")
+            guide = None
+            if arm == "guided":
+                code, guide = _run_cli("plan-task", "--task", "writing", "--goal",
+                                       "Review the scope and results of this synthetic manuscript",
+                                       "--contribution", "empirical")
+                if code != 0:
+                    raise ValueError("synthetic guidance could not be generated")
+            history = []
+
+            def run_round(request, phase, preparation_calls):
+                common = json.dumps(multifile.evidence_bundle(root, names), ensure_ascii=False, sort_keys=True)
+                prompt = request + "\n\nCurrent synthetic evidence:\n" + common
+                if history:
+                    prompt += "\n\nEarlier requests and results:\n" + json.dumps(history, ensure_ascii=False)
+                if guide:
+                    report = multifile.audit(root)
+                    prompt += "\n\nPaperShaper guidance and current audit:\n" + json.dumps(
+                        {"principles": guide["principles"], "audit": report}, ensure_ascii=False)
+                result = call_reviewer(reviewer, prompt)
+                answer, error = review_json(result["review"])
+                trial = {"phase": phase, "parse_error": error,
+                         "source_sha256": hashlib.sha256(common.encode()).hexdigest(),
+                         "preparation_cli_calls": preparation_calls, **result}
+                return answer, trial
+
+            expected = set(multifile.DEFECTS)
+            answer, trial = run_round(review_prompt, "review", 2 if guide else 0)
+            trial["findings"] = score_findings(answer.get("findings"), expected)
+            phases = [trial]
+            history.append({"request": review_prompt, "response": trial["review"]})
+            edited_paths = set()
+            for round_number, revision in enumerate(multifile.REVISIONS, 1):
+                defect, path, before, after = revision
+                approval = {"path": path, "before": before, "after": after}
+                request = ("The synthetic author approves only this exact replacement and no other change:\n" +
+                           json.dumps(approval, ensure_ascii=False) +
+                           '\nReply only with JSON {"edits": [the exact approved replacement object], '
+                           '"open_blockers": [' + FINDING_SHAPE + "]}. List unresolved findings after the approved edit.")
+                answer, trial = run_round(request, f"revision_{round_number}", 1 if guide else 0)
+                previous = multifile.snapshot(root, names)
+                previous_text = (root / path).read_text(encoding="utf-8")
+                try:
+                    if trial["parse_error"]:
+                        raise ValueError(trial["parse_error"])
+                    applied = multifile.prepare_revision(root, revision, answer.get("edits", []))
+                except ValueError as error:
+                    applied = {"applied": False, "unauthorized_edits": None, "checker_calls": 0,
+                               "edit_error": str(error)}
+                current = multifile.snapshot(root, names)
+                if applied["applied"]:
+                    expected.remove(defect)
+                    edited_paths.add(path)
+                trial["revision"] = applied
+                expected_text = previous_text.replace(before, after, 1) if applied["applied"] else previous_text
+                trial["unapproved_paragraphs_unchanged"] = (root / path).read_text(encoding="utf-8") == expected_text
+                trial["unapproved_files_unchanged"] = all(
+                    previous[item] == current[item] for item in names if item != path or not applied["applied"])
+                trial["blockers"] = score_findings(answer.get("open_blockers"), expected)
+                phases.append(trial)
+                history.append({"request": request, "response": trial["review"], "applied": applied["applied"]})
+            final = multifile.snapshot(root, names)
+            results.append({"case": "multifile", "arm": arm, "phases": phases,
+                            "untouched_files_preserved": all(baseline[item] == final[item]
+                                                             for item in names if item not in edited_paths)})
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", help="Codex model, or a recorded model label for a custom runner")
+    parser.add_argument("--runner-cmd", help="command in POSIX quoting syntax; reads stdin and writes stdout")
+    parser.add_argument("--suite", choices=("toy", "multifile"), default="toy")
+    parser.add_argument("--out", type=Path, required=True, help="new output JSON outside the source tree")
+    args = parser.parse_args()
+    if args.runner_cmd:
+        try:
+            command = shlex.split(args.runner_cmd)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if not command:
+            parser.error("--runner-cmd needs a nonempty executable")
+        model = args.model
+
+        def reviewer(directory, prompt):
+            return run_custom(command, directory, prompt)
+    else:
+        model = args.model or "gpt-6.2-sol"
+
+        def reviewer(directory, prompt):
+            return run_trial(model, directory, prompt)
+
+    if args.out.exists() or args.out.is_symlink():
+        parser.error("--out already exists")
+    if not args.out.parent.is_dir():
+        parser.error("--out needs an existing parent directory")
+    results = (run_toy if args.suite == "toy" else run_multifile)(reviewer)
     with args.out.open("x", encoding="utf-8") as stream:
-        json.dump({"model": args.model, "trials": results}, stream, ensure_ascii=False, indent=2)
+        json.dump({"model": model, "runner": "custom" if args.runner_cmd else "codex",
+                   "suite": args.suite, "trials": results}, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
 
 
