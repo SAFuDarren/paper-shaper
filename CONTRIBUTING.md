@@ -1,6 +1,6 @@
 # Contributing
 
-Start at the [repository development entry](AGENTS.md). Use the original GitHub issue for the goal, scope, dependencies, acceptance criteria, and progress. For overlapping or parallel work, record who owns the task and work from a dedicated branch or worktree based on the verified default branch.
+Start at the [repository development entry](AGENTS.md). Use the original GitHub issue for the goal, scope, dependencies, acceptance criteria, and progress. Record who owns the issue and any prerequisite work. Start from the verified upstream default branch or name the prerequisite branch when work must stack. Use a dedicated branch or worktree and keep each PR small enough to verify on its own.
 
 ## Develop and verify
 
@@ -19,15 +19,21 @@ The smoke test exercises the installed CLI from a separate, pip-free environment
 
 ## Review and handoff
 
-Link the issue from the PR. In the PR record the tested commit, commands and results, and each acceptance item still pending. Before marking a task complete, verify that the checks and acceptance refer to the revision being delivered. If work pauses, use the original issue to record the branch, last verified result, remaining work, and where to resume.
+Use a GitHub public noreply address for commit identities and attribution, and sign off new contributions with `git commit -s`. Keep commit subjects and messages portable.
+
+Link the original issue from the PR. Use `Closes` when the change satisfies its acceptance criteria and `Refs` when work remains. Record the tested commit, commands and results, and any pending acceptance item. Before merging, verify that the exact reviewed revision passed the required checks, including the cross-platform CI matrix. Verify the default-branch checks after merge. Record the handoff on the original issue if work pauses, with the branch, last verified result and remaining work.
 
 ## Public content
 
-Keep real manuscripts, results, credentials, machine paths, local logs, and runtime state in the local workspace. Use synthetic materials for reports and fixtures. Review the issue or PR text and every file or attachment selected for publication. Run the preflight with the actual draft and staged files before publishing.
+Keep the repository limited to reusable code, portable configuration and guidelines, documentation, and synthetic fixtures. Store real manuscripts, research data and results, private reference material, personal skills and settings, credentials, logs, generated outputs, and workflow state outside the public checkout. Keep machine-specific paths, accounts and hosts out of files, commit messages, issues, PRs and attachments. Shared examples and benchmark summaries may use synthetic materials and portable environment details such as operating system and Python version.
+
+Review the actual draft text and every attachment selected for publication. Run the preflight from the repository. Stage only the intended public files and scan the outgoing commits before pushing.
 
 ~~~sh
 python3 scripts/check_public_content.py - < review-draft.md
-python3 scripts/check_public_content.py --tracked
+python3 scripts/check_public_content.py --tracked --commit-range origin/main..HEAD
 ~~~
 
-For manuscript names or other local identifiers, supply an optional local list with the --terms-file option. Use one term per line. The existing CI suite checks UTF-8 text and paths in the Git index for common machine paths and credential patterns. It reports locations and rule names without printing the matched content. The manual review also covers unlisted private details and binary attachments.
+Use the current upstream base for the outgoing range. For a stacked PR, scan against the upstream base if pushing its prerequisite commits too. The range check reviews identities, commit messages and introduced file versions, including content removed in later commits. Stage and commit the intended changes before relying on the range check.
+
+For manuscript names or other local identifiers, use `--terms-file` with a list stored outside the checkout, one term per line. The CI suite scans UTF-8 text and paths in the Git index for common private patterns and local-only files. The checker reports locations and rule names without repeating the matched content. Review binary attachments and project-specific details separately before publication.
