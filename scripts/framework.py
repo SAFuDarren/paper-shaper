@@ -878,6 +878,44 @@ def research_audit_records(paths, expected=None):
 
 
 def audit_manuscript(state, work, args):
+    if args.spec and args.entry:
+        raise WorkflowError("use either --spec or --entry, not both")
+    if args.max_pages is not None and not args.build_log:
+        raise WorkflowError("--max-pages requires --build-log")
+    if not args.spec:
+        if not args.existing or not args.entry:
+            raise WorkflowError("audit requires --spec, or --existing with --entry for mechanical checks")
+        if args.previous or args.render_md:
+            raise WorkflowError("--previous and --render-md require --spec")
+        if not (args.hygiene or args.double_blind or args.notation or args.build_log):
+            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, or --build-log)")
+        if not work.is_dir():
+            raise WorkflowError("draft needs an existing source directory")
+        entry = args.entry
+        if Path(entry).suffix.lower() != ".tex":
+            raise WorkflowError("draft entry must be a LaTeX file")
+        files = manuscript_audit.Files(work)
+        entry_sha = files.fingerprint(entry)
+        if entry_sha is None:
+            raise WorkflowError("draft entry is missing: " + entry)
+        report = {
+            "version": "1",
+            "mode": "mechanical_only",
+            "draft": {"entry": entry, "files": {entry: entry_sha}},
+            "record_versions": {},
+        }
+        if args.hygiene or args.double_blind or args.notation:
+            report["hygiene"] = manuscript_audit.hygiene(work, [entry], (), double_blind=args.double_blind, files=files)
+            if args.notation:
+                ledger = json.loads(files.read(args.notation))
+                expected = ledger.get("research_map_sha256")
+                if not core.nonempty(expected):
+                    raise WorkflowError("notation ledger needs a research_map_sha256")
+                planning_records.notation_ledger(ledger, expected)
+                report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+        if args.build_log:
+            report["build_log"] = latex_review.build_log(work, args.build_log, args.max_pages)
+        return report
     spec = load(args.spec)
     roles = ("source_inventory", "research_map")
     if args.existing:
@@ -901,8 +939,6 @@ def audit_manuscript(state, work, args):
     if mapped["claims"]:
         report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
     scan_root = work if args.existing else state["project_root"]
-    if args.max_pages is not None and not args.build_log:
-        raise WorkflowError("--max-pages requires --build-log")
     if args.hygiene or args.double_blind or args.notation:
         files = manuscript_audit.Files(scan_root)
         all_paths = set()
@@ -1378,11 +1414,12 @@ def parser():
             s.add_argument("--emit-form", action="store_true")
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
-        if name in {"audit", "audit-rebuttal"}:
-            s.add_argument("--spec", type=Path, required=True)
         if name == "audit-rebuttal":
+            s.add_argument("--spec", type=Path, required=True)
             s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
         if name == "audit":
+            s.add_argument("--spec", type=Path, help="audit specification JSON (optional with --existing --entry)")
+            s.add_argument("--entry", help="root-relative .tex entry for mechanical-only --existing checks without --spec")
             s.add_argument("--previous", type=Path)
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")

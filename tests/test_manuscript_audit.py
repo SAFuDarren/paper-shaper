@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from manuscript_audit import audit
+from manuscript_audit import audit, hygiene
 from workflow_state import digest
 
 
@@ -209,3 +209,35 @@ class AuditTest(unittest.TestCase):
         self.assertEqual([r["marker"] for r in bad_report["draft_markers"]], ["TODO"])
         kinds = {r["kind"] for r in bad_report["double_blind_risks"]}
         self.assertEqual(kinds, {"author_metadata", "acknowledgment_or_funding", "identifying_url", "email_address"})
+
+    def test_hygiene_handles_graphicspath_and_editor_or_date_bib_entries(self):
+        (self.root / "figs").mkdir()
+        (self.root / "assets").mkdir()
+        self.put("figs/chart.png", "PNG")
+        self.put("assets/diagram.pdf", "%PDF-1.4\n")
+        self.put("preamble.tex", "\\graphicspath{{figs/}{assets/}{../outside/}}\n")
+        self.put("refs.bib", (
+            "@proceedings{ed2025, editor={A. Editor}, title={Workshop}, year={2025}}\n"
+            "@article{dt2025, author={B. Author}, title={Biblatex Entry}, date={2025-05-01}}\n"
+            "@article{bad_art, editor={Only Editor}, title={Article Needs Author}, year={2025}}\n"
+            "@book{bad_book, editor={C. Editor}, year={2025}}\n"
+            "@misc{no_date, author={D. Author}, title={Undated}}\n"
+        ))
+        self.put("main.tex", (
+            "\\input{preamble}\n"
+            "\\begin{document}\n"
+            "\\cite{ed2025,dt2025,bad_art,bad_book,no_date}\n"
+            "\\includegraphics{chart}\n"
+            "\\includegraphics{diagram.pdf}\n"
+            "\\includegraphics{absent_plot}\n"
+            "\\bibliography{refs}\n"
+            "\\end{document}\n"
+        ))
+        report = hygiene(self.root, ["main.tex"])
+        self.assertEqual([r["target"] for r in report["missing_figures"]], ["absent_plot"])
+        incomplete = {r["key"]: r["missing_fields"] for r in report["incomplete_bib_entries"]}
+        self.assertEqual(incomplete, {
+            "bad_art": ["author"],
+            "bad_book": ["title"],
+            "no_date": ["year"],
+        })

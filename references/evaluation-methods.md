@@ -69,14 +69,14 @@
 
 ## 4. 检查什么条件会改变推荐
 
-用同一份候选成果、同样严格的证据口径和作者已确认的优先目标比较方案。先排除已知违反硬约束的路径。其余路径分别对照贡献、证据、读者匹配和完成成本。对关键指标均无优势的方案说明取舍或淘汰理由。有两条可行路线且某个不确定性可能改变选择时，改变一个有实际依据的条件，其他条件保持不变。例如比较补强耗时落在截止日前和之后的情形。把当前推荐、改变它的条件、以及到时仍拿不到关键证据的处理写在 `tradeoffs`。判断保持定性，保留证据和代价供作者取舍。[英国财政部的多准则方案比较指南](https://www.gov.uk/government/publications/green-book-supplementary-guidance-multi-criteria-decision-analysis/use-of-multi-criteria-decision-analysis-in-options-appraisal-of-economic-cases)
+用同一份候选成果、同样严格的证据口径和作者已确认的优先目标比较方案。先排除已知违反硬约束的路径。其余路径分别对照贡献、证据、读者匹配和完成成本。对关键指标均无优势的方案说明取舍或淘汰理由。有两条可行路线且某个不确定性可能改变选择时，改变一个有实际依据的条件，其他条件保持不变。例如比较补强耗时落在截止日前和之后的情形。把当前推荐、改变它的条件、以及到时仍拿不到关键证据的处理写在 `tradeoffs`。判断保持定性，保留证据和代价供作者取舍。[英国财政部的多准则方案比较指南](https://www.gov.uk/government/publications/use-of-multi-criteria-decision-analysis-in-options-appraisal-of-economic-cases)
 
 ## 5. 设计最小补强与反馈
 
 <!-- principle: strengthening -->
 **基础补强。** 先找阻断当前主张成立的缺口。提出最小鉴别检验或立刻收窄主张，注明受影响的句子或图、匹配对照、有效判据，以及支持、反面或无法解释的结果分别如何改写主张。
 
-**升档补强。** 当前证据已能支撑有效稿件时，再比较扩范围、补控制或增一般性能否改变目标。对照时间、算力或实验成本、可解释的投向收益、抢先发表或截止风险，写投入上限、停止规则及直接投当前可行目标的退路；若眼下没有可投路线，明示阻塞。按新证据回看最早受影响的决定。[COS Registered Reports](https://www.cos.io/initiatives/registered-reports) · [英国财政部方案比较指南](https://www.gov.uk/government/publications/green-book-supplementary-guidance-multi-criteria-decision-analysis/use-of-multi-criteria-decision-analysis-in-options-appraisal-of-economic-cases)
+**升档补强。** 当前证据已能支撑有效稿件时，再比较扩范围、补控制或增一般性能否改变目标。对照时间、算力或实验成本、可解释的投向收益、抢先发表或截止风险，写投入上限、停止规则及直接投当前可行目标的退路；若眼下没有可投路线，明示阻塞。按新证据回看最早受影响的决定。[COS Registered Reports](https://www.cos.io/initiatives/registered-reports) · [英国财政部方案比较指南](https://www.gov.uk/government/publications/use-of-multi-criteria-decision-analysis-in-options-appraisal-of-economic-cases)
 <!-- /principle -->
 
 完整规划用 `strengthening_plan` 记录上述决定，需要质量判据时一并填写 `check.quality_guard` 和 `check.inconclusive`。新增证据后按版本更新对应条目。
