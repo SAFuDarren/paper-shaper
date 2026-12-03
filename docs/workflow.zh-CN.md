@@ -87,4 +87,49 @@ R05 的 `unit_plan` 确定单元列表与顺序。单元可以是一节或其他
 
 例如，将反防御性写作以 `narrative-review` 绑定到 R04 或 R06。宿主 AI 按 `request` 的目标和选定材料执行，将输出纳入本轮 `artifacts`。新增绑定放在本轮 `start` 前；已开始时先 `reopen` 再绑定。
 
+```sh
+python3 scripts/framework.py discover ./paper-work --capability paper-reading
+python3 scripts/framework.py bind ./paper-work \
+  --capability paper-reading \
+  --entry /absolute/path/to/selected-skill/SKILL.md \
+  --hint "只分析指定论文并输出一张参考卡。"
+```
+
+若外接能力除入口文件外还需冻结配套文件，按文件重复使用 `bind --resource relative/path`。中途更换能力版本须先 `reopen` 再重绑。
+
+## 控制器常用操作（R01–R08）
+
+以下流程可用于烟雾测试；真实项目请将工作目录放在公开源码树之外，并传入实际项目根目录：
+
+```sh
+python3 scripts/framework.py doctor
+python3 scripts/framework.py init ./paper-work --project-root .
+python3 scripts/framework.py status ./paper-work
+python3 scripts/framework.py packet ./paper-work
+python3 scripts/framework.py start ./paper-work
+python3 scripts/framework.py form ./paper-work
+```
+
+可用 `template ./paper-work --role ROLE --out drafts/ROLE.json` 生成已预填当前冻结哈希与 `author_focus` 的 JSON 骨架；补全未知项后，依次做只读预检、冻结提交与 Markdown 复核表渲染：
+
+```sh
+python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
+python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
+python3 scripts/framework.py render ./paper-work
+```
+
+收到作者针对该版本的明确回复后，用 `review --delivery-id ... --decision approve|revise --message-ref ... --quote ...` 记录。多选项选择与 R02 `value_focus`（即使仅有一项推荐）均须传 `--selection-file`，如 `{"value_focus":{"selected":["V1"],"reason":"你的理由"}}`。完整参数见 `python3 scripts/framework.py help`。
+
+## 复杂项目理解与小上下文控制
+
+R02 在提出主线前，先通过标准库索引器追踪源码入口并交付项目理解、研究地图（[研究记录契约](../references/research-records.md)）、推理链及价值分析卡，核对版本、候选覆盖、跨记录引用、推导环与已声明缺口。旧工作目录可通过 `reopen --node R02 --adopt-value-focus` 显式升级。
+
+- `packet` 只装载当前轮次、相关已批摘要与决策、选定材料片段及已绑能力，默认上限 **8,000 字符**（超限显式报错，不静默截断）。
+- `attach` 选定文件行范围，`detach` 移出片段并保留哈希，`retire-input` 在 `reopen` 后退役已移动或删除的输入并留存历史记录。
+
+## 受控局部改稿与项目迁移
+
+- **局部改稿核对**：用 `check-edit WORK --before 旧稿 --after 新稿` 配合可重复 `--lines 起始:结束`、`--require-text`/`--forbid-text` 或 `--target-begin`/`--target-end` 核对未授权区域未被修改；写作交付可在 `start` 时附加 `--edit-spec` 绑定基线与边界。
+- **跨目录/换机迁移**：完整复制项目与工作目录后，先运行 `relocate ./paper-work --project-root ./moved-project`（移动外接能力时加 `--provider CAPABILITY=PATH`）做只读预检，通过后再加 `--apply` 应用并恢复进度。
+
 程序维护流程、版本和记录，作者复核研究与表达。图和本页供读者了解协作方式；阶段契约见 [`config/stages.json`](../config/stages.json)，顺序与状态检查由 [`scripts/framework.py`](../scripts/framework.py) 和 [`scripts/workflow_state.py`](../scripts/workflow_state.py) 实现。使用时按当前轮加载必要材料，保持上下文集中。

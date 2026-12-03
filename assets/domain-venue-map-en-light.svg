@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="592" viewBox="0 0 1200 592" role="img" aria-label="Cross-Disciplinary and Venue Evaluation Map">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAFBFD"/>
+      <stop offset="100%" stop-color="#F2F5FA"/>
+    </linearGradient>
+    <linearGradient id="topAccent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="52%" stop-color="#0D9488"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#CBD5E1" opacity="0.50"/>
+    </pattern>
+    <clipPath id="frameClip">
+      <rect x="1" y="1" width="1198" height="590" rx="18"/>
+    </clipPath>
+    
+  </defs>
+  <g clip-path="url(#frameClip)">
+    <rect x="0" y="0" width="1200" height="592" fill="url(#bgGrad)"/>
+    <rect x="0" y="0" width="1200" height="592" fill="url(#dotGrid)"/>
+    <rect x="0" y="0" width="1200" height="4" fill="url(#topAccent)"/>
+    <text x="44" y="46" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#0F172A">Cross-Disciplinary Lenses × Venue Evaluation Archetypes</text>
+    <text x="44" y="70" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#475569">Orthogonal lenses loaded on demand — combining field-specific evidence standards with editorial review paradigms</text>
+    <text x="44" y="102" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#6D28D9" letter-spacing="0.4">1 · FIVE DOMAIN EVIDENCE LENSES (--domain, repeatable for interdisciplinary work)</text>
+    <rect x="42" y="115" width="212" height="112" rx="11" fill="#0F172A" opacity="0.05"/>
+    <rect x="42" y="112" width="212" height="112" rx="11" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="43" y="113" width="210" height="3.5" rx="2" fill="#6D28D9"/>
+    <rect x="54" y="124" width="188" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="148.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6D28D9">physics-math</text>
+    <text x="54" y="165" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Physics &amp; Math</text>
+    <text x="54" y="187" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569">Minimal premises · scaling limits</text>
+    <text x="54" y="208" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#BE123C">Trap: hidden ideals / finite jump</text>
+    <rect x="268" y="115" width="212" height="112" rx="11" fill="#0F172A" opacity="0.05"/>
+    <rect x="268" y="112" width="212" height="112" rx="11" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="269" y="113" width="210" height="3.5" rx="2" fill="#6D28D9"/>
+    <rect x="280" y="124" width="188" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="374.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6D28D9">cs-ai-systems</text>
+    <text x="280" y="165" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">CS, AI &amp; Systems</text>
+    <text x="280" y="187" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569">Matched compute · key ablations</text>
+    <text x="280" y="208" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#BE123C">Trap: tuning bias / leakage</text>
+    <rect x="494" y="115" width="212" height="112" rx="11" fill="#0F172A" opacity="0.05"/>
+    <rect x="494" y="112" width="212" height="112" rx="11" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="495" y="113" width="210" height="3.5" rx="2" fill="#6D28D9"/>
+    <rect x="506" y="124" width="188" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="600.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6D28D9">bio-med</text>
+    <text x="506" y="165" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Bio &amp; Medicine</text>
+    <text x="506" y="187" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569">Controls · biological replicates</text>
+    <text x="506" y="208" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#BE123C">Trap: pseudoreplication / causal</text>
+    <rect x="720" y="115" width="212" height="112" rx="11" fill="#0F172A" opacity="0.05"/>
+    <rect x="720" y="112" width="212" height="112" rx="11" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="721" y="113" width="210" height="3.5" rx="2" fill="#6D28D9"/>
+    <rect x="732" y="124" width="188" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="826.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6D28D9">chem-materials-eng</text>
+    <text x="732" y="165" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Chem, Mat &amp; Eng</text>
+    <text x="732" y="187" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569">Multi-modal · batch repeatability</text>
+    <text x="732" y="208" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#BE123C">Trap: hero sample / no stress test</text>
+    <rect x="946" y="115" width="212" height="112" rx="11" fill="#0F172A" opacity="0.05"/>
+    <rect x="946" y="112" width="212" height="112" rx="11" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="947" y="113" width="210" height="3.5" rx="2" fill="#6D28D9"/>
+    <rect x="958" y="124" width="188" height="21" rx="10.5" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="1052.0" y="138.0" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10" font-weight="600" fill="#6D28D9">social-econ</text>
+    <text x="958" y="165" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Social &amp; Econ</text>
+    <text x="958" y="187" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500" fill="#475569">Construct validity · causal ID</text>
+    <text x="958" y="208" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.6" font-weight="500" fill="#BE123C">Trap: omitted vars / HARKing</text>
+    <rect x="42" y="238" width="1116" height="32" rx="16" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1"/>
+    <text x="600" y="258" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#475569">×   6 ORTHOGONAL CONTRIBUTION METHODS:   theory  ·  empirical  ·  causal  ·  tool  ·  benchmark  ·  negative   ×</text>
+    <text x="44" y="296" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="700" fill="#2563EB" letter-spacing="0.4">2 · SIX VENUE EVALUATION ARCHETYPES (--venue-type; concrete journal rules still verified against current official policy)</text>
+    <rect x="42" y="311" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="42" y="308" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="42" y="322" width="4" height="94" rx="2" fill="#2563EB"/>
+    <text x="58" y="334" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Multidisciplinary Flagship</text>
+    <text x="58" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">Nature · Science · PNAS</text>
+    <rect x="258" y="320" width="132" height="22" rx="11.0" fill="#EFF6FF" stroke="#BFDBFE" stroke-width="1"/><text x="324.0" y="334.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#2563EB">Editorial desk triage</text>
+    <line x1="58" y1="364" x2="388" y2="364" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="58" y="386" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Cross-field advance + decisive Fig 1</text>
+    <text x="58" y="409" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Specialist framing / incremental pitch</text>
+    <rect x="420" y="311" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="420" y="308" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="420" y="322" width="4" height="94" rx="2" fill="#6D28D9"/>
+    <text x="436" y="334" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Flagship Letters</text>
+    <text x="436" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">PRL · JACS Comm. · Nano Lett.</text>
+    <rect x="636" y="320" width="132" height="22" rx="11.0" fill="#F5F3FF" stroke="#DDD6FE" stroke-width="1"/><text x="702.0" y="334.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#6D28D9">Field editors + cap</text>
+    <line x1="436" y1="364" x2="766" y2="364" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="436" y="386" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Page-1 broad interest across subfields</text>
+    <text x="436" y="409" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Compressed long paper / routine apply</text>
+    <rect x="798" y="311" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="798" y="308" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="798" y="322" width="4" height="94" rx="2" fill="#0D9488"/>
+    <text x="814" y="334" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Archival Full-Length</text>
+    <text x="814" y="353" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">PRX · PRA/B · JMLR · IEEE</text>
+    <rect x="1014" y="320" width="132" height="22" rx="11.0" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/><text x="1080.0" y="334.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#0D9488">Specialist referees</text>
+    <line x1="814" y1="364" x2="1144" y2="364" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="814" y="386" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Full proofs/protocols + failure regimes</text>
+    <text x="814" y="409" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Skipped assumptions / missing classics</text>
+    <rect x="42" y="447" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="42" y="444" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="42" y="458" width="4" height="94" rx="2" fill="#B45309"/>
+    <text x="58" y="470" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Premier Conferences</text>
+    <text x="58" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">NeurIPS · ICML · STOC · SOSP</text>
+    <rect x="258" y="456" width="132" height="22" rx="11.0" fill="#FFFBEB" stroke="#FDE68A" stroke-width="1"/><text x="324.0" y="470.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#B45309">Multi-reviewer + AC</text>
+    <line x1="58" y1="500" x2="388" y2="500" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="58" y="522" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Tech overview / matched strong baselines</text>
+    <text x="58" y="545" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Overclaiming / unequal tuning budget</text>
+    <rect x="420" y="447" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="420" y="444" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="420" y="458" width="4" height="94" rx="2" fill="#0D9488"/>
+    <text x="436" y="470" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Soundness-First Venues</text>
+    <text x="436" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">PLOS ONE · Reg. Reports</text>
+    <rect x="636" y="456" width="132" height="22" rx="11.0" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1"/><text x="702.0" y="470.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#0D9488">Validity-first editors</text>
+    <line x1="436" y1="500" x2="766" y2="500" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="436" y="522" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Rigorous design, replications &amp; nulls</text>
+    <text x="436" y="545" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Control flaws / unsupported extrapolation</text>
+    <rect x="798" y="447" width="360" height="122" rx="12" fill="#0F172A" opacity="0.05"/>
+    <rect x="798" y="444" width="360" height="122" rx="12" fill="#FFFFFF" stroke="#DCE3EE" stroke-width="1.1"/>
+    <rect x="798" y="458" width="4" height="94" rx="2" fill="#BE123C"/>
+    <text x="814" y="470" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.8" font-weight="700" fill="#0F172A">Reviews &amp; Benchmarks</text>
+    <text x="814" y="489" text-anchor="start" font-family="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace" font-size="10.2" font-weight="500" fill="#64748B">Reviews · Perspectives · Data</text>
+    <rect x="1014" y="456" width="132" height="22" rx="11.0" fill="#FFF1F2" stroke="#FECDD3" stroke-width="1"/><text x="1080.0" y="470.4" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.8" font-weight="600" fill="#BE123C">Section editors</text>
+    <line x1="814" y1="500" x2="1144" y2="500" stroke="#DCE3EE" stroke-width="0.9"/>
+    <text x="814" y="522" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#0F172A">Wins: Organizing taxonomy / clean protocols</text>
+    <text x="814" y="545" text-anchor="start" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2" font-weight="500" fill="#BE123C">Risk: Paper-by-paper list / contaminated tests</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="590" rx="18" fill="none" stroke="#D8E0EB" stroke-width="1.2"/>
+</svg>

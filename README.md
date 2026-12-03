@@ -1,92 +1,76 @@
+<div align="center">
+
 # PaperShaper
 
-*From research to a clear paper, with you in charge.*
+**From raw research to a clear, defensible paper — with you in charge.**
 
-[中文说明](README.zh-CN.md) · [MIT license](LICENSE) · [Contributing](CONTRIBUTING.md)
+[中文说明](README.zh-CN.md) · [Workflow Guide](docs/workflow.md) · [Validation](docs/validation.md) · [Environment](docs/environment.md) · [Contributing](CONTRIBUTING.md)
 
 [![Tests](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml/badge.svg)](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-2563EB)
+![Entry Size](https://img.shields.io/badge/SKILL.md-%3C%203%20KB-0D9488)
+[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-PaperShaper turns research files into an evidence-backed argument and a section-by-section writing plan. AI traces findings, implementation details and references, reconstructs the reasoning, and offers ways to organize the paper. You decide the contribution, structure, emphasis and final expression. Each round saves concrete work and your decisions, giving the next step a clear starting point.
+</div>
 
-Start with a paper plan, then choose how to develop each section. Add specialist skills for search, citation checks, figures or review when you need them.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/hero-en-light.svg">
+  <img alt="PaperShaper overview: 3 progressive entry modes across 5 domains, 6 contribution types, and 6 venue archetypes" src="assets/hero-en-light.svg" width="100%">
+</picture>
 
-## How it works
+PaperShaper is a cross-disciplinary agent skill and zero-dependency Python controller for researchers. Use it to **organize raw results into a coherent story, prioritize minimal strengthening checks, compare venue archetypes, audit existing LaTeX manuscripts, or verify reviewer rebuttals** — without letting AI invent claims, silently expand scope, or rewrite unapproved paragraphs.
 
-Sources and goal → Evidence map → Argument and outline → Section cycle → Final review. AI prepares the work; you check it, choose a direction and confirm the next step.
-
-```mermaid
 ---
-config:
-  theme: base
-  look: classic
-  layout: dagre
-  themeCSS: ".edgeLabel rect, .labelBkg { opacity: 1 !important; }"
-  themeVariables:
-    fontFamily: 'Arial, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
-    fontSize: 16px
-    primaryColor: '#ffffff'
-    primaryTextColor: '#24292f'
-    primaryBorderColor: '#8c959f'
-    lineColor: '#8c959f'
-    textColor: '#24292f'
-    edgeLabelBackground: '#f6f8fa'
-  flowchart:
-    htmlLabels: false
-    nodeSpacing: 24
-    rankSpacing: 24
-    padding: 12
-    wrappingWidth: 180
-    curve: linear
+
+## Why PaperShaper instead of bare prompting?
+
+| Concern in real manuscripts | Bare LLM prompting | PaperShaper |
+| --- | --- | --- |
+| **Overclaiming & scope drift** | Smooths conditional or finite findings into headline breakthroughs. | Separates `proved`, `conditional`, `finite_check`, and `open` claims; renders registered scope beside manuscript passages (`audit --render-md`). |
+| **Field & venue blindness** | Gives one generic outline regardless of discipline or journal tier. | Combines **5 domain lenses × 6 contribution types × 6 venue archetypes** on demand so framing matches editorial triage vs. specialist review. |
+| **Unapproved rewrites** | Quietly edits untouched paragraphs or drops caveats during revision. | Enforces line-range and marker edit locks (`check-edit`) and pins PDF delivery bytes to the declared source snapshot. |
+| **Prompt & context bloat** | Pastes huge checklists into every turn. | Keeps `SKILL.md` under **3 KB** (`<= 3,200` chars); loads only the current task's principles, excerpts, and decisions (default 8,000-char packet cap). |
+| **Author ownership** | Picks the "best" sell and jumps straight to prose. | Defaults to planning, requires explicit author decisions (`value_focus`, `delivery_id`), and authorizes writing one unit at a time. |
+
 ---
-flowchart LR
-    A["Sources & goal<br/>Author: set goal<br/>AI: read project"]
-    B["Evidence map<br/>Author: check facts<br/>AI: trace results"]
-    C["Argument & plan<br/>Author: decide<br/>AI: offer options"]
-    D["Section cycle<br/>Author: write, review<br/>AI: support"]
-    E["Final paper<br/>Author: finalize<br/>AI: checks"]
 
-    A --> B --> C
-    C -->|Agree| D
-    D -->|Done| E
-    D -.->|Replan| C
-    E -.->|Revise| D
-```
+## Core 4-step shaping pipeline
 
-Confirm the value focus after the evidence inventory, then compare mainlines. Each later task and specialist request carries the selected results, your supplied reason and the review version. Review each delivery, carry your decisions forward, and return to the relevant step for revisions. Start with the argument and outline, then choose support for each unit: feedback on your own writing, expression support, or an AI draft you authorize.
+When you have a batch of results and need to turn them into a paper plan — **without initializing a stateful workflow** — run the stateless 4-step shaping contract (`plan-task --task shaping`).
 
-[See stage inputs, deliveries and operating details in the workflow guide →](docs/workflow.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/shaping-pipeline-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/shaping-pipeline-en-light.svg">
+  <img alt="Core 4-step shaping pipeline separating AI preparation from author decisions" src="assets/shaping-pipeline-en-light.svg" width="100%">
+</picture>
 
-## Understand a complex project
+### Cross-disciplinary & venue evaluation map
 
-Before proposing a paper, R02 produces a project brief, result/evidence map and
-research reasoning chain. A standard-library tool follows selected source entries,
-indexes result candidates and checks that each has a recorded disposition. Claims
-keep their conditions, source lines and evidence status; links explain the premises,
-conclusion and any missing bridge. R02 adds value cards separating the result, advance over the baseline, possible value and scope costs. AI may recommend; the author explicitly selects priorities before R04 proposes mainlines tied to those results.
-The research dependency chain and the paper's presentation order remain separate.
+PaperShaper decouples **disciplinary standards** (`--domain`), **contribution method** (`--contribution`), and **publication paradigm** (`--venue-type`). Mix multiple lenses for interdisciplinary work; concrete per-journal rules are still verified against current official primary sources.
 
-The tool checks source versions, candidate coverage, references between records,
-derivation cycles and declared gaps. AI interprets the content; the author assesses
-the findings and chooses the paper's argument. See
-[the task-specific record contract](references/research-records.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/domain-venue-map-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/domain-venue-map-en-light.svg">
+  <img alt="5 domain lenses, 6 contribution methods, and 6 venue evaluation archetypes" src="assets/domain-venue-map-en-light.svg" width="100%">
+</picture>
 
-New work directories enable these structured checks by default. Existing directories
-keep their recorded contract and review history. To try the updated contract, use
-a new diagnostic directory and bring its recommendations to the author for review.
+---
 
-## Install as a skill
+## 60-second quick start
 
-Python **3.9+** is required; prefer a maintained release. The controller and tests use only the Python standard library. A host that can read `SKILL.md` and run local Python commands is needed. The CI matrix covers CPython 3.11–3.15 on Linux, Windows and macOS, plus Linux compatibility checks for CPython 3.9/3.10 and PyPy 3.11. See [environment setup and coverage](docs/environment.md).
+Requires **Python 3.9+** (standard library only — no `pip install`) and any agent host that reads `SKILL.md` and runs local Python commands. See [environment coverage](docs/environment.md).
 
-For Codex, clone this repository into the skills directory:
+**Install into Codex (or place the repository in your host's skills directory):**
 
 ```sh
 mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-git clone https://github.com/SAFuDarren/paper-shaper.git \
-  "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper"
+git clone https://github.com/SAFuDarren/paper-shaper.git "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper"
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/paper-shaper/scripts/framework.py" doctor
 ```
 
-On Windows PowerShell:
+<details>
+<summary>Windows PowerShell install</summary>
 
 ```powershell
 $paperSkillRoot = if ($env:CODEX_HOME) { Join-Path $env:CODEX_HOME "skills" } else { Join-Path $HOME ".codex\skills" }
@@ -95,117 +79,73 @@ git clone https://github.com/SAFuDarren/paper-shaper.git (Join-Path $paperSkillR
 py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 ```
 
-Use `python` in an activated environment; use `py -3` or `python` on Windows, and usually `python3` on macOS/Linux. Run `doctor` when first installing or changing interpreters. The commands below use `python3` as the POSIX example.
+</details>
 
-Then, in your research project, ask:
+**Start in your research project with plain language:**
 
-> Use $paper-shaper to read this project and prepare the current planning task. Keep the manuscript in planning mode and wait for my review.
+- **Shape fresh results:**
+  > Use `$paper-shaper` (`plan-task --task shaping`) for our physics/theory results. Classify what belongs in the main text vs. appendix, separate validity blockers from venue-upgrade checks, compare two narrative arcs, and propose a 3-tier venue ladder for me to choose from.
+- **Audit an existing LaTeX draft:**
+  > Use `$paper-shaper` to audit `./manuscript` in `--existing` mode with `--hygiene --double-blind` and `--render-md`. Check our claims against the recorded evidence without modifying any files.
+- **Verify a reviewer rebuttal:**
+  > Use `$paper-shaper` (`plan-task --task rebuttal` and `audit-rebuttal --existing`) to verify that every reviewer response matches the actual diff between our submitted and revised drafts.
 
-For another compatible host, place the complete repository in its skill location, with `scripts/`, `config/`, `references/`, and `agents/` alongside `SKILL.md`. Task contracts are currently written in Chinese; CLI messages and the example below are in English. Tell your host which language to use for discussion and writing.
+### What the output looks like
 
-## Try the controller
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/workbench-preview-en-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/workbench-preview-en-light.svg">
+  <img alt="Workbench output preview showing stateless 4-step shaping and read-only claim-vs-passage LaTeX audit" src="assets/workbench-preview-en-light.svg" width="100%">
+</picture>
 
-These commands work from the repository root as a smoke check. For real work, use a project-appropriate work directory and pass that project's root.
-
-```sh
-python3 scripts/framework.py doctor
-python3 scripts/framework.py init ./paper-work --project-root .
-python3 scripts/framework.py status ./paper-work
-python3 scripts/framework.py packet ./paper-work
-python3 scripts/framework.py start ./paper-work
-python3 scripts/framework.py form ./paper-work
-```
-
-The AI completes the task and saves a result manifest matching `form`. An explicitly fictional example is provided in [examples/](examples/).
-
-```sh
-python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py render ./paper-work
-```
-
-Submission checks required output roles, files, self-checks and decisions to make. It freezes the delivery and prepares it for your review.
-
-After a real, unambiguous author approval, record the actual message reference and quotation with `review`. Use a selection file for multiple options and for R02 value focus, including a single recommended option. For example: `{"value_focus":{"selected":["V1"],"reason":"Your reason, if supplied"}}`. Other decisions also need a selection when ambiguous. Run the command help for exact arguments:
+<details>
+<summary>Try the stateless CLI commands directly (read-only, no files written)</summary>
 
 ```sh
-python3 scripts/framework.py review --help
-python3 scripts/framework.py help
+# 1. Stateless 4-step shaping contract (repeatable --domain, --contribution, --venue-type)
+python3 scripts/framework.py plan-task --task shaping \
+  --goal "Finite-size theoretical bound with small-scale numerical checks; compare archival vs. flagship" \
+  --domain physics-math --contribution theory \
+  --venue-type archival-disciplinary --venue-type multidisciplinary-flagship
+
+# 2. Focused single-question principle lookup
+python3 scripts/framework.py plan-task --task strengthening \
+  --goal "Observational clinical association with repeated participant readings" \
+  --domain bio-med --contribution causal --contribution empirical
+
+# 3. Deterministic benchmark on built-in flawed synthetic LaTeX manuscripts
+python3 tests/benchmark_draft_quality.py
 ```
 
-Both approval and revision commands require `--delivery-id`. Record the identifier from the delivery when showing its frozen artifacts to the author, then send that identifier with the actual reply. If the intended delivery cannot be recovered, show the current package and obtain a decision for it. The `submit`, `status`, and `packet` responses expose the identifier for an awaiting review. Existing saved deliveries can be shown and reviewed through the same interface.
+</details>
 
-## Choose an entry point
+---
 
-| Task | Public commands |
-| --- | --- |
-| Full evidence-led planning | `doctor`, `init`, `status`, `packet`, `start`, `form`, `template`, `validate`, `submit`, `render` and `review`. R04 requires all five assessments and a strengthening plan. `validate` checks candidate records read-only and `render` displays the frozen review. |
-| One focused question | `plan-task --task TASK --goal TEXT` selects task guidance. Add repeatable `--contribution` and `--domain` lenses as needed. Add `--venue-type` to the venue task to compare archetypes. |
-| Stateless shaping | `plan-task --task shaping --goal TEXT` returns the ordered result, strengthening, narrative and venue discussion contract. The same three selectors are available. The author decides which route to take. |
-| Section writing and handoff | `authorize` records author permission for a named unit. `attach`, `detach`, `retire-input`, `reopen` and `relocate` maintain registered materials and decisions. `discover`, `bind` and `request` scope optional capabilities. |
-| Audit manuscript evidence | `audit WORK --spec audit.json` reads the recorded research map. `--existing` uses an existing draft root. `--hygiene` follows literal TeX/Bib inputs and checks refs, citations, figures and draft markers. `--double-blind` enables identity checks. `--notation` and `--build-log` inspect a notation ledger and an existing engine log. |
-| Revise or verify responses | `check-edit` checks bounded changes. `audit --previous` rechecks changed evidence. `audit-rebuttal` verifies reviewer responses against frozen delivery IDs or explicit hashed drafts with `--existing`. |
+## Choose the depth you need
 
-Run `help` for command contracts and use each command's `--help` for flags. R05/R06 can attach `figure_plan` and `notation_ledger`. R03/R08 can attach `mock_review`, and R08 can attach a `readiness_checklist` summarized in `validate`, `submit`, `status` and the review renderer. The author evaluates substantive findings and keeps control of writing and submission. [Stages and lightweight loop](docs/workflow.md) · [Writing and review standards](references/writing-and-review-standards.md) · [Audit and rebuttal inputs](references/manuscript-audit.md)
+| Depth | When to use | Key commands |
+| --- | --- | --- |
+| **1 · Focused question** | Check one decision (venue, contribution, narrative, results, strengthening, writing, figures, rebuttal) with zero setup. | `plan-task --task TASK --goal TEXT [--domain ...] [--contribution ...] [--venue-type ...]` |
+| **2 · Stateless shaping** | Organize a batch of results into packaging, strengthening trade-offs, 2 narrative arcs, and a venue ladder before committing to prose. | `plan-task --task shaping --goal TEXT [...]` |
+| **3 · Existing LaTeX audit & rebuttal** | Audit claims, numbers, runs, citations, multi-file `\input`/`.bib` hygiene, double-blind leaks, notation drift, and build logs; lock bounded edits and verify rebuttals. | `audit DIR --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`, `check-edit`, `audit --previous`, `audit-rebuttal --existing` |
+| **4 · Full R01–R08 workflow** | High-stakes collaborative planning and unit-by-unit authorized writing with frozen receipts, `value_focus`, `template`, `validate`, `render`, `reopen`, and `relocate`. | `init`, `packet`, `start`, `form`, `template`, `validate`, `submit`, `render`, `review`, `authorize`, `discover`/`bind`/`request` |
 
-For an existing LaTeX draft, use the three-step loop without initializing workflow state.
+Operational walkthroughs for R01–R08, optional specialist skill bindings (`discover`/`bind`/`request`), `--edit-spec`, and cross-machine `relocate` live in [the workflow guide](docs/workflow.md). Audit and rebuttal schemas live in [references/manuscript-audit.md](references/manuscript-audit.md).
 
-1. Get focused guidance with `plan-task`, then diagnose the selected passages with `audit SOURCE_ROOT --existing --spec audit.json --hygiene`.
-2. After the author authorizes edits, check the agreed scope with `check-edit`.
-3. Compare with `audit --previous` and match the recorded PDF to the declared source snapshot. Run any necessary build through the project's own build entry point.
+---
 
-## Keep context focused
+## Verification, boundaries & development
 
-- The short skill entry delegates process rules to the controller.
-- `packet` includes the current stage, relevant approved summaries and decisions, selected material excerpts, and current capabilities.
-- The default packet limit is **8,000 characters**, not tokens. Required content exceeding the limit causes an explicit error; optional omissions are reported.
-- `attach` selects source files and line ranges. `detach` removes an excerpt while retaining its source hash.
-- `request` prepares a small handoff for one capability, selected materials and one output; the host carries out that task.
-
-For example, ask a paper-reading skill for one reference card, save it, then process the next paper. Use those cards to prepare a compact comparison for the author.
-
-## Add or replace skills
-
-Start with the tools available in your host. Add capabilities for literature search, paper reading, citation verification, argument planning, writing, figures, review or document output as needed.
-
-```sh
-python3 scripts/framework.py discover ./paper-work --capability paper-reading
-python3 scripts/framework.py bind ./paper-work \
-  --capability paper-reading \
-  --entry /absolute/path/to/selected-skill/SKILL.md \
-  --hint "Analyze only the requested paper and return a reference card."
-```
-
-Bind before starting the task. A custom capability can be attached to a stage with `--stage`, such as `R06`. Skill discovery covers common local directories and plugin caches; it can also use additional search roots or a direct entry path. You choose which skills to install.
-
-Providers are optional and replaceable, with their own licenses and instructions. Give each one a defined task and bring its result into the same author review. See [validation notes](docs/validation.md) for the scope of provider checks.
-
-## Progress and review
-
-A project work directory keeps progress, review records, frozen deliveries and registered source versions. Use `reopen` when inputs or decisions change; affected work returns for review while earlier records remain available. After revising R05 or an upstream decision, approve the new architecture and authorize its writing units. Retire moved or removed inputs explicitly, then register their replacements. Use `bind --resource relative/path` once per provider file used alongside the entry. The controller checks the selected files during active work. An entry-only binding covers only the entry. Reopen and rebind to adopt changed bytes.
-
-To resume after moving a project, copy the project and the existing work directory, preserving their internal paths. Preview with `relocate ./paper-work --project-root ./moved-project`. Add `--provider CAPABILITY=PATH` for each moved skill entry. Run the same command with `--apply` after a passing preview, then use `status` or `packet` to resume. Relocation checks registered current inputs, frozen deliveries, and active provider files while preserving past approvals. Changed inputs require the existing reopen flow.
-
-The controller maintains registered records, versions and workflow order. AI provides analysis; the author reviews the research and expression. The host manages the model and session context, and the author decides when to publish or submit. See [validation notes](docs/validation.md) for the exact checks.
-
-## Check an explicitly bounded manuscript revision
-
-Use `check-edit WORK --before OLD --after NEW` with work-relative paths. The optional `--lines FIRST:LAST` may repeat and restricts changes to baseline lines. Whole-file `--require-text` and `--forbid-text` retain their scope. To check wording inside an exact pair of unique marker lines, supply `--target-begin`, `--target-end`, and `--target-require-text` or `--target-forbid-text`.
-
-For a writing or manuscript delivery, pass `--edit-spec` to `start` when the author specifies the bounds. The JSON contains `version: "1"`, `node` for the approved baseline, its `role` and `sha256`, unique whole-line `begin` and `end` markers, and optional `require` and `forbid` arrays. The same role must be submitted. The review packet includes the diff locations and both file fingerprints.
-
-## Development
+- **Zero dependencies & cross-platform CI**: tested across 18 CI environments (CPython 3.11–3.15 on Linux/Windows/macOS, plus Linux CPython 3.9/3.10 and PyPy 3.11), including pip-free `venv` smoke tests and CP1252 pipe encoding checks.
+- **Honest boundaries**: the controller verifies record structure, hashes, edit bounds, and mechanical TeX/Bib consistency. It does **not** authenticate human messages, prove scientific correctness, or guarantee publication — the author judges research value and final submission. See [requirements & validation](docs/validation.md) for measured controller performance and opt-in synthetic model comparisons.
+- **Run tests locally**:
 
 ```sh
 python3 -m unittest discover -s tests -v
+python3 tests/smoke_venv.py
+python3 scripts/check_public_content.py --tracked
 ```
 
-The test suite covers the state controller, real CLI transitions, review gates, context limits, frozen versions, optional capability bindings, scoped requests, and Unicode paths/output. Approval records in the tests use fictional examples.
+Keep real manuscripts, private results, and runtime work directories outside the public source tree; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Tests also cover authorization revocation, missing-input recovery, schedule integrity, BOM files, environment diagnosis and bounded-memory file access. Every CI configuration runs a fresh environment without pip. See the [requirements and validation notes](docs/validation.md).
-
-Runtime files and research materials belong outside the public source tree. See [CONTRIBUTING.md](CONTRIBUTING.md) before sharing a reproduction.
-
-## License
-
-[MIT](LICENSE). Optional third-party skills are distributed separately under their own terms.
+**License:** [MIT](LICENSE). Optional third-party skills are installed separately under their own licenses.
