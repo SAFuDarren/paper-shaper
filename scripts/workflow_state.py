@@ -35,9 +35,16 @@ def nonempty(value):
 
 
 def excerpt(path, start, end):
-    """Read only through the requested range; accept universal newlines and UTF-8 BOM."""
+    """Read only through the requested range; accept universal newlines, UTF-8 BOM, and structured docs."""
+    path = Path(path)
+    if path.suffix.lower() in {".ipynb", ".docx", ".xlsx"}:
+        import project_readers
+        lines = project_readers.read_lines(path)
+        if end > len(lines):
+            raise ValueError("material line range no longer exists")
+        return "\n".join(f"{number}: {lines[number - 1]}" for number in range(start, end + 1))
     selected = []
-    with Path(path).open(encoding="utf-8-sig") as stream:
+    with path.open(encoding="utf-8-sig") as stream:
         for number, physical_line in enumerate(stream, 1):
             if start <= number <= end:
                 selected.append(f"{number}: {physical_line.rstrip(chr(10) + chr(13))}")

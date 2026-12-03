@@ -12,7 +12,9 @@ proof you checked. Preserve existing result IDs and exact scientific scope.
 2. Run `research_map.py index --root PROJECT --scope PATH --out inventory.json`.
    Repeat `--scope` for the selected inputs. `--follow-tex` follows literal TeX
    inputs/bibliography; `--id-pattern REGEX` optionally locates existing result IDs.
-   The index reports candidates, hashes, missing includes and unresolved citations.
+   The index reports candidates, hashes, missing includes and unresolved citations
+   across plain text/code and structured project documents (`.ipynb`, `.docx`, `.xlsx`,
+   extracted via Python stdlib while hashing original raw bytes).
    It does not execute code or infer what is true. Inspect reported exclusions and
    `id_family_hints`: untracked result-like ID families are discovery hints, not
    verified results. Cover all relevant families/variants in the result index.
