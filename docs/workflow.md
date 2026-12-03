@@ -86,10 +86,11 @@ Search, paper reading, citation verification, writing, figures, review and docum
 For example, bind an installed anti-defensive-writing skill as `narrative-review` at R04 or R06. The host AI executes the bounded `request` and includes its output in the stage’s `artifacts`. Add bindings before `start`; use `reopen` when adding one during a working task.
 
 ```sh
-python3 scripts/framework.py discover ./paper-work --capability paper-reading
+python3 scripts/framework.py discover --stateless
+python3 scripts/framework.py plan-task --task shaping --goal "..." --discover-skills
 python3 scripts/framework.py bind ./paper-work \
   --capability paper-reading \
-  --entry /absolute/path/to/selected-skill/SKILL.md \
+  --from-discovered nature-paper-card \
   --hint "Analyze only the requested paper and return a reference card."
 ```
 

@@ -431,6 +431,29 @@ def discover(capability, extra=(), project_root=None):
             "note": "installed copies, not a claim about which version the host has activated"}
 
 
+def resolve_discovered_skill(name, extra=(), project_root=None):
+    if not core.nonempty(name) or "/" in name or "\\" in name or name in {".", ".."}:
+        raise WorkflowError("invalid discovered skill name: " + str(name))
+    matches = [root / name / "SKILL.md" for root in skill_roots(extra, project_root=project_root)
+               if (root / name / "SKILL.md").is_file()]
+    unique = list(dict.fromkeys(p.resolve() for p in matches))
+    if not unique:
+        raise WorkflowError("discovered skill not found: " + name)
+    if len(unique) > 1:
+        raise WorkflowError("multiple installed copies found for " + name + "; pass --entry explicitly")
+    return unique[0]
+
+
+def discover_for_task(task, extra=(), project_root=None):
+    rows = []
+    for cap in planning_tasks.TASK_CAPABILITIES.get(task, ()):
+        found = discover(cap, extra, project_root=project_root)
+        matched = [{"name": c["name"], "entry": c["entry"], "bytes": c["bytes"]}
+                   for c in found["candidates"] if c["available"]]
+        rows.append({"capability": cap, "description": found["description"], "matched": matched})
+    return rows
+
+
 def active_caps(state, stage):
     return list(dict.fromkeys(STAGES[stage]["capabilities"] +
                 state["extensions"]["extra_capabilities"].get(stage, [])))
@@ -1084,7 +1107,10 @@ def mutate(state, work, args):
     if command == "bind":
         if any(n["status"] in {"working", "awaiting_review"} for n in state["nodes"]):
             raise WorkflowError("finish revision/reopen the current task before changing its provider; old approved results keep their frozen provenance")
-        entry = Path(args.entry).expanduser().resolve()
+        if bool(args.entry) == bool(args.from_discovered):
+            raise WorkflowError("bind requires exactly one of --entry or --from-discovered")
+        entry = (resolve_discovered_skill(args.from_discovered, args.root, project_root=state["project_root"])
+                 if args.from_discovered else Path(args.entry).expanduser().resolve())
         if not entry.is_file():
             raise WorkflowError("skill entry is not installed/readable")
         default_stages = {r for r, cfg in STAGES.items()
@@ -1404,7 +1430,7 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
         s = sub.add_parser(name)
-        s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor"} else None)
+        s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
         if name == "start":
@@ -1476,7 +1502,9 @@ def parser():
             s.add_argument("--method", choices=["author_drafts", "expression_support", "bounded_ai_draft"], required=True)
         if name == "bind":
             s.add_argument("--capability", required=True)
-            s.add_argument("--entry", required=True)
+            s.add_argument("--entry", help="explicit path to the selected skill's SKILL.md")
+            s.add_argument("--from-discovered", help="resolve an installed skill by folder name from searched skill roots")
+            s.add_argument("--root", action="append", default=[], help="extra skill search root for --from-discovered")
             s.add_argument("--resource", action="append", default=[], help="relative provider file to freeze")
             s.add_argument("--hint", default="only the current task; no full pipeline or approval authority")
             s.add_argument("--stage", choices=[r for r in STAGES if re.fullmatch(r"R\d\d", r)])
@@ -1488,6 +1516,8 @@ def parser():
         if name == "discover":
             s.add_argument("--capability")
             s.add_argument("--root", action="append", default=[])
+            s.add_argument("--stateless", action="store_true", help="discover installed skills without a workflow directory")
+            s.add_argument("--project-root", type=Path, help="optional project root to include with --stateless")
     scoped = sub.add_parser("plan-task", help="select focused principles or a stateless shaping contract")
     scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
     scoped.add_argument("--goal", required=True)
@@ -1496,6 +1526,12 @@ def parser():
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help="repeatable for venue or shaping: " + ", ".join(planning_tasks.VENUE_TYPES))
+    scoped.add_argument("--discover-skills", action="store_true",
+                        help="attach lightweight pointers to installed specialist skills matching this task")
+    scoped.add_argument("--skill-root", action="append", default=[],
+                        help="extra skill search root when --discover-skills is set")
+    scoped.add_argument("--project-root", type=Path,
+                        help="optional project root to scan when --discover-skills is set")
     return p
 
 
@@ -1529,9 +1565,26 @@ def main():
             result = planning_tasks.packet(
                 ROOT / "references", args.task, args.goal, args.contribution,
                 domains=args.domain, venue_types=args.venue_type)
+            if args.discover_skills:
+                if CONFIG_ERROR:
+                    raise WorkflowError(CONFIG_ERROR)
+                proj = args.project_root.expanduser().resolve() if args.project_root else None
+                result["recommended_capabilities"] = discover_for_task(args.task, args.skill_root, project_root=proj)
+                result["skill_routing_note"] = "pointers only; external skills are never loaded or auto-executed"
+        elif args.command == "discover" and args.stateless:
+            if CONFIG_ERROR:
+                raise WorkflowError(CONFIG_ERROR)
+            proj = args.project_root.expanduser().resolve() if args.project_root else None
+            capabilities = ([args.capability] if args.capability
+                            else [k for k, v in CAPS.items() if isinstance(v, dict)])
+            result = {"mode": "stateless",
+                      "capabilities": [discover(c, args.root, project_root=proj) for c in capabilities],
+                      "executed": False}
         else:
             if CONFIG_ERROR:
                 raise WorkflowError(CONFIG_ERROR)
+            if args.work is None:
+                raise WorkflowError(args.command + " requires a WORK directory (or --stateless for discover)")
             work = args.work.expanduser().resolve()
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve())

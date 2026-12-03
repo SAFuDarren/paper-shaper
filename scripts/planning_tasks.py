@@ -15,6 +15,18 @@ TASKS = {
     "rebuttal": ("rebuttal",),
     "shaping": ("results", "strengthening", "narrative", "venue"),
 }
+TASK_CAPABILITIES = {
+    "venue": ("venue-research", "literature-search", "paper-reading"),
+    "contribution": ("literature-search", "paper-reading", "citation-verification"),
+    "narrative": ("argument-planning", "paper-reading"),
+    "results": ("argument-planning", "statistics-review", "data-availability"),
+    "strengthening": ("literature-search", "statistics-review", "paper-review"),
+    "writing": ("academic-writing", "citation-verification", "data-availability"),
+    "figures": ("scientific-figure", "statistics-review"),
+    "rebuttal": ("rebuttal-drafting", "citation-verification", "paper-review"),
+    "shaping": ("literature-search", "paper-reading", "venue-research", "paper-review",
+                "statistics-review", "scientific-figure"),
+}
 CONTRIBUTIONS = ("theory", "empirical", "causal", "tool", "benchmark", "negative")
 DOMAINS = ("physics-math", "cs-ai-systems", "bio-med", "chem-materials-eng", "social-econ")
 VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-disciplinary",

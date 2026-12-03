@@ -88,10 +88,11 @@ R05 的 `unit_plan` 确定单元列表与顺序。单元可以是一节或其他
 例如，将反防御性写作以 `narrative-review` 绑定到 R04 或 R06。宿主 AI 按 `request` 的目标和选定材料执行，将输出纳入本轮 `artifacts`。新增绑定放在本轮 `start` 前；已开始时先 `reopen` 再绑定。
 
 ```sh
-python3 scripts/framework.py discover ./paper-work --capability paper-reading
+python3 scripts/framework.py discover --stateless
+python3 scripts/framework.py plan-task --task shaping --goal "..." --discover-skills
 python3 scripts/framework.py bind ./paper-work \
   --capability paper-reading \
-  --entry /absolute/path/to/selected-skill/SKILL.md \
+  --from-discovered nature-paper-card \
   --hint "只分析指定论文并输出一张参考卡。"
 ```
 
