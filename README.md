@@ -1,5 +1,3 @@
-<div align="center">
-
 # PaperShaper
 
 **From raw research to a clear, defensible paper — with you in charge.**
@@ -7,17 +5,8 @@
 [中文说明](README.zh-CN.md) · [Workflow Guide](docs/workflow.md) · [Validation](docs/validation.md) · [Environment](docs/environment.md) · [Contributing](CONTRIBUTING.md)
 
 [![Tests](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml/badge.svg)](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml)
-![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20stdlib%20only-2563EB)
-![Entry Size](https://img.shields.io/badge/SKILL.md-%3C%203%20KB-0D9488)
-[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-</div>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-en-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/hero-en-light.svg">
-  <img alt="PaperShaper overview: 3 progressive entry modes across 5 domains, 6 contribution types, and 6 venue archetypes" src="assets/hero-en-light.svg" width="100%">
-</picture>
+![A research plot and table on loose sheets, with a red proofreader’s mark tracing a selected result into a typeset paper.](assets/editorial-proof.svg)
 
 PaperShaper is a cross-disciplinary agent skill and zero-dependency Python controller for researchers. Use it to **organize raw results into a coherent story, prioritize minimal strengthening checks, compare venue archetypes, audit existing LaTeX manuscripts, or verify reviewer rebuttals** — without letting AI invent claims, silently expand scope, or rewrite unapproved paragraphs.
 
@@ -35,25 +24,24 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 
 ---
 
-## Core 4-step shaping pipeline
+## Four steps from results to a submission plan
 
 When you have a batch of results and need to turn them into a paper plan — **without initializing a stateful workflow** — run the stateless 4-step shaping contract (`plan-task --task shaping`).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/shaping-pipeline-en-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/shaping-pipeline-en-light.svg">
-  <img alt="Core 4-step shaping pipeline separating AI preparation from author decisions" src="assets/shaping-pipeline-en-light.svg" width="100%">
-</picture>
+| Step | PaperShaper prepares | Author decides |
+| --- | --- | --- |
+| **Results** | Maps claims to evidence and proposes what belongs in the main text or appendix. | Which contribution to lead with and what it needs. |
+| **Strengthening** | Separates gaps that threaten validity from checks that could strengthen the submission. | What to fix, what to narrow, and what merits more work. |
+| **Narrative** | Compares supported storylines and checks how they carry through the title, abstract, and first figure. | Which argument to tell and where its scope ends. |
+| **Submission** | Compares reach, primary, and fallback venues and identifies what each would require. | Where to submit or whether to develop the paper further. |
 
-### Cross-disciplinary & venue evaluation map
+### Evidence standards and venue fit
 
-PaperShaper decouples **disciplinary standards** (`--domain`), **contribution method** (`--contribution`), and **publication paradigm** (`--venue-type`). Mix multiple lenses for interdisciplinary work; concrete per-journal rules are still verified against current official primary sources.
+Combine these criteria for interdisciplinary work. Verify journal-specific requirements against current official sources.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/domain-venue-map-en-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/domain-venue-map-en-light.svg">
-  <img alt="5 domain lenses, 6 contribution methods, and 6 venue evaluation archetypes" src="assets/domain-venue-map-en-light.svg" width="100%">
-</picture>
+- **Discipline** (`--domain`) sets the [evidence tests](references/domain-lenses.md), such as checking limiting cases in physics or matching compute budgets in ML.
+- **Contribution** (`--contribution`) selects theory, empirical, causal, tool, benchmark, or negative-result criteria.
+- **Venue** (`--venue-type`) selects a [review context](references/venue-archetypes.md), from flagship editorial triage to archival or soundness-first review.
 
 ---
 
@@ -90,13 +78,15 @@ py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 - **Verify a reviewer rebuttal:**
   > Use `$paper-shaper` (`plan-task --task rebuttal` and `audit-rebuttal --existing`) to verify that every reviewer response matches the actual diff between our submitted and revised drafts.
 
-### What the output looks like
+### A finding from the synthetic benchmark
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/workbench-preview-en-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/workbench-preview-en-light.svg">
-  <img alt="Workbench output preview showing stateless 4-step shaping and read-only claim-vs-passage LaTeX audit" src="assets/workbench-preview-en-light.svg" width="100%">
-</picture>
+In the [synthetic theory benchmark](tests/benchmark_draft_quality.py), the audit places the registered claim beside the passage that uses it.
+
+| Registered claim | Manuscript wording |
+| --- | --- |
+| `C1` · Conditional bound for the finite window `m <= 4` | “Our bound […] holds for all regimes” |
+
+The audit flags `C1` for an evidence decision. The author can narrow the passage to the recorded scope or supply evidence for the extension.
 
 <details>
 <summary>Try the stateless CLI commands directly (read-only, no files written)</summary>

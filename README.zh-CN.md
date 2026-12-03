@@ -1,5 +1,3 @@
-<div align="center">
-
 # PaperShaper
 
 **把原始研究成果塑造成清晰、站得住的论文，关键取舍始终由你掌控。**
@@ -7,17 +5,8 @@
 [English](README.md) · [协同工作流指南](docs/workflow.zh-CN.md) · [验证与边界](docs/validation.md) · [环境覆盖](docs/environment.md) · [贡献规范](CONTRIBUTING.md)
 
 [![Tests](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml/badge.svg)](https://github.com/SAFuDarren/paper-shaper/actions/workflows/tests.yml)
-![Python 3.9+](https://img.shields.io/badge/python-3.9%2B%20%E9%9B%B6%E4%BE%9D%E8%B5%96%E6%A0%87%E5%87%86%E5%BA%93-2563EB)
-![Entry Size](https://img.shields.io/badge/SKILL.md-%3C%203%20KB-0D9488)
-[![License: MIT](https://img.shields.io/badge/license-MIT-475569)](LICENSE)
 
-</div>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-zh-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/hero-zh-light.svg">
-  <img alt="PaperShaper 全景图：面向多领域的三档按需入口与确定性护栏" src="assets/hero-zh-light.svg" width="100%">
-</picture>
+![两张散页上是研究曲线和数据表，红色校样笔迹把选中的结果连到排好的论文页面。](assets/editorial-proof.svg)
 
 PaperShaper 是一个面向跨学科研究者的 Agent Skill 与零依赖 Python 控制器。你可以用它来**组织散乱成果、分析最小补强与升档代价、打磨叙事弧与选刊梯队、对已有 LaTeX 稿件做证据与机械体检，或逐条核对审稿意见回复**——同时杜绝 AI 编造卖点、悄然扩大结论范围或越权改写未授权段落。
 
@@ -35,25 +24,24 @@ PaperShaper 是一个面向跨学科研究者的 Agent Skill 与零依赖 Python
 
 ---
 
-## 核心四步成稿策展链路
+## 从研究成果到投稿计划
 
 当你手头有一批研究成果，想先理顺成稿策略——**无需初始化任何状态文件**——直接运行无状态四步策展契约（`plan-task --task shaping`）：
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/shaping-pipeline-zh-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/shaping-pipeline-zh-light.svg">
-  <img alt="PaperShaper 核心四步成稿策展链路：AI 准备分析与作者主导拍板双泳道" src="assets/shaping-pipeline-zh-light.svg" width="100%">
-</picture>
+| 步骤 | PaperShaper 准备 | 作者决定 |
+| --- | --- | --- |
+| **成果取舍** | 整理主张和证据，建议哪些结果放正文，哪些放附录。 | 把哪项贡献放在前面，用哪些证据支撑。 |
+| **补强** | 分开影响结论有效性的缺口与有助于投稿的补充验证。 | 哪些要补，哪些应收窄，哪些值得继续投入。 |
+| **叙事** | 比较证据支持的叙事，并检查标题、摘要和首图能否讲清主线。 | 选哪条主线，结论讲到什么范围。 |
+| **投稿** | 比较冲刺、首选和备选渠道，列出各自所需的证据。 | 选哪个渠道，还是先继续打磨稿件。 |
 
-### 跨学科透镜 × 出版物评价范式图谱
+### 学科证据标准与投稿适配
 
-PaperShaper 将**学科共同体证据标准**（`--domain`）、**贡献方法**（`--contribution`）与**出版物评价范式**（`--venue-type`）正交解耦；交叉学科可多选组合，具体单刊格式与政策仍由 R03 核查当届官方原文。
+交叉学科可以组合下列标准。具体期刊的要求和政策以当前官方原文为准。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/domain-venue-map-zh-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/domain-venue-map-zh-light.svg">
-  <img alt="5 个学科证据透镜、6 种贡献方法与 6 类出版物评价范式全景图" src="assets/domain-venue-map-zh-light.svg" width="100%">
-</picture>
+- **学科**（`--domain`）决定[怎么核对证据](references/domain-lenses.md)，例如物理结果是否恢复正确极限、机器学习对照的算力预算是否一致。
+- **贡献**（`--contribution`）按理论、实证、因果、工具、基准或否定结果选用评估标准。
+- **投稿类型**（`--venue-type`）决定[从什么审稿视角评估](references/venue-archetypes.md)，例如旗舰刊的编辑初筛、学科长文的专家审查或方法有效性优先的评审。
 
 ---
 
@@ -90,13 +78,15 @@ py -3 (Join-Path $paperSkillRoot "paper-shaper\scripts\framework.py") doctor
 - **核对审稿意见回复（Rebuttal）：**
   > 用 `$paper-shaper`（`plan-task --task rebuttal` 与 `audit-rebuttal --existing`）核对每条审稿回复是否与提交稿和修订稿的真实改动一致。
 
-### 真实输出效果预览
+### 一条实际的合成稿审计示例
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/workbench-preview-zh-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/workbench-preview-zh-light.svg">
-  <img alt="PaperShaper 工作台效果预览：左侧四步策展策略，右侧主张与段落并排审校及机械体检" src="assets/workbench-preview-zh-light.svg" width="100%">
-</picture>
+在[合成理论稿基准](tests/benchmark_draft_quality.py)中，审计把登记的主张和引用它的稿件段落并排显示。
+
+| 已登记的主张 | 稿件表述 |
+| --- | --- |
+| `C1` · 条件性上界，适用于有限窗口 `m <= 4` | “Our bound […] holds for all regimes”（上界对所有情形成立） |
+
+审计将 `C1` 标为需要判断证据。作者可以把段落收回到已登记的范围，或为更广的结论补充证据。
 
 <details>
 <summary>直接体验只读 CLI（零状态写入）</summary>
