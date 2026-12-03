@@ -376,7 +376,7 @@ REF_CMD = re.compile(r"\\(?:eq|page|auto|C|c)?ref\*?\s*\{([^{}]+)\}")
 CITE_CMD = re.compile(r"\\(?:cite\w*|nocite)\*?(?:\s*\[[^]]*\])*\s*\{([^{}]+)\}")
 DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\\color\s*\{red\}|\?\?")
 TEX_COMMAND = re.compile(r"\\([A-Za-z@]+)\*?|\\[^\n]")
-HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include",
+HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include", "graphicspath",
                     "bibliography", "addbibresource", "includegraphics", "begin", "end", "label"}
 DISPLAY_ENVIRONMENTS = {"figure", "figure*", "table", "table*"}
 ANON_SAFE = re.compile(
@@ -442,7 +442,23 @@ def latex_source(text):
     return "\n".join(without_comments(line) for line in VERBATIM_BLOCK.sub(mask, text).splitlines())
 
 
-def resolve_latex_target(files, origin, target, extensions):
+def parse_graphicspath(content):
+    dirs, index = [], 0
+    while index < len(content):
+        if content[index] == "{":
+            item, index = latex_group(content, index, "}")
+            if item is None:
+                break
+            cleaned = item.strip()
+            if (cleaned and not any(char in cleaned for char in "\\#{}\n")
+                    and not Path(cleaned).is_absolute() and not PureWindowsPath(cleaned).drive):
+                dirs.append(cleaned)
+        else:
+            index += 1
+    return dirs
+
+
+def resolve_latex_target(files, origin, target, extensions, extra_dirs=()):
     root = Path(files.root).resolve()
     path = Path(target)
     if (not target or any(char in target for char in "\\#{}\n") or path.is_absolute()
@@ -451,7 +467,11 @@ def resolve_latex_target(files, origin, target, extensions):
     names = [target]
     if path.suffix.lower() not in extensions:
         names.extend(target + extension for extension in extensions)
-    for parent in dict.fromkeys((Path(origin).parent, Path("."))):
+    parents = [Path(origin).parent, Path(".")]
+    for directory in extra_dirs:
+        parents.append(Path(directory))
+        parents.append(Path(origin).parent / directory)
+    for parent in dict.fromkeys(parents):
         for name in names:
             try:
                 candidate = (root / parent / name).resolve()
@@ -472,7 +492,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     """Read-only checks across declared files and root-confined literal dependencies."""
     files = files if files is not None else Files(root)
     labels, refs, cites, draft_markers, blind_risks = defaultdict(list), [], [], [], []
-    missing_includes, missing_figures = [], []
+    missing_includes, figure_uses, graphics_dirs = [], [], []
     display_labels = defaultdict(list)
     tex_checked = set()
     pending = deque(sorted(set(tex_paths)))
@@ -497,13 +517,14 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                     labels[target].append(location)
                     if display_stack or target.startswith(("fig:", "tab:")):
                         display_labels[target].append(location)
+            elif command == "graphicspath":
+                graphics_dirs.extend(parse_graphicspath(target))
             elif command in {"author", "affiliation", "institute"}:
                 normalized = " ".join(target.split())
                 if double_blind and normalized and not anonymous_metadata(target):
                     blind_risks.append({**location, "kind": "author_metadata", "excerpt": normalized[:160]})
             elif command == "includegraphics":
-                if not resolve_latex_target(files, tpath, target, (".pdf", ".png", ".jpg", ".jpeg", ".eps")):
-                    missing_figures.append({**location, "target": target})
+                figure_uses.append((tpath, location, target))
             else:
                 is_bib = command in {"bibliography", "addbibresource"}
                 extension = ".bib" if is_bib else ".tex"
@@ -539,6 +560,13 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                     if "anonymous" not in addr and not addr.endswith("@example.com"):
                         blind_risks.append({**location, "kind": "email_address",
                                             "excerpt": match.group(0)[:160]})
+    unique_graphics_dirs = tuple(dict.fromkeys(graphics_dirs))
+    missing_figures = [
+        {**location, "target": target}
+        for tpath, location, target in figure_uses
+        if not resolve_latex_target(files, tpath, target, (".pdf", ".png", ".jpg", ".jpeg", ".eps"),
+                                    extra_dirs=unique_graphics_dirs)
+    ]
     bib_checked = [path for path in sorted(bibliography - {None}) if files.fingerprint(path) is not None]
     bibkeys, bib_findings = bibtex_hygiene.inspect(files, bib_checked, {row["key"] for row in cites})
     bibliographies_complete = bool(bib_checked) and len(bib_checked) == len(bibliography)

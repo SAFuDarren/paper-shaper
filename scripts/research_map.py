@@ -8,11 +8,12 @@ from pathlib import Path
 import re
 import sys
 
+import project_readers
 import workflow_state as core
 
 VERSION = "1"
 TEXT = {".md", ".txt", ".tex", ".bib", ".py", ".r", ".json", ".csv", ".tsv", ".yml", ".yaml",
-        ".toml", ".sh", ".jl", ".cpp", ".c", ".h", ".rs", ".lean"}
+        ".toml", ".sh", ".jl", ".cpp", ".c", ".h", ".rs", ".lean"} | set(project_readers.STRUCTURED_EXTS)
 SKIP = {".git", ".aws", ".ssh", ".venv", "venv", "__pycache__", "node_modules", "build"}
 TEX_ENVS = r"theorem|thm|proposition|prop|lemma|lem|corollary|cor|definition|defn|assumption|claim|remark|conjecture"
 STATUSES = {"proved", "conditional", "finite_check", "numerical", "reported", "unverified", "open", "refuted"}
@@ -67,8 +68,15 @@ def index(root, scopes, patterns=(), follow_tex=False):
         if path.stat().st_size > 8 * 1024 * 1024:
             excluded[relative] = "text exceeds 8 MiB index bound; select smaller source/export or inspect separately"
             continue
-        text = path.read_text(encoding="utf-8-sig")
-        lines = text.splitlines()
+        if path.suffix.lower() in project_readers.STRUCTURED_EXTS:
+            try:
+                lines = project_readers.read_lines(path)
+            except ValueError as exc:
+                excluded[relative] = f"unreadable structured document ({exc}); inspect separately"
+                continue
+        else:
+            text = path.read_text(encoding="utf-8-sig")
+            lines = text.splitlines()
         files[relative] = {"path": relative, "sha256": core.digest(path),
                            "bytes": path.stat().st_size, "lines": len(lines)}
         def candidate(kind, key, line, title):

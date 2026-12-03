@@ -265,3 +265,32 @@ class ExistingDraftTest(unittest.TestCase):
         self.assertEqual([r["key"] for r in report["hygiene"]["unresolved_refs"]], ["missing"])
         self.assertEqual([r["marker"] for r in report["hygiene"]["draft_markers"]], ["TODO"])
         self.assertEqual(report["hygiene"]["double_blind_risks"][0]["kind"], "author_metadata")
+
+    def test_zero_spec_mechanical_audit_runs_read_only_and_rejects_bad_flags(self):
+        (self.root / "figs").mkdir()
+        self.put("figs/plot1.pdf", "%PDF-1.4\n")
+        self.put("refs.bib", "@proceedings{proc2025,editor={E. Example},title={Synthetic},date={2025-06}}\n")
+        self.put("paper.tex", (
+            "\\documentclass{article}\n"
+            "\\graphicspath{{figs/}}\n"
+            "\\author{Anonymous Authors \\\\ Paper under double-blind review}\n"
+            "\\begin{document}\n"
+            "See Fig.~\\ref{fig:p1} and \\cite{proc2025}.\n"
+            "\\begin{figure}\\includegraphics{plot1}\\label{fig:p1}\\end{figure}\n"
+            "\\bibliography{refs}\n"
+            "\\end{document}\n"
+        ))
+        self.put("paper.log", "Output written on paper.pdf (4 pages, 900 bytes).\n")
+        report = self.command(
+            "audit", "--existing", "--entry", "paper.tex",
+            "--hygiene", "--double-blind", "--build-log", "paper.log", "--max-pages", "4",
+        )
+        self.assertEqual(report["mode"], "mechanical_only")
+        self.assertEqual(report["hygiene"]["status"], "clean")
+        self.assertEqual(report["hygiene"]["missing_figures"], [])
+        self.assertEqual(report["hygiene"]["incomplete_bib_entries"], [])
+        self.assertFalse(report["build_log"]["page_limit_exceeded"])
+        self.assertFalse((self.root / "workflow-state.json").exists())
+        self.assertIn("at least one check flag", self.command("audit", "--existing", "--entry", "paper.tex", code=2)["error"])
+        self.assertIn("not both", self.command("audit", "--existing", "--spec", "spec.json", "--entry", "paper.tex", "--hygiene", code=2)["error"])
+        self.assertIn("project-relative", self.command("audit", "--existing", "--entry", "../escape.tex", "--hygiene", code=2)["error"])

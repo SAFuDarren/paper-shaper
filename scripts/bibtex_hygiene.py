@@ -7,7 +7,8 @@ import re
 ENTRY = re.compile(r"@([A-Za-z]+)\s*([({])")
 FIELD = re.compile(r"\s*([A-Za-z][A-Za-z0-9_-]*)\s*=\s*(.*?)\s*\Z", re.S)
 COMMENT = re.compile(r"(?<!\\)%")
-CORE_FIELDS = {"author", "title", "year"}
+EDITOR_TYPES = {"book", "proceedings", "collection", "inbook", "incollection",
+                "mvbook", "mvcollection", "mvproceedings"}
 
 
 def entry_parts(text, start, closing):
@@ -43,7 +44,8 @@ def entries(text):
             cursor = newlines[line] + 1 if line < len(newlines) else len(text)
             continue
         fields, cursor = entry_parts(text, match.end(), "}" if match[2] == "{" else ")")
-        if not fields or match[1].casefold() in {"comment", "preamble", "string"}:
+        entry_type = match[1].casefold()
+        if not fields or entry_type in {"comment", "preamble", "string"}:
             continue
         key = fields[0]
         if not key or re.search(r"\s", key):
@@ -53,7 +55,7 @@ def entries(text):
             if item := FIELD.fullmatch(field):
                 if item[2].strip('{}" \t\r\n'):
                     values[item[1].casefold()] = item[2]
-        yield key, line + 1, values
+        yield entry_type, key, line + 1, values
 
 
 def inherited_fields(values, bibliography):
@@ -65,21 +67,32 @@ def inherited_fields(values, bibliography):
         if parent in seen or len(bibliography.get(parent, [])) != 1:
             return fields
         seen.add(parent)
-        values = bibliography[parent][0][1]
+        values = bibliography[parent][0][2]
+
+
+def missing_core_fields(entry_type, present):
+    missing = []
+    if "author" not in present and not (entry_type in EDITOR_TYPES and "editor" in present):
+        missing.append("author")
+    if "title" not in present:
+        missing.append("title")
+    if "year" not in present and "date" not in present:
+        missing.append("year")
+    return missing
 
 
 def inspect(files, paths, cited):
     bibliography = defaultdict(list)
     for path in paths:
-        for key, line, values in entries(files.read(path)):
-            bibliography[key].append(({"path": path, "line": line}, values))
-    duplicates = [{"key": key, "locations": [location for location, _ in records]}
+        for entry_type, key, line, values in entries(files.read(path)):
+            bibliography[key].append((entry_type, {"path": path, "line": line}, values))
+    duplicates = [{"key": key, "locations": [location for _, location, _ in records]}
                   for key, records in sorted(bibliography.items()) if len(records) > 1]
     selected = set(bibliography) if "*" in cited else cited
     incomplete = []
     for key in sorted(selected & bibliography.keys()):
-        for location, values in bibliography[key]:
-            missing = sorted(CORE_FIELDS - inherited_fields(values, bibliography))
+        for entry_type, location, values in bibliography[key]:
+            missing = missing_core_fields(entry_type, inherited_fields(values, bibliography))
             if missing:
                 incomplete.append({"key": key, **location, "missing_fields": missing})
     unused = sorted(bibliography.keys() - selected)
