@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="364" viewBox="0 0 1120 364" role="img" aria-labelledby="title description">
+  <title id="title">From research evidence to a paper</title>
+  <desc id="description">A research plot and a table on loose sheets sit beside a typeset paper. A red proofreader’s mark traces a selected result into the manuscript.</desc>
+
+  <path fill="#ede7db" d="M0 0h1120v364H0z"/>
+  <path fill="none" stroke="#c8beac" d="M38 33h1044M38 331h1044"/>
+  <path fill="none" stroke="#847c6e" d="M38 24v18m1044-18v18M38 322v18m1044-18v18"/>
+
+  <!-- The source table sits behind the marked-up plot. -->
+  <g transform="rotate(8 375 249)">
+    <rect x="263" y="185" width="232" height="123" fill="#847c6e" opacity=".18"/>
+    <rect x="257" y="180" width="232" height="123" fill="#fdf9f0" stroke="#a59a88"/>
+    <path fill="none" stroke="#59544c" stroke-width="2.6" d="M276 199h59"/>
+    <path fill="#eee7d9" d="M276 209h192v19H276z"/>
+    <path fill="none" stroke="#a59a88" d="M276 209h192m-192 19h192m-192 19h192m-192 19h192m-192 19h192m-147-76v76m51-76v76m47-76v76"/>
+    <path fill="none" stroke="#686256" stroke-width="2.2" d="M283 220h29m19 0h19m30 0h16m33 0h24M283 238h18m30 0h21m27 0h22m29 0h17M283 257h23m25 0h23m26 0h16m34 0h19M283 276h16m32 0h18m31 0h21m29 0h25"/>
+    <path fill="none" stroke="#ac4134" stroke-width="2" d="M425 262q12 2 32 0"/>
+  </g>
+
+  <g transform="rotate(-7 258 154)">
+    <rect x="125" y="84" width="270" height="155" fill="#847c6e" opacity=".22"/>
+    <rect x="118" y="77" width="270" height="155" fill="#fffcf6" stroke="#a59a88"/>
+    <path fill="none" stroke="#59544c" stroke-width="3" d="M142 96h76"/>
+    <path fill="none" stroke="#b4ab9b" d="M142 114h211m-211 22h211m-211 22h211m-211 22h211"/>
+    <path fill="none" stroke="#81796c" stroke-width="1.3" d="M142 110v90h222m-177 0v4m45-4v4m45-4v4m45-4v4"/>
+    <path fill="none" stroke="#39362e" stroke-width="2.2" stroke-linejoin="round" d="M152 184l37-16 46 4 45-24 44-30 30 5"/>
+    <g fill="#39362e">
+      <circle cx="152" cy="184" r="2.8"/><circle cx="189" cy="168" r="2.8"/><circle cx="235" cy="172" r="2.8"/><circle cx="280" cy="148" r="2.8"/>
+    </g>
+    <circle cx="324" cy="118" r="3.5" fill="#ac4134"/>
+    <path fill="none" stroke="#ac4134" stroke-width="2.1" stroke-linecap="round" d="M331 104c-12-7-25 0-24 14 1 12 17 18 29 7 10-8 7-17-1-21"/>
+    <path fill="none" stroke="#a59a88" stroke-width="1.4" d="M142 217h76m5 0h26"/>
+  </g>
+
+  <!-- The manuscript keeps the recurring plot within the surrounding argument. -->
+  <rect x="614" y="54" width="398" height="264" fill="#847c6e" opacity=".25"/>
+  <rect x="606" y="45" width="398" height="264" fill="#fffcf6" stroke="#a59a88"/>
+  <path fill="none" stroke="#a59a88" d="M631 69h348m-348 83h348m-348 137h348"/>
+  <path fill="none" stroke="#39362e" stroke-width="3" d="M631 62h70m255 0h23"/>
+  <path fill="none" stroke="#39362e" stroke-width="8" d="M631 88h262m-262 14h199"/>
+  <path fill="none" stroke="#686256" stroke-width="2.5" d="M631 121h348m-348 9h335m-335 9h251"/>
+
+  <path fill="#f3ede1" d="M631 167h157v64H631z"/>
+  <path fill="none" stroke="#b4ab9b" d="M642 185h132m-132 15h132"/>
+  <path fill="none" stroke="#81796c" d="M642 177v39h134"/>
+  <path fill="none" stroke="#39362e" stroke-width="1.6" stroke-linejoin="round" d="M646 209l24-8 24 2 25-10 24-13 25 3"/>
+  <circle cx="743" cy="180" r="3.3" fill="#ac4134"/>
+  <path fill="none" stroke="#686256" stroke-width="2.1" d="M631 240h157m-157 7h113m-113 16h157m-157 8h144m-144 8h103"/>
+  <path fill="none" stroke="#39362e" stroke-width="3.3" d="M806 171h85m-85 62h73"/>
+  <path fill="none" stroke="#686256" stroke-width="2.1" d="M806 183h173m-173 8h169m-169 8h173m-173 8h156m-156 8h108m-108 29h173m-173 8h164m-164 8h173m-173 8h172m-172 8h118"/>
+  <path fill="none" stroke="#a59a88" stroke-width="1.5" d="M631 300h63m258 0h27"/>
+
+  <!-- One ink color identifies the evidence selected for the paper. -->
+  <path fill="none" stroke="#ac4134" stroke-width="2.1" stroke-linecap="round" d="M344 110c104-30 160-22 212 29 29 28 52 48 91 42m-9-5 10 5-9 6M645 235q61 3 109 0"/>
+</svg>
