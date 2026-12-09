@@ -747,6 +747,8 @@ def mock_review(data, research, sha256):
 
 READINESS_CATEGORIES = {"claims_scope", "limitations", "reproducibility_stats",
                         "code_data_availability", "policy_ethics"}
+OPTIONAL_READINESS_CATEGORIES = {"readability", "author_voice"}
+ACCEPTED_READINESS_CATEGORIES = READINESS_CATEGORIES | OPTIONAL_READINESS_CATEGORIES
 READINESS_ANSWERS = {"yes", "no", "na"}
 
 
@@ -762,7 +764,7 @@ def readiness_checklist(data, manuscript_sha256):
     for iid, row in items.items():
         label = "readiness_checklist/" + iid
         category = row.get("category")
-        require(category in READINESS_CATEGORIES, label + ": unknown readiness category")
+        require(category in ACCEPTED_READINESS_CATEGORIES, label + ": unknown readiness category")
         seen_categories.add(category)
         answer = row.get("answer")
         require(answer in READINESS_ANSWERS, label + ": answer must be yes, no or na")

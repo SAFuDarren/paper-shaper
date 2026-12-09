@@ -29,6 +29,7 @@ import review_render
 import ladder_scan
 import wording_lint
 import selfcheck
+import revise_draft
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -141,7 +142,7 @@ def propose_preferences_from_quote(quote, message_ref):
     return rules
 
 
-def init(work, project_root, author_voice=None):
+def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_reason=None):
     if not Path(project_root).is_dir():
         raise WorkflowError("project root must be an existing directory")
     work.mkdir(parents=True, exist_ok=True)
@@ -154,10 +155,19 @@ def init(work, project_root, author_voice=None):
                       "research_contract": "1", "value_contract": "1"})
         if author_voice:
             state["author_voice"] = author_voice
+        if ladder_v2:
+            state["ladder_contract"] = "2"
+            state["selfcheck_contract"] = "2"
+        if intro_order_reason:
+            if not core.nonempty(intro_order_reason):
+                raise WorkflowError("intro_order_reason must be non-empty")
+            state["intro_order_reason"] = intro_order_reason
         write(work / "workflow-state.json", state)
     out = {"created": str(work / "workflow-state.json"), "mode": "plan_only"}
     if author_voice:
         out["author_voice"] = author_voice
+    if ladder_v2:
+        out["ladder_contract"] = "2"
     return out
 
 
@@ -170,6 +180,63 @@ def nodes(state):
     return {n["id"]: n for n in state["nodes"]}
 
 
+FRONTMATTER_UNITS = {"abstract", "intro", "introduction"}
+
+
+def check_ladder_order(state, units):
+    """Order R07 writing units with body units before intro/abstract on ladder v2 unless overridden."""
+    ids = [u["id"] for u in units]
+    if state.get("ladder_contract") == "2" and not state.get("intro_order_reason"):
+        body = [uid for uid in ids if uid.lower() not in FRONTMATTER_UNITS]
+        front = [uid for uid in ids if uid.lower() in FRONTMATTER_UNITS]
+        return body + front
+    return ids
+
+
+def check_displays_before_prose(state, work, node):
+    """Gate R06 prose planning until R05 displays are produced and checked when ladder_contract == '2'."""
+    if state.get("ladder_contract") != "2" or node["round"] != "R06":
+        return True
+    r05 = nodes(state).get("R05")
+    if not r05 or r05["status"] != "approved":
+        return True
+    has_fig_plan = any(a["role"] == "figure_plan" for a in r05.get("artifacts", []))
+    if not has_fig_plan:
+        return True
+    display_roles = {"visual_check", "display_checks", "figure_manifest", "overview_table"}
+    r05_roles = {a["role"] for a in r05.get("artifacts", [])}
+    node_materials = {m.get("id", "") for m in node.get("context_materials", [])}
+    if (display_roles & r05_roles) or state.get("displays_verified") is True or any("display" in mid or "visual" in mid for mid in node_materials):
+        return True
+    raise WorkflowError(
+        "displays-before-prose gate: R05 declares a figure_plan; produce and visually check displays "
+        "before starting R06 prose planning"
+    )
+
+
+def active_compression_failures(state, work):
+    """Collect active compression_failures from frozen nodes to recommend upstream reopen."""
+    recs = []
+    for n in state.get("nodes", []):
+        if n.get("status") not in {"awaiting_review", "approved"}:
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "compression_failures":
+                try:
+                    data = load(core.file_path(work, art["path"]))
+                    for f in data.get("failures", []):
+                        recs.append({
+                            "source_node": n["id"],
+                            "id": f["id"],
+                            "target": f["target"],
+                            "reopen_stage": f["reopen_stage"],
+                            "suspected_cause": f["suspected_cause"],
+                        })
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return recs
+
+
 def next_id(state):
     by_id = nodes(state)
     for nid in core.REQUIRED:
@@ -178,12 +245,13 @@ def next_id(state):
     ids = [u["id"] for u in state["units"]]
     if not ids:
         raise WorkflowError("R05 has no approved unit list")
+    r07_ids = check_ladder_order(state, state["units"])
     if state["mode"] == "plan_only" or state["order"] == "all_plans_first":
         order = ["R06:" + u for u in ids]
         if state["mode"] == "guided_writing":
-            order += ["R07:" + u for u in ids]
+            order += ["R07:" + u for u in r07_ids]
     else:
-        order = [r + ":" + u for u in ids for r in ["R06", "R07"]]
+        order = [r + ":" + u for u in r07_ids for r in ["R06", "R07"]]
     for nid in order:
         if nid not in by_id or by_id[nid]["status"] != "approved":
             return nid
@@ -496,6 +564,22 @@ def route(state, work):
     if node["round"] in {"R04", "R05", "R06", "R07", "R08"} and author_focus(state, work) is None:
         return {"record_check": "PASS", "current": nid, "action": "needs_author_value_focus",
                 "instruction": "reopen R02 --adopt-value-focus, deliver value analysis and obtain explicit author selection; very old research contracts need a new work directory"}
+    comp_recs = active_compression_failures(state, work)
+    if comp_recs:
+        earliest = min(comp_recs, key=lambda r: int(r["reopen_stage"][1:]))
+        out = {
+            "record_check": "PASS",
+            "mode": state["mode"],
+            "current": nid,
+            "status": node["status"],
+            "action": "reopen_recommended",
+            "reopen_stage": earliest["reopen_stage"],
+            "reopen_recommendations": comp_recs,
+            "instruction": f"compression failure recorded ({earliest['target']}); run reopen --node {earliest['reopen_stage']} instead of adding more prose",
+        }
+        if node["status"] == "awaiting_review":
+            out.update(review_delivery(state, node, work))
+        return out
     action = "work_current_node"
     if node["status"] == "awaiting_review":
         action = "wait_for_human_review"
@@ -1515,8 +1599,9 @@ def mutate(state, work, args):
             raise WorkflowError("author value focus must be confirmed before writing authorization")
         if not args.message_ref.strip() or not args.quote.strip():
             raise WorkflowError("writing authority requires a real message reference and quotation")
-        if nodes(state)["R05"]["status"] != "approved" or args.unit not in {u["id"] for u in state["units"]}:
-            raise WorkflowError("writing authority needs an approved architecture and declared unit")
+        declared_ids = {u["id"] for u in state["units"]}
+        if nodes(state)["R05"]["status"] != "approved" or (args.unit != "all" and args.unit not in declared_ids):
+            raise WorkflowError("writing authority needs an approved architecture and declared unit (or 'all')")
         if any(n["status"] == "awaiting_review" for n in state["nodes"]):
             raise WorkflowError("finish current human review before changing execution mode")
         if getattr(args, "author_voice", None):
@@ -1524,6 +1609,22 @@ def mutate(state, work, args):
         state["mode"] = "guided_writing"
         if state["writing_authority"] is None:
             state["writing_authority"] = {}
+        if args.unit == "all":
+            authorized = {}
+            voice = effective_author_voice(state)
+            for unit_obj in state["units"]:
+                uid = unit_obj["id"]
+                chosen_method = unit_default_method(unit_obj, voice)
+                if args.method and uid.lower() not in VOICE_SENSITIVE_UNITS and unit_obj.get("role") not in {"abstract", "introduction", "lead"}:
+                    chosen_method = args.method
+                state["writing_authority"][uid] = {
+                    "message_ref": args.message_ref, "user_quote": args.quote,
+                    "scope": "all", "method": chosen_method,
+                }
+                get_node(state, "R07:" + uid, create=True)
+                authorized[uid] = chosen_method
+            event(state, "writing_authority", "R07:all", message_ref=args.message_ref, units=list(authorized))
+            return {"authorized_units": authorized, "scope": "all", "author_voice": voice, "automatic_execution": False}
         unit_obj = next(u for u in state["units"] if u["id"] == args.unit)
         chosen_method = args.method or unit_default_method(unit_obj, effective_author_voice(state))
         state["writing_authority"][args.unit] = {"message_ref": args.message_ref, "user_quote": args.quote,
@@ -1545,6 +1646,11 @@ def mutate(state, work, args):
             raise WorkflowError("cannot start this status: " + node["status"])
         if any(nodes(state)[d]["status"] != "approved" for d in node["depends_on"]):
             raise WorkflowError("prerequisites must be human-approved")
+        comp_recs = active_compression_failures(state, work)
+        if comp_recs:
+            earliest = min(comp_recs, key=lambda r: int(r["reopen_stage"][1:]))
+            raise WorkflowError(f"active compression failure ({earliest['target']}); reopen {earliest['reopen_stage']} before starting {nid}")
+        check_displays_before_prose(state, work, node)
         if node["status"] in {"stale", "revision_requested"}:
             node["revision"] += 1
             node.update(artifacts=[], choices=[], result_summary="", blocking_issues=[], open_items=[],
@@ -1875,13 +1981,16 @@ def render_review(state, work, wanted):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
             s.add_argument("--author-voice", choices=["bounded_ai_draft", "author_drafts", "expression_support"],
                            help="default writing method for voice-sensitive units (abstract, intro, section leads)")
+            s.add_argument("--ladder-v2", action="store_true",
+                           help="enable top-down ladder gates (displays-before-prose, body-before-intro, selfcheck binding)")
+            s.add_argument("--intro-order-reason", help="explicit author reason to write intro/abstract before body units")
         if name == "start":
             s.add_argument("--max-chars", type=int, default=8000)
             s.add_argument("--edit-spec", type=Path)
@@ -1915,6 +2024,16 @@ def parser():
                 s.add_argument("--" + option, action="append", default=[])
             s.add_argument("--target-begin")
             s.add_argument("--target-end")
+            s.add_argument("--pass", dest="revision_pass",
+                           choices=["1", "2", "3", "4", "skeleton", "displays", "paragraphs", "sentences"],
+                           help="verify edits stay within the named four-pass revision boundary")
+        if name == "revise-draft":
+            s.add_argument("--entry", required=True, help="root-relative main .tex entry file")
+            s.add_argument("--aux", help="optional root-relative .aux file for page positions")
+            s.add_argument("--terms", type=Path, help="optional local terms JSON for wording lint")
+            s.add_argument("--passes", type=Path, help="optional JSON mapping skeleton/displays/paragraphs/sentences to pass files")
+            s.add_argument("--out-dir", type=Path, help="optional directory to write revised draft and per-pass diffs")
+            s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
         if name == "request":
             s.add_argument("--capability", required=True)
             s.add_argument("--goal", required=True)
@@ -2012,21 +2131,22 @@ def main():
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
                       "artifact_templates": "template WORK --role ROLE [--out PATH] binds available frozen hashes; fill unknowns before validating",
-                      "render_review": "render WORK [--node NODE] writes Markdown from frozen artifacts to stdout without altering state",
-                      "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file",
-                      "planning_scope": "init/packet run full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles. Task shaping returns a four-step contract. Use --contribution and --domain for evidence lenses and --venue-type with venue or shaping. These calls do not create workflow state.",
+                      "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
+                      "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file; --preferences-file/--confirm-preferences capture reusable author preferences",
+                      "planning_scope": "init [--author-voice ...] [--ladder-v2] runs full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
-                      "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize again after the new architecture is approved",
+                      "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
-                      "manuscript_audit": "audit --existing WORK --spec SPEC to inspect an existing draft without a workflow; --previous compares selected uses",
+                      "manuscript_audit": "audit --existing WORK --entry main.tex [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
+                      "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--passes FILE] runs the four-pass revision flow verified by check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
-                      "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json; emits a small handoff, never executes a model/skill or approves",
+                      "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json [--blind] [--image PATH]; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
         elif args.command == "plan-task":
@@ -2055,7 +2175,16 @@ def main():
                 raise WorkflowError(args.command + " requires a WORK directory (or --stateless for discover)")
             work = args.work.expanduser().resolve()
             if args.command == "init":
-                result = init(work, args.project_root.expanduser().resolve(), author_voice=args.author_voice)
+                result = init(work, args.project_root.expanduser().resolve(),
+                              author_voice=args.author_voice, ladder_v2=args.ladder_v2,
+                              intro_order_reason=args.intro_order_reason)
+            elif args.command == "revise-draft":
+                terms_data = load(args.terms) if args.terms else None
+                passes_spec = load(args.passes) if args.passes else None
+                result = revise_draft.run_revise_draft(
+                    work, args.entry, aux_path=args.aux, terms=terms_data,
+                    passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
+                )
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)
             elif args.command == "audit-rebuttal" and args.existing:
