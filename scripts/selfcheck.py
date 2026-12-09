@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 import displays
+import template_checks
 import ladder_scan as ls
 import wording_lint as wl
 import workflow_state as core
@@ -239,8 +240,11 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                notation_ledger=None, author_preferences=None, workflow_ids=None,
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
-               severity_threshold="medium", files=None, conventions=None):
-    """Run all applicable layer checks and produce a digest-bound self-check report."""
+               severity_threshold="medium", files=None, conventions=None, craft_contract=None):
+    """Run all applicable layer checks and produce a digest-bound self-check report.
+
+    Template checks (#93) run only for craft_contract "2"; advisory findings never block.
+    """
     all_findings = []
     ladder_rep = None
     wording_rep = None
@@ -272,6 +276,9 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
 
         theorem_rep = displays.check_theorem_displays(root, tex_paths, files=files)
         all_findings.extend(theorem_rep["findings"])
+
+        if craft_contract == "2":
+            all_findings.extend(template_checks.check(root, tex_paths, files=files)["findings"])
 
     for vc in (visual_checks or []):
         all_findings.extend(displays.visual_check_findings(vc))
@@ -310,6 +317,7 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
     blocking = [
         f for f in all_findings
         if SEVERITY_ORDER.get(f["severity"], 9) <= thresh_rank and not f.get("author_approved_residual")
+        and not f.get("advisory")
     ]
     all_findings.sort(key=lambda f: (0 if f.get("outranks_metrics") else 1, SEVERITY_ORDER.get(f["severity"], 9), f["check_id"]))
 

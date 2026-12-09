@@ -1,0 +1,78 @@
+{
+  "version": "1",
+  "reference": "references/writing-craft.md",
+  "templates": [
+    "craft-template-paragraph",
+    "craft-template-theorem",
+    "craft-template-abstract",
+    "craft-template-intro",
+    "craft-template-contributions",
+    "craft-template-example",
+    "craft-template-ordering",
+    "craft-template-notation",
+    "craft-template-related-work"
+  ],
+  "plan_tasks": [
+    "writing"
+  ],
+  "stages": {
+    "R06": [
+      "craft-template-ordering",
+      "craft-template-example"
+    ],
+    "R07": [
+      "craft-template-paragraph",
+      "craft-template-theorem",
+      "craft-template-notation",
+      "craft-template-example"
+    ]
+  },
+  "units": [
+    {
+      "match": "intro|overview|引言|绪论",
+      "stages": {
+        "R06": [
+          "craft-template-intro",
+          "craft-template-contributions",
+          "craft-template-related-work"
+        ],
+        "R07": [
+          "craft-template-intro",
+          "craft-template-contributions",
+          "craft-template-abstract"
+        ]
+      }
+    },
+    {
+      "match": "related|background|prior|相关|背景",
+      "stages": {
+        "R06": [
+          "craft-template-related-work"
+        ],
+        "R07": [
+          "craft-template-related-work"
+        ]
+      }
+    }
+  ],
+  "slots": {
+    "notation_min_uses": 3
+  },
+  "packet_checks": "check:template.* - contribution_refs blocks; theorem_intuition, section_purpose advise; judge the rest by the template",
+  "checks": {
+    "intro_section_titles": "intro|overview|引言|绪论",
+    "contribution_cue": "contribution|we make the following|our main results|贡献",
+    "contribution_cue_window_chars": 400,
+    "ref_command": "\\\\(?:[cC]ref|[cC]pageref|autoref|nameref|vref|Sref|eqref|ref|hyperref)\\*?\\s*[\\[{]",
+    "main_theorem_envs": [
+      "theorem",
+      "thm",
+      "proposition",
+      "prop"
+    ],
+    "theorem_intuition_min_words": 12,
+    "skip_section_titles": "acknowledg|reference|bibliograph|致谢|参考文献",
+    "section_purpose_min_words": 5
+  },
+  "omitted_hint": "full text: plan-task --task writing"
+}

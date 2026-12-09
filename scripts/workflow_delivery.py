@@ -50,6 +50,7 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         compression_failures=comp_fail,
         severity_threshold=severity,
         conventions=convention_values(state, work, conventions),
+        craft_contract=state.get("craft_contract"),
     )
 
 

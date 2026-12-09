@@ -123,6 +123,100 @@
 4. **禁止浮动体拥挤**：不要在同一页塞入过多图表导致版面破碎。Default: 单页浮动体超过 3 个（或高于目标范例习惯）触发告警。Check: `check:counter.floats_per_page`.
 <!-- /principle -->
 
+## Templates · 生成模板
+
+以下模板给出“怎样一次写成”的形状，而不只是“写成什么样”。每条模板按目标期刊已解析的写作惯例（`venue_conventions`，见 [config/venue-conventions.json](../config/venue-conventions.json)）取舍：以 `[键=值]` 开头的行只在该惯例取该值时适用；花括号中的数字位（如 `{paragraph_target_lines}`）由控制器按惯例填入，选模与数字位见 [config/writing-templates.json](../config/writing-templates.json)。`plan-task --task writing` 与 R06/R07 任务包直接返回已按惯例改写的模板。只有贡献指针检查可以阻断自检（它是精确检查）；定理直觉与节首目的句是启发式检查，只作提示；其余由人工按模板核对。
+
+<!-- principle: craft-template-paragraph -->
+**三步段落（Three-step paragraph）**：一段只承载一个要点。
+- Template: ① 首句直陈结论；② 给出支撑它的机制或证据，不引入第二个要点；③ 末句落地到下一步论证。约 {paragraph_target_lines} 渲染行，上限 {lines_per_paragraph} 行。
+- Derivation: 读者按段首句扫读，结论先行使每段可单独复述；一段一点避免工作记忆分裂（Momentary Load / Layered Access）。Source: Gopen & Swan 1990；Widom。
+- Default: 目标与上限取自 `venue_conventions.paragraph_lines` 的 `targets` 与 `thresholds`。
+- Exceptions: 过渡段、定理后的证明要点段与附录证明段可不按三步写，但仍不混入第二个要点。
+- Check: `check:l3.paragraph_length`, `check:l2.lead_chain`；“一段一点”由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-theorem -->
+**定理三明治（Theorem sandwich）**：每条正文主定理按“直觉 → 陈述 → 证明要点”三层写。
+- Template: 定理前两句白话直觉（说什么、为何成立）；定理用最少记号陈述，前提写在陈述内；定理后两到三句点名关键证明步骤。辅助引理与精确界放附录。
+- [informal_theorem_in_intro=yes] Template: 引言可放标注“非正式”（informal）的版本并指向正式陈述。
+- [informal_theorem_in_intro=no] Template: 引言不放非正式定理，用一句白话说明结果并指向正文定理。
+- Derivation: 跨子领域读者先要有直觉才能读懂形式陈述；关键证明步骤是读者可复用的知识（Layered Access）。Source: Tao；Peyton Jones。
+- Default: `venue_conventions.informal_theorem_in_intro` 决定引言是否放非正式版本。
+- Exceptions: 紧邻且结构平行的短推论可共享一段直觉；纯定义性命题不需要证明要点。
+- Check: `check:template.theorem_intuition`（启发式，仅提示）, `check:l0.exported_inline_premises`, `check:human.theorem_intuition`.
+<!-- /principle -->
+
+<!-- principle: craft-template-abstract -->
+**摘要句子角色（Abstract sentence roles）**：摘要陈述结果，而不是罗列研究了哪些主题。
+- [abstract_shape=context_first] Template: 背景一句 → 缺口一句 → 贡献一句（核心主张）→ 证据一到两句（定理或实验结论）→ 意义一句。
+- [abstract_shape=results_first] Template: 首句即主结果 → 方法一句 → 证据一到两句 → 背景与缺口一句 → 意义一句。
+- [abstract_numbers=none] Template: 不放数字，用定性比较陈述结果。
+- [abstract_numbers=one_or_two] Template: 只放一到两个最能支撑核心主张的数字。
+- [abstract_numbers=several] Template: 可放若干数字，每个紧跟它支撑的结论。
+- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；句子角色固定后各层主张才能对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
+- Default: `venue_conventions.abstract_shape` 与 `venue_conventions.abstract_numbers`。
+- Exceptions: 期刊规定结构化摘要时按其小标题分段，句子角色映射到对应小标题。
+- Check: `check:l2.cross_layer_consistency`；“陈述结果而非主题”由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-intro -->
+**引言形状（Introduction shape）**：引言回答读者依次会问的问题。
+- [intro_shape=five_point_with_contributions] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；随后接贡献列表。
+- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献写进第五段散文，各带指针。
+- [intro_shape=results_first] Template: 首段即主结果及证据 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 与已有工作的差别 → 路线。
+- Derivation: 审稿人在引言前两页决定立场；说清“朴素方法为何失败”才能让贡献显得必要而非显然（Attention & Trust）。Source: Widom；Peyton Jones。
+- Default: `venue_conventions.intro_shape`。
+- Exceptions: 综述与观点文章以组织框架代替“为什么难”；短快讯可把问题与重要性合为一段。
+- Check: `check:template.section_purpose`（启发式，仅提示）, `check:l2.early_skim_placement`；五点是否齐全由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-contributions -->
+**贡献是可证伪陈述（Refutable contributions）**：每条贡献都能被核对，也知道去哪里核对。
+- Template: 每条贡献是一句可证伪的陈述（“证明在某条件下某结论成立”），不写“我们研究了某问题”；每条以 `\ref` 指向确立它的节、定理或实验。
+- Derivation: 可证伪的陈述告诉审稿人要核对什么，指针把速览层接回正文证据（Fidelity / Layered Access）。Source: Peyton Jones；Widom。
+- Default: 引言贡献列表的每一项至少含一个 `\ref`（含 `\cref`、`\autoref` 等）；在记录 `craft_contract: "2"` 的工作目录中，缺指针阻断自检。
+- Exceptions: 贡献写在散文中（如 `intro_shape = five_point`）时该检查不适用，仍应逐条给出指针。
+- Check: `check:template.contribution_refs`（精确，可阻断）。
+<!-- /principle -->
+
+<!-- principle: craft-template-example -->
+**贯穿示例与先特例后一般（Running example, toy before general）**
+- Template: R05 选定一个贯穿全文的示例（一段内能算完、能暴露核心难点）；新概念先在示例上演示再给一般定义；一般结果前先解决最简特例。
+- Derivation: 具体示例降低首次理解成本，同一示例反复出现时读者不必重建语境（Momentary Load）。Source: Peyton Jones；Tao。
+- Default: 每篇一个贯穿示例，写进白板版或节计划的说明，不新增记录字段。
+- Exceptions: 结果本身就是一组互不相关的示例（如反例集）时，按主题各用一例。
+- Check: 由人工核对，列于任务包清单。
+<!-- /principle -->
+
+<!-- principle: craft-template-ordering -->
+**先给最好的方法（Best approach first）**
+- Template: 先写最终方法；稻草人方案（strawman）出场即声明是对照；失败尝试放在成功方法之后作为教训；不让读者先走弯路再推翻。
+- Derivation: 读者会把先读到的方法当作作者的方案，被推翻会损耗信任与注意力（Attention & Trust）。Source: Ernst；Peyton Jones。
+- Default: 每节按“最终方法 → 对照 → 教训”排序。
+- Exceptions: 以否定结果或排障过程为主题的报告可按探索顺序写，但需在开头说明。
+- Check: `check:human.local_objection_and_no_chronology`.
+<!-- /principle -->
+
+<!-- principle: craft-template-notation -->
+**记号启发式（Notation heuristics）**
+- Template: 表达式出现 {notation_min_uses} 次及以上才引入记号；核心概念用好记的名字，次要概念用平淡的名字；证明内的记号留在证明内；不用花哨记号。
+- Derivation: 每个记号都占用读者的工作记忆，只有反复出现的对象才值得这份成本；记号堆砌会制造虚假的深度（Momentary Load）。Source: Tao；Lipton & Steinhardt。
+- Default: 次数阈值见 config/writing-templates.json 的 `slots.notation_min_uses`；全局记号登记在 `notation_ledger`。
+- Exceptions: 学科通用记号不受次数限制。
+- Check: `check:l3.new_symbols_per_section`；命名与作用域由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-related-work -->
+**相关工作的位置与写法（Related-work placement）**
+- [related_work_position=early] Template: 相关工作放在引言后、技术内容前，按思路分组，每个比较说明差别。
+- [related_work_position=late] Template: 引言用一两句定位最近的工作及差别；完整相关工作放在技术内容后、结论前，按思路分组，每个比较说明差别。
+- Derivation: 差别依赖技术内容时放后读得懂，读者需要先定位时放前（Attention & Trust）。Source: Peyton Jones；Widom。
+- Default: `venue_conventions.related_work_position`。
+- Exceptions: 期刊模板规定位置时从其规定（由 R03 官方来源决定）。
+- Check: `check:human.related_work_diff`.
+<!-- /principle -->
+
 ## 统一流程（Procedures）
 
 <!-- principle: xray -->
