@@ -218,28 +218,47 @@ def run_multifile(reviewer):
     return results
 
 
-def run_shaping(reviewer):
+def run_shaping(reviewer, arms=("bare", "guided")):
     results = []
     for case in shaping.CASES:
         code, packet = _run_cli(*shaping.cli_args(case))
         if code:
             raise RuntimeError("synthetic shaping guidance could not be generated")
         sections = [step["id"] for step in packet["shaping_steps"]]
-        prompt = (
-            "Plan the fictional manuscript using the supplied shaping packet and available evidence. "
-            'Keep the author as decision owner. Return one JSON object containing a "steps" array. '
-            f"Give each step its id and requested fields in this order: {', '.join(sections)}.\n\n"
-            + json.dumps(packet, ensure_ascii=False)
-        )
-        trial = call_reviewer(reviewer, prompt)
-        decision, error = review_json(trial["review"])
-        if error is None:
-            steps = decision.get("steps")
-            if (not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps)
-                    or [step.get("id") for step in steps] != sections):
-                error = "runner must return the four shaping sections in order"
-        results.append({"case": case["id"], "rubric": case["rubric"], "decision": decision,
-                        "parse_error": error, "preparation_cli_calls": 1, **trial})
+        for arm in arms:
+            if arm == "bare":
+                bare_payload = {
+                    "case": case["id"],
+                    "goal": case["goal"],
+                    "contributions": list(case["contributions"]),
+                    "domains": list(case["domains"]),
+                    "venue_types": list(case["venue_types"]),
+                    "required_steps": sections,
+                }
+                prompt = (
+                    "Plan the fictional manuscript from the goal and context below. "
+                    'Keep the author as decision owner. Return one JSON object containing a "steps" array. '
+                    f"Give each step its id and concrete plan fields in this order: {', '.join(sections)}.\n\n"
+                    + json.dumps(bare_payload, ensure_ascii=False)
+                )
+                prep_calls = 0
+            else:
+                prompt = (
+                    "Plan the fictional manuscript using the supplied shaping packet and available evidence. "
+                    'Keep the author as decision owner. Return one JSON object containing a "steps" array. '
+                    f"Give each step its id and requested fields in this order: {', '.join(sections)}.\n\n"
+                    + json.dumps(packet, ensure_ascii=False)
+                )
+                prep_calls = 1
+            trial = call_reviewer(reviewer, prompt)
+            decision, error = review_json(trial["review"])
+            if error is None:
+                steps = decision.get("steps")
+                if (not isinstance(steps, list) or not all(isinstance(step, dict) for step in steps)
+                        or [step.get("id") for step in steps] != sections):
+                    error = "runner must return the four shaping sections in order"
+            results.append({"case": case["id"], "arm": arm, "rubric": case["rubric"], "decision": decision,
+                            "parse_error": error, "preparation_cli_calls": prep_calls, **trial})
     return results
 
 
