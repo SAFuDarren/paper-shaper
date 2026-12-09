@@ -6,6 +6,8 @@ import json
 from pathlib import Path, PureWindowsPath
 import sys
 
+import cadence
+
 
 STATES = {"not_started", "working", "awaiting_input", "awaiting_review",
           "revision_requested", "approved", "stale"}
@@ -166,7 +168,8 @@ def validate(state, base):
                         or any(not nonempty(row.get(k)) for k in ["message_ref", "user_quote", "scope"])
                         or row.get("method") not in {"author_drafts", "expression_support", "bounded_ai_draft"}):
                     errors.append("invalid per-unit writing authority: " + unit_id)
-    if sum(n.get("status") in ACTIVE for n in nodes) > 1:
+    active = [n for n in nodes if n.get("status") in ACTIVE]
+    if len(active) > 1 and not cadence.open_group_ok(state, active):
         errors.append("more than one active or awaiting-review unit")
     fields = set(new_node("R01"))
     for node in nodes:
@@ -221,7 +224,8 @@ def validate(state, base):
         for dep in node["depends_on"]:
             if dep not in by_id:
                 errors.append(prefix + "unknown dependency " + dep)
-            elif node["status"] in ACTIVE | {"approved"} and by_id[dep]["status"] != "approved":
+            elif (node["status"] in ACTIVE | {"approved"} and by_id[dep]["status"] != "approved"
+                    and not cadence.provisional_dependency_ok(state, node, by_id[dep])):
                 errors.append(prefix + "prerequisite not approved: " + dep)
         if node["status"] in READY:
             check = node["self_check"]
