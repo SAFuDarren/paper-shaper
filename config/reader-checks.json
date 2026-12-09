@@ -223,64 +223,72 @@
       "resolver": "ladder_scan:scan"
     },
     "check:lint.internal_ids": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
       "default": 0,
-      "summary": "Detect internal record or project identifiers leaking into manuscript prose."
+      "summary": "Detect internal record or project identifiers leaking into manuscript prose.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.explain_first": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "summary": "Flag unexpanded acronyms and explain-first terms used before plain-language definition."
+      "summary": "Flag unexpanded acronyms and explain-first terms used before plain-language definition.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.definition_before_use": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "summary": "Compare term ledger first_defined_in against first occurrence in the manuscript body."
+      "summary": "Compare term ledger first_defined_in against first occurrence in the manuscript body.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.concept_drift": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag multiple competing synonyms from the same concept group appearing in one draft."
+      "summary": "Flag multiple competing synonyms from the same concept group appearing in one draft.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.claim_wording": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "fidelity",
       "owner_issue": "#59",
-      "summary": "Flag unsupported 'significant(ly)', non-proof 'prove', and ungrounded superlatives."
+      "summary": "Flag unsupported 'significant(ly)', non-proof 'prove', and ungrounded superlatives.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.stacked_hedges": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag stacked hedges in claim sentences."
+      "summary": "Flag stacked hedges in claim sentences.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.boilerplate": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag built-in and author-configured EN/ZH boilerplate phrasing."
+      "summary": "Flag built-in and author-configured EN/ZH boilerplate phrasing.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.unanchored_this": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "summary": "Flag sentence-initial This/These/It followed directly by a verb."
+      "summary": "Flag sentence-initial This/These/It followed directly by a verb.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.sentence_length": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
@@ -288,36 +296,41 @@
         "en_words": 40,
         "cjk_chars": 80
       },
-      "summary": "Flag sentences exceeding configured EN word or CJK character limits."
+      "summary": "Flag sentences exceeding configured EN word or CJK character limits.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.old_before_new": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "summary": "Heuristic check for information ordering that introduces new before old."
+      "summary": "Heuristic check for information ordering that introduces new before old.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.citation_subject": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag numeric/parenthetical citations used directly as sentence subjects."
+      "summary": "Flag numeric/parenthetical citations used directly as sentence subjects.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.citation_bundle": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
       "default": 4,
-      "summary": "Flag single citation commands bundling more than 4 keys."
+      "summary": "Flag single citation commands bundling more than 4 keys.",
+      "resolver": "wording_lint:lint"
     },
     "check:lint.style_consistency": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag mixed Fig./Figure, Section casing, ref commands, and US/UK spelling."
+      "summary": "Flag mixed Fig./Figure, Section casing, ref commands, and US/UK spelling.",
+      "resolver": "wording_lint:lint"
     },
     "check:display.missing_caption": {
       "status": "implemented",
@@ -381,11 +394,12 @@
       "resolver": "ladder_scan:scan"
     },
     "check:display.table_style": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#59",
-      "summary": "Flag vertical rules, inconsistent column decimals, and unannotated bold table cells."
+      "summary": "Flag vertical rules, inconsistent column decimals, and unannotated bold table cells.",
+      "resolver": "wording_lint:lint"
     },
     "check:display.table_cell_numbers": {
       "status": "planned",
