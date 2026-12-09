@@ -12,7 +12,7 @@ TASKS = {
     "strengthening": ("strengthening",),
     "writing": ("frontmatter", "exposition", "notation", "reader-model",
                 "craft-l3-paragraphs", "craft-l3-math", "craft-l3-argument",
-                "craft-l3-experiments", "craft-l3-sentences", "craft-counter-rules"),
+                "craft-l3-experiments", "craft-l3-sentences", "craft-l3-tone", "craft-counter-rules"),
     "figures": ("figures", "results", "craft-displays", "craft-counter-rules"),
     "rebuttal": ("rebuttal",),
     "shaping": ("results", "strengthening", "narrative", "venue"),

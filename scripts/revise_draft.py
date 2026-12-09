@@ -158,7 +158,8 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
                 work_root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
                 conventions=values,
             )
-            gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"])
+            gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"],
+                                                   before_report=prev_sc, after_report=sc_after)
             pass_ok = (not pass_check["failures"]) and (not gaming["gamed"])
             pass_rec = {
                 "pass_index": idx,

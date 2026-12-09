@@ -1347,7 +1347,7 @@ class FrameworkCLI(WorkflowFixtures, unittest.TestCase):
         self.assertEqual([row["id"] for row in wdata["principles"]],
                          ["frontmatter", "exposition", "notation", "reader-model",
                           "craft-l3-paragraphs", "craft-l3-math", "craft-l3-argument",
-                          "craft-l3-experiments", "craft-l3-sentences", "craft-counter-rules", "theory"])
+                          "craft-l3-experiments", "craft-l3-sentences", "craft-l3-tone", "craft-counter-rules", "theory"])
 
         figures = subprocess.run(
             [sys.executable, str(SCRIPT), "plan-task", "--task", "figures",

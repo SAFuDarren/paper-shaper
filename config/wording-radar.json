@@ -1,0 +1,246 @@
+{
+  "version": "1",
+  "rule": "craft-l3-tone",
+  "layer": "L3",
+  "blocking_contract": "2",
+  "families": {
+    "grand_opening": {
+      "severity": "medium",
+      "cost_quantity": "attention_and_trust",
+      "label": "Grand opening",
+      "fix_form": "Open with the specific problem or result instead of the era or field's growth.",
+      "en": [
+        "\\bwith the (?:rapid|fast|swift|tremendous|explosive|booming|ongoing) (?:development|growth|advances?|advancements?|progress|rise|proliferation) of\\b",
+        "\\bin the (?:era|age) of (?:big data|deep learning|artificial intelligence|large language models|ai|llms?)\\b",
+        "\\bhas (?:attracted|received|gained|drawn) (?:increasing|growing|considerable|widespread|tremendous|significant) (?:attention|interest)\\b",
+        "\\b(?:has|have) become (?:a|an) (?:hot|popular|active|important) (?:topic|research (?:topic|area|direction))\\b",
+        "\\bplays? an increasingly (?:important|critical|vital|essential|central) role\\b",
+        "\\bsince the dawn of\\b"
+      ],
+      "zh": [
+        "随着[^，。；]{1,30}?的?(?:飞速|快速|迅速|迅猛|蓬勃|高速|不断|日益)发展",
+        "在[^，。；]{1,20}?(?:时代|浪潮)(?:背景)?下",
+        "(?:受到|引起|吸引)了?(?:越来越多|广泛|日益|学术界和工业界)的?(?:关注|重视|兴趣)",
+        "(?:已经?)?成为(?:了)?(?:当前|近年来)?[^，。]{0,8}(?:研究热点|热门话题|热点问题)",
+        "发挥着?越来越重要的作用"
+      ]
+    },
+    "apology": {
+      "severity": "medium",
+      "cost_quantity": "attention_and_trust",
+      "label": "Apology for a deliberate setting",
+      "fix_form": "Name the minimal setting as the probe it is and state what it isolates; drop the apology.",
+      "en": [
+        "\\badmittedly\\b",
+        "\\b(?:is|are|was|were) (?:only|merely|just) (?:a|an) (?:toy|simplified|simple|small|preliminary|limited|naive)\\b",
+        "\\bwe hope (?:that )?(?:this|these|our)\\b[^.]{0,60}\\b(?:offers?|provides?|sheds?|gives?|serves?|inspires?)\\b",
+        "\\b(?:preliminary|initial|tentative) (?:insights?|attempts?|steps?|explorations?|evidence)\\b",
+        "\\b(?:humble|modest) (?:attempt|contribution|step|effort)\\b",
+        "\\bdespite (?:its|their|our) (?:simplicity|limitations|small scale)\\b",
+        "\\bwe (?:apologi[sz]e|admit)\\b"
+      ],
+      "zh": [
+        "诚然",
+        "(?:只|仅)是一个(?:简化|简单|初步|玩具|小规模|粗糙)的?",
+        "希望(?:本文|这些|这项|我们的)?(?:工作|结果|研究)?(?:能够?|可以)?(?:为[^，。]{0,20})?(?:提供|带来)(?:一些|初步的?|有益的?)?(?:启发|参考|思路|借鉴)",
+        "初步(?:探索|尝试|启发)",
+        "抛砖引玉",
+        "(?:不足|疏漏)之处(?:在所难免|敬请)",
+        "尽管(?:本文|我们)的?(?:工作|方法|实验|模型)(?:还|仍)?(?:比较|较为|相对)?(?:简单|初步|粗糙)"
+      ]
+    },
+    "self_exposure": {
+      "severity": "medium",
+      "cost_quantity": "fidelity",
+      "label": "Limitation outside its place",
+      "fix_form": "State a limitation that bounds the claim once, in the place the venue's limitations convention sets; drop weaknesses that bound no claim.",
+      "placement_aware": true,
+      "en": [
+        "\\bwe (?:have|did) not (?:yet )?(?:validated|tested|evaluated|verified|explored|examined|considered|addressed|studied|compared)\\b",
+        "\\bwe (?:do|can)not (?:yet )?(?:guarantee|claim|rule out|validate|verify)\\b",
+        "\\b(?:a|one|the) (?:major |main |key |important |notable )?limitations? of (?:this|our|the proposed) (?:work|approach|method|study|analysis|paper)\\b",
+        "\\bour (?:method|approach|analysis|model|results?|study|framework) (?:does|do|did|may|might|cannot|can ?not) (?:not )?(?:yet )?(?:scale|generali[sz]e|apply|transfer|hold|handle|cover)\\b",
+        "\\bit (?:should|must) be (?:noted|acknowledged|pointed out|admitted) that (?:our|this|we|the proposed)\\b",
+        "\\bwe (?:acknowledge|recogni[sz]e) (?:that|several|some) (?:limitations?|weaknesses|shortcomings|our)\\b",
+        "\\b(?:remains?|is|are) (?:untested|unverified|unvalidated|unexplored) (?:at|on|for|beyond|in)\\b"
+      ],
+      "zh": [
+        "需要(?:指出|说明|承认)的是",
+        "(?:本文|我们|本研究|该方法|本方法)(?:目前)?(?:尚未|没有|并未|未能|还未|无法)(?:在|对|进行|验证|测试|评估|考虑|覆盖|推广|保证)",
+        "(?:本文|本研究|该方法|本方法|我们的方法)的?(?:局限|不足)(?:性|之处)?(?:在于|是|主要)",
+        "存在(?:一定的?|若干|以下)?(?:局限|不足)"
+      ]
+    },
+    "puffery": {
+      "severity": "medium",
+      "cost_quantity": "attention_and_trust",
+      "label": "Puffery",
+      "fix_form": "Delete the intensifier and let the evidence carry the claim; if a step is easy, show it.",
+      "en": [
+        "\\b(?:clearly|obviously|trivially|evidently|undoubtedly|unquestionably|remarkably)\\b",
+        "\\b(?:remarkable|groundbreaking|ground-breaking|unprecedented|revolutionary|astonishing|impressive)\\b",
+        "\\b(?:can|could|may) (?:be )?easily (?:be )?\\w+",
+        "\\bit is (?:easy|trivial|straightforward) to (?:see|show|verify|check)\\b",
+        "\\bof course\\b"
+      ],
+      "zh": [
+        "显然",
+        "显而易见",
+        "毫无疑问",
+        "不难(?:看出|发现|证明|验证)",
+        "容易(?:看出|证明|验证)",
+        "轻而易举",
+        "令人(?:瞩目|惊叹|印象深刻)",
+        "突破性的?",
+        "卓越的"
+      ]
+    },
+    "empty_frame": {
+      "severity": "medium",
+      "cost_quantity": "momentary_load",
+      "label": "Empty frame",
+      "fix_form": "Delete the frame and state the content directly, with the concept as subject and a hard verb.",
+      "en": [
+        "\\bit can be (?:seen|observed|found|noted|concluded) (?:that|from)\\b",
+        "\\bas (?:can be|is|we can) (?:seen|observed) (?:in|from)\\b",
+        "\\bin this (?:section|subsection|chapter),? we (?:will )?(?:discuss|present|describe|introduce|show|explain|detail|review|outline)\\b",
+        "\\bthis (?:shows|demonstrates|indicates|means|suggests) that\\b",
+        "\\bit is (?:clear|evident|obvious|apparent) (?:that|from)\\b",
+        "\\b(?:the )?results are (?:shown|presented|reported|summari[sz]ed) in\\b"
+      ],
+      "zh": [
+        "由此可见",
+        "(?:从[^，。]{0,12}中?)?可以(?:看出|发现|观察到)",
+        "本(?:节|小节|章)(?:将|主要)?(?:介绍|讨论|描述|阐述|给出)",
+        "这(?:表明|说明|意味着)了?",
+        "结果如[^，。]{0,12}所示"
+      ]
+    },
+    "suitcase_term": {
+      "severity": "low",
+      "cost_quantity": "fidelity",
+      "label": "Suitcase or anthropomorphic term",
+      "fix_form": "Define the term operationally at first use (what is measured), or name the measured quantity instead.",
+      "once_per_token": true,
+      "en": [
+        "\\b(?:interpretability|explainability|understanding|reasoning|generali[sz]ation|intelligence|consciousness|creativity|common sense)\\b",
+        "\\bhuman-level\\b",
+        "\\b(?:model|network|agent|system|algorithm|llm|transformer)s? (?:thinks?|believes?|knows?|understands?|wants?|realizes?|tries to|decides?|is aware)\\b"
+      ],
+      "zh": [
+        "可解释性",
+        "理解能力",
+        "推理能力",
+        "泛化能力",
+        "人类水平",
+        "(?:模型|网络|智能体|系统|算法)(?:认为|知道|理解了|想要|意识到|学会了思考)"
+      ],
+      "definition_cues": "\\b(?:defined as|we define|means|refers to|i\\.e\\.|namely|measured (?:as|by)|operationali[sz]ed)\\b|\\([^)]{6,}\\)|是指|定义为|指的是|即|以[^，。]{1,20}衡量"
+    },
+    "number_phrasing": {
+      "severity": "low",
+      "cost_quantity": "fidelity",
+      "label": "Misleading number phrasing",
+      "fix_form": "State the ratio or the absolute values (\"one third of the memory\", \"from 9 s to 3 s\"), percentage points for differences of percentages, and only reproducible digits.",
+      "en": [
+        "\\b\\d+(?:\\.\\d+)?\\s*(?:times|x|×)\\s+(?:fewer|less|smaller|lower|shorter|slower|cheaper)\\b",
+        "\\b\\d+(?:\\.\\d+)?\\s*(?:times|×)\\s+(?:faster|more|larger|higher|bigger|better|greater) than\\b",
+        "\\bby \\d+(?:\\.\\d+)?\\s*%[^.;]{0,60}\\bfrom \\d+(?:\\.\\d+)?\\s*%\\s+to \\d+(?:\\.\\d+)?\\s*%",
+        "\\bfrom \\d+(?:\\.\\d+)?\\s*%\\s+to \\d+(?:\\.\\d+)?\\s*%[^.;]{0,40}\\b(?:an? )?(?:increase|improvement|gain|drop|decrease|reduction|rise) of \\d+(?:\\.\\d+)?\\s*%"
+      ],
+      "zh": [
+        "(?:减少|降低|缩短|下降|缩小)了?\\s*\\d+(?:\\.\\d+)?\\s*倍",
+        "(?:快|高|多|大|提高|提升|增加)了\\s*\\d+(?:\\.\\d+)?\\s*倍",
+        "从\\s*\\d+(?:\\.\\d+)?\\s*%\\s*(?:提高|提升|增加|上升|下降|降低)(?:到|至)\\s*\\d+(?:\\.\\d+)?\\s*%[^。；]{0,12}?(?:提高|提升|增加|上升|下降|降低)了?\\s*\\d+(?:\\.\\d+)?\\s*%"
+      ],
+      "precision": {
+        "min_decimals": 3,
+        "min_significant_digits": 5
+      }
+    }
+  },
+  "placement": {
+    "abstract_accepts": false,
+    "section": {
+      "describe": "a section or subsection titled Limitations",
+      "section_titles": [
+        "limitation",
+        "局限",
+        "不足"
+      ]
+    },
+    "discussion_paragraph": {
+      "describe": "a Discussion or Conclusion section, or a paragraph headed Limitations",
+      "section_titles": [
+        "discussion",
+        "conclusion",
+        "limitation",
+        "concluding",
+        "讨论",
+        "结论",
+        "总结",
+        "局限"
+      ],
+      "paragraph_heads": [
+        "limitation",
+        "scope",
+        "局限",
+        "不足",
+        "适用范围"
+      ]
+    },
+    "inline": {
+      "describe": "the sentence that states the bounded claim, naming where it stops holding",
+      "section_titles": [
+        "limitation",
+        "局限"
+      ],
+      "sentence_cues": [
+        "\\bonly (?:holds|applies|covers|works) (?:for|to|when|under|on)\\b",
+        "\\b(?:holds|applies) only (?:for|to|when|under|on)\\b",
+        "\\b(?:is|are) restricted to\\b",
+        "\\bbeyond (?:this|these|that|the tested|the studied|\\d)",
+        "仅(?:适用|成立|限)于",
+        "超出[^，。]{1,20}(?:范围|之外)"
+      ]
+    },
+    "checklist_item": {
+      "describe": "the venue checklist or a Limitations section it points to",
+      "section_titles": [
+        "checklist",
+        "limitation",
+        "清单",
+        "局限"
+      ]
+    }
+  },
+  "reference_commands": [
+    "cite",
+    "citep",
+    "citet",
+    "citealp",
+    "citeauthor",
+    "citeyear",
+    "ref",
+    "cref",
+    "Cref",
+    "autoref",
+    "eqref",
+    "pageref",
+    "label",
+    "url",
+    "href",
+    "includegraphics",
+    "input",
+    "include",
+    "bibliography",
+    "bibliographystyle",
+    "usepackage",
+    "documentclass"
+  ],
+  "guard_families": [
+    "apology",
+    "self_exposure",
+    "puffery"
+  ]
+}

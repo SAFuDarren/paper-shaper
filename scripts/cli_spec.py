@@ -105,6 +105,8 @@ def parser():
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--out", help="WORK-relative path to write the self-check report JSON")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON overriding the frozen R03 record")
+            s.add_argument("--residual-reasons", type=Path,
+                           help='JSON {"<radar family>": "reason"} keeping flagged tone hits of that family (#92)')
         if name == "attach":
             s.add_argument("--path", required=True)
             s.add_argument("--material-id", required=True)

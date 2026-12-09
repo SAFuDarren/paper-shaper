@@ -30,7 +30,7 @@ def _check_selfcheck_binding(state, node, check, by_role, *, bind=False):
 
 
 def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual_checks=None,
-                    retelling=None, severity="medium", conventions=None):
+                    retelling=None, severity="medium", conventions=None, residual_reasons=None):
     ladder_ctx = selected_mainline_context(state, work).get("selected_ladder") or {}
     comp_fail = None
     for art in node.get("artifacts", []):
@@ -50,6 +50,8 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         compression_failures=comp_fail,
         severity_threshold=severity,
         conventions=convention_values(state, work, conventions),
+        craft_contract=state.get("craft_contract"),
+        residual_reasons=residual_reasons,
     )
 
 
@@ -66,7 +68,8 @@ def run_selfcheck_cmd(state, work, args):
     report = build_selfcheck(state, work, node, Path(state["project_root"]),
                              [args.draft] if args.draft else [], aux=args.aux,
                              visual_checks=visual_checks, retelling=retelling, severity=args.severity,
-                             conventions=load(args.conventions) if getattr(args, "conventions", None) else None)
+                             conventions=load(args.conventions) if getattr(args, "conventions", None) else None,
+                             residual_reasons=load(args.residual_reasons) if getattr(args, "residual_reasons", None) else None)
     report["node"] = nid
     if args.out:
         dest = core.file_path(work, args.out)
@@ -123,7 +126,11 @@ def generate_selfcheck(state, work, node, result, manifest):
     """Run the deliverable self-check and add its report to the result manifest (#78)."""
     tex = [a["path"] for a in result["artifacts"]
            if a.get("role") in {"text_or_feedback", "manuscript"} and str(a.get("path", "")).lower().endswith(".tex")]
-    report = build_selfcheck(state, work, node, work, tex)
+    try:
+        report = build_selfcheck(state, work, node, work, tex,
+                                 residual_reasons=(result.get("self_check") or {}).get("residual_reasons"))
+    except ValueError as exc:
+        raise WorkflowError("self_check." + str(exc)) from exc
     report["node"] = node["id"]
     rel = (draft_prepare.draft_dir(node["id"]) / "selfcheck_report.json").as_posix()
     write(core.file_path(work, rel), report)

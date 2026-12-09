@@ -123,7 +123,7 @@ def audit_manuscript(state, work, args):
             terms_data = load(args.terms) if args.terms else None
             report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
                 work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
-                thresholds=venue_conventions.effects(values)["thresholds"] or None,
+                thresholds=venue_conventions.effects(values)["thresholds"] or None, conventions=values,
             ), values)
         return report
     spec = load(args.spec)
@@ -203,7 +203,7 @@ def audit_manuscript(state, work, args):
         report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
             scan_root, tex_paths, terms=terms_data, notation_ledger=ledger,
             author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
-            thresholds=venue_conventions.effects(values)["thresholds"] or None,
+            thresholds=venue_conventions.effects(values)["thresholds"] or None, conventions=values,
         ), values)
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
