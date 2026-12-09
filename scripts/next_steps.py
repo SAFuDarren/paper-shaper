@@ -11,6 +11,7 @@ import re
 import sys
 
 import prepare
+import decision_cards
 
 SCRIPT = Path(__file__).resolve().with_name("framework.py")
 
@@ -36,7 +37,7 @@ def step(args, why, needs=()):
 
 def needs_selection(choices):
     """True when the author must name an option for at least one decision."""
-    return any(is_focus(c) or len(c.get("options") or []) > 1 for c in choices or [])
+    return any(is_focus(c) or (len(c.get("options") or []) > 1 and not decision_cards.is_card(c)) for c in choices or [])
 
 
 def is_focus(choice):
@@ -52,10 +53,13 @@ def review_steps(work, route):
     for choice in choices:
         if is_focus(choice):
             approve += ["--focus", FOCUS]
-        elif len(choice.get("options") or []) > 1:
+        elif len(choice.get("options") or []) > 1 and not decision_cards.is_card(choice):
             approve += ["--select", f"{choice['id']}=<option the author chose>"]
     if needs_selection(choices):
         needs.append("the option the author chose for each listed decision")
+    if any(decision_cards.is_card(c) for c in choices):
+        needs.append("the author's answer to each decision card: add --select CARD=OPTION only where it differs "
+                     "from the recommendation")
     members = (route.get("checkpoint") or {}).get("members") or []
     steps = [
         step(["render", work], "Show the author the decision view for this delivery."),

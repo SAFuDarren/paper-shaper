@@ -11,6 +11,7 @@ import workflow_state as core
 import planning_records
 import cadence
 import venue_conventions
+import decision_cards
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -264,6 +265,8 @@ def select(choices, given):
         value = given.get(choice["id"])
         if value is None and len(valid) == 1:
             value = next(iter(valid))
+        if value is None:
+            value = decision_cards.default_option(choice)
         values = value if isinstance(value, list) else [value]
         if (not values or len(values) != len(set(values)) or any(not isinstance(v, str) or v not in valid for v in values)
                 or (isinstance(value, list) and not choice.get("multiple", False))):

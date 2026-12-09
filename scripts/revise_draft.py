@@ -8,6 +8,7 @@ import edit_scope
 import ladder_scan as ls
 import selfcheck
 import venue_conventions
+import decision_cards
 import workflow_state as core
 
 PASS_ORDER = ("skeleton", "displays", "paragraphs", "sentences")
@@ -80,7 +81,7 @@ def propose_candidates(ladder_report):
 
 
 def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_spec=None,
-                     out_dir=None, severity_threshold="medium", conventions=None):
+                     out_dir=None, severity_threshold="medium", conventions=None, decisions=None):
     """Run existing-draft ladder extraction, candidate proposal, and four scoped revision passes."""
     root = Path(source_root).resolve()
     entry_path = core.file_path(root, entry)
@@ -96,6 +97,8 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
         conventions=values,
     )
     repair_plan = {p: [] for p in PASS_ORDER}
+    if decisions is not None:
+        repair_plan["skeleton"].extend(decision_cards.plan_items(decisions, values))
     for f in initial_sc["findings"]:
         repair_plan[classify_pass(f["check_id"])].append({
             "check_id": f["check_id"],
@@ -158,7 +161,8 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
                 work_root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
                 conventions=values,
             )
-            gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"])
+            gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"],
+                                                   before_report=prev_sc, after_report=sc_after)
             pass_ok = (not pass_check["failures"]) and (not gaming["gamed"])
             pass_rec = {
                 "pass_index": idx,

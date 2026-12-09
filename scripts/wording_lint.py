@@ -1,4 +1,4 @@
-"""Read-only lint for terminology, claim wording, boilerplate, sentences, style, and tables (#59)."""
+"""Read-only lint for terminology, claim wording, boilerplate, tone, sentences, style, and tables (#59, #92)."""
 
 from collections import Counter, defaultdict
 import json
@@ -7,6 +7,7 @@ import re
 
 import ladder_scan as ls
 import manuscript_audit as ma
+import wording_radar as wr
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "config" / "reader-checks.json"
@@ -320,376 +321,317 @@ def _section_matches_name(sec_title, target_name):
     return b in a or a in b
 
 
-def lint(root, tex_paths, *, terms=None, notation_ledger=None, author_preferences=None,
-         workflow_ids=None, thresholds=None, files=None):
-    """Run read-only terminology, claim-wording, boilerplate, style, and table lint."""
-    files = files if files is not None else ma.Files(root)
-    cfg = {**load_defaults(), **(thresholds or {})}
-    max_en_sent = int(cfg.get("sentence_length_en_words", 40))
-    max_cjk_sent = int(cfg.get("sentence_length_cjk_chars", 80))
-    max_cite_bundle = int(cfg.get("citation_bundle_max_keys", 4))
 
-    compiled = _compile_terms(terms, notation_ledger, author_preferences, workflow_ids)
-    chunks = ls.traverse_latex(root, tex_paths, files=files)
-    findings = []
 
-    seen_acronyms = set()
-    seen_explain = set()
-    synonym_hits = defaultdict(dict)  # group_idx -> {term: loc}
-    ref_commands_seen = {}  # kind -> loc
-    fig_forms = {}
-    sec_forms = {}
-    spelling_us = {}
-    spelling_uk = {}
-    term_first_use = {}  # term_lower -> (sec_idx, sec_title, loc)
-    section_index_by_name = {}
-    current_sec_idx = -1
-    current_sec_title = ""
+class _Run:
+    """Document-wide state shared by the chunk, section and post passes of one lint run."""
 
-    # Pre-scan sections to map section titles/labels -> reading order index
-    sec_counter = -1
+    def __init__(self, cfg, compiled, radar_ctx, section_titles):
+        self.max_en = int(cfg.get("sentence_length_en_words", 40))
+        self.max_cjk = int(cfg.get("sentence_length_cjk_chars", 80))
+        self.max_cite = int(cfg.get("citation_bundle_max_keys", 4))
+        self.compiled = compiled
+        self.radar = radar_ctx
+        self.section_titles = section_titles
+        self.findings = []
+        self.seen_acronyms = set()
+        self.seen_explain = set()
+        self.synonym_hits = defaultdict(dict)  # group_idx -> {term: loc}
+        self.ref_commands = {}  # kind -> loc
+        self.fig_forms = {}
+        self.sec_forms = {}
+        self.spelling_us = {}
+        self.spelling_uk = {}
+        self.term_first_use = {}  # term_lower -> (sec_idx, sec_title, loc)
+        self.sec_idx = -1
+        self.sec_title = ""
+        self.top_title = ""
+
+    def add(self, *args):
+        self.findings.append(_finding(*args))
+
+
+def _scan_section_titles(chunks):
+    """Map reading-order section index -> clean title."""
+    titles, counter = {}, -1
     for ch in chunks:
         body_part, _ = _strip_preamble(ch["source"])
         for sm in ls.SECTION_RE.finditer(body_part):
-            sec_counter += 1
-            title_raw, after = ma.latex_group(body_part, sm.end() - 1, "}")
-            title_clean = ls._strip_latex_commands(title_raw or "")
-            section_index_by_name[sec_counter] = title_clean
+            counter += 1
+            title_raw, _ = ma.latex_group(body_part, sm.end() - 1, "}")
+            titles[counter] = ls._strip_latex_commands(title_raw or "")
+    return titles
 
+
+def _section_slices(body_text):
+    """Split a chunk into (title or None, level, start offset, text) slices at section commands."""
+    sec_matches = list(ls.SECTION_RE.finditer(body_text))
+    if not sec_matches:
+        return [(None, None, 0, body_text)]
+    slices = []
+    if sec_matches[0].start() > 0:
+        slices.append((None, None, 0, body_text[:sec_matches[0].start()]))
+    for idx, sm in enumerate(sec_matches):
+        title_raw, after = ma.latex_group(body_text, sm.end() - 1, "}")
+        nxt = sec_matches[idx + 1].start() if idx + 1 < len(sec_matches) else len(body_text)
+        slices.append((ls._strip_latex_commands(title_raw or ""), sm.group(1), after, body_text[after:nxt]))
+    return slices
+
+
+def _check_chunk(run, path, body_text, base_line, line_at):
+    """Whole-chunk checks: table style, internal identifiers, citations, and reference-style tracking."""
+    for tbl in ls._extract_env_blocks(body_text, ("table", "table*")):
+        _check_table_style(tbl["body"], {"path": path, "line": base_line + tbl["line"] - 1}, run.findings)
+    # Internal identifier checks (every hit; token MUST be withheld)
+    for pat, is_regex in run.compiled["internal"]:
+        rx = re.compile(pat) if is_regex else re.compile(re.escape(pat), re.I)
+        for m in rx.finditer(body_text):
+            run.add("check:lint.internal_ids", "craft-l3-sentences", "L3", "attention_and_trust", "high",
+                    {"path": path, "line": line_at(m.start())}, "[withheld]",
+                    "Internal identifier or workflow token leaked into manuscript text.",
+                    "Replace internal identifiers with reader-facing domain names.")
+    for m in CITE_CMD_RE.finditer(body_text):
+        keys = [k.strip() for k in m.group(2).split(",") if k.strip()]
+        if len(keys) > run.max_cite:
+            run.add("check:lint.citation_bundle", "craft-l3-sentences", "L3", "momentary_load", "low",
+                    {"path": path, "line": line_at(m.start())}, f"{len(keys)} keys",
+                    f"Single citation command bundles {len(keys)} keys (limit {run.max_cite}).",
+                    "Group citations by specific role or trim redundant references.")
+    for m in CITE_SUBJECT_RE.finditer(body_text):
+        run.add("check:lint.citation_subject", "craft-l3-sentences", "L3", "attention_and_trust", "medium",
+                {"path": path, "line": line_at(m.start())}, m.group(0).strip()[:40],
+                "Numeric/parenthetical citation used directly as the grammatical subject of a sentence.",
+                "Name the authors or the method as subject and place the citation at the end of the clause.")
+    for m in REF_KIND_RE.finditer(body_text):
+        cmd = m.group(1)
+        run.ref_commands.setdefault("cref" if cmd in {"cref", "Cref"} else cmd, {"path": path, "line": line_at(m.start())})
+    for tag, rx, forms in (("Fig.", FIG_ABBR_RE, run.fig_forms), ("Figure", FIG_FULL_RE, run.fig_forms),
+                           ("Section", SEC_CAP_RE, run.sec_forms), ("section", SEC_LOW_RE, run.sec_forms),
+                           ("Sec.", SEC_ABBR_RE, run.sec_forms)):
+        ms = rx.search(body_text)
+        if ms:
+            forms.setdefault(tag, {"path": path, "line": line_at(ms.start())})
+
+
+def _check_prove(run, path, seg_raw, seg_line):
+    """'prove' outside theorem and proof environments."""
+    seg_no_proof = _mask_envs(seg_raw, PROOF_OR_THEOREM_ENVS)
+    for pm in PROVE_RE.finditer(seg_no_proof):
+        before_ctx = seg_no_proof[max(0, pm.start() - 15):pm.start()]
+        if "\\" in before_ctx and " " not in before_ctx:
+            continue
+        run.add("check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "medium",
+                {"path": path, "line": seg_line(pm.start())}, pm.group(0),
+                f"'{pm.group(0)}' used outside a theorem or proof environment.",
+                "Reserve 'prove' for formal proofs; use 'show', 'demonstrate', or 'indicate' for empirical results.")
+
+
+def _term_rx(term):
+    return re.escape(term) if ls.CJK_RE.search(term) else r"\b" + re.escape(term) + r"\b"
+
+
+def _track_terms(run, path, prose_raw, prose_line):
+    """Synonym-group hits and explain-first terms at first occurrence."""
+    for gidx, group in enumerate(run.compiled["synonyms"]):
+        for term in group:
+            if term not in run.synonym_hits[gidx]:
+                mm = re.search(_term_rx(term), prose_raw, re.I)
+                if mm:
+                    run.synonym_hits[gidx][term] = {"path": path, "line": prose_line(mm.start())}
+    for tkey, tinfo in run.compiled["explain"].items():
+        term = tinfo["term"]
+        mm = re.search(_term_rx(term), prose_raw, re.I)
+        if not mm:
+            continue
+        tloc = {"path": path, "line": prose_line(mm.start())}
+        run.term_first_use.setdefault(tkey, (run.sec_idx, run.sec_title, tloc))
+        if tkey in run.seen_explain:
+            continue
+        run.seen_explain.add(tkey)
+        window = prose_raw[max(0, mm.start() - 60):min(len(prose_raw), mm.end() + 90)]
+        if not re.search(r"\b(?:defined as|means|refers to|i\.e\.|namely|called)\b|\([^)]{6,}\)|是指|定义为|即|称为",
+                         window, re.I):
+            run.add("check:lint.explain_first", "craft-l3-paragraphs", "L3", "momentary_load", "medium", tloc, term,
+                    f"Term '{term}' is used without an inline plain-language explanation at first occurrence.",
+                    "Introduce the plain-language meaning immediately before or alongside first use.")
+
+
+def _check_acronyms_and_spelling(run, path, prose_raw, prose_line):
+    prose = re.sub(r"\\[A-Za-z@]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", prose_raw)
+    prose = ls.MATH_DISPLAY_RE.sub(" ", ls.INLINE_MATH_RE.sub(" ", prose))
+    for am in ACRONYM_RE.finditer(prose):
+        acr = am.group(1)
+        if acr in SAFE_ACRONYMS or acr in run.seen_acronyms:
+            continue
+        run.seen_acronyms.add(acr)
+        before = prose[max(0, am.start() - 80):am.start()]
+        after = prose[am.end():min(len(prose), am.end() + 80)]
+        if not (re.search(r"[A-Za-z]{3,}(?:\s+[A-Za-z-]{2,}){1,6}\s*\(\s*$", before)
+                or re.search(r"^\s*\(\s*[A-Za-z]{3,}(?:\s+[A-Za-z-]{2,}){1,6}\s*\)", after)):
+            run.add("check:lint.explain_first", "craft-l3-paragraphs", "L3", "momentary_load", "low",
+                    {"path": path, "line": prose_line(am.start())}, acr,
+                    f"Acronym '{acr}' appears without expansion on first use.",
+                    f"Spell out '{acr}' in full on first occurrence followed by ({acr}).")
+    for us_w, uk_w in US_UK_PAIRS:
+        for word, seen in ((us_w, run.spelling_us), (uk_w, run.spelling_uk)):
+            if word not in seen:
+                mw = re.search(r"\b" + word + r"\b", prose, re.I)
+                if mw:
+                    seen[word] = {"path": path, "line": prose_line(mw.start())}
+
+
+def _check_boilerplate(run, path, prose_raw, prose_line):
+    """Boilerplate phrases (EN & ZH + confirmed author preferences)."""
+    lower_prose = prose_raw.lower()
+    for key, text, fix in (("boilerplate_en", lower_prose,
+                            "Delete the filler phrase and open directly with the concrete claim or transition."),
+                           ("boilerplate_zh", prose_raw, "删除套话并直接陈述具体结论或逻辑衔接。")):
+        for bp in run.compiled[key]:
+            for bm in re.finditer(re.escape(bp), text):
+                run.add("check:lint.boilerplate", "craft-l3-sentences", "L3", "attention_and_trust", "medium",
+                        {"path": path, "line": prose_line(bm.start())}, bp,
+                        f"Boilerplate or banned phrase detected: '{bp}'.", fix)
+
+
+def _check_sentence(run, sloc, sents, s_idx, sent, prev_tokens):
+    """Claim wording, hedges, unanchored openers, length and old-before-new for one sentence."""
+    sm_sig = SIGNIFICANT_RE.search(sent)
+    if sm_sig and not STAT_CUE_RE.search(" ".join(sents[max(0, s_idx - 1):min(len(sents), s_idx + 2)])):
+        run.add("check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "medium", sloc, sm_sig.group(0),
+                f"'{sm_sig.group(0)}' used without a nearby statistical test.",
+                "Cite the statistical test and p-value/CI, or replace with 'substantial'/'marked'.")
+    sm_str = STRONG_CLAIM_RE.search(sent)
+    if sm_str:
+        run.add("check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "low", sloc, sm_str.group(0),
+                f"Strong absolute/priority wording '{sm_str.group(0)}' requires explicit scope or proof.",
+                "Qualify the exact scope and baseline, or replace with a verifiable quantitative statement.")
+    hedges = [hm.group(0) for hm in HEDGE_RE.finditer(sent)]
+    if len(hedges) >= 2:
+        run.add("check:lint.stacked_hedges", "craft-l3-sentences", "L3", "attention_and_trust", "low", sloc,
+                ", ".join(hedges[:3]), f"Stacked hedges in one sentence ({', '.join(hedges[:3])}).",
+                "Use at most one calibrated qualifier or state the exact condition under which the claim holds.")
+    sm_this = UNANCHORED_THIS_RE.match(sent)
+    if sm_this:
+        run.add("check:lint.unanchored_this", "craft-l3-sentences", "L3", "momentary_load", "medium", sloc,
+                sm_this.group(0), f"Unanchored sentence opener '{sm_this.group(0)}' lacks a naming noun.",
+                "Follow 'This'/'These' with the specific noun (e.g., 'This bound shows...').")
+    sw, sc, _ = ls._word_and_cjk_counts(sent)
+    if sw > run.max_en or sc > run.max_cjk:
+        run.add("check:lint.sentence_length", "craft-l3-sentences", "L3", "momentary_load", "medium", sloc,
+                f"{sw}w/{sc}cjk",
+                f"Sentence length ({sw} words, {sc} CJK chars) exceeds budget ({run.max_en}w / {run.max_cjk} CJK).",
+                "Split into two shorter sentences with one main clause each.")
+    # Old-before-new heuristic: unfamiliar opener while a backward reference is buried at the tail
+    words_lower = [w.lower() for w in ls.WORD_RE.findall(sent) if len(w) > 3]
+    if s_idx > 0 and len(words_lower) >= 12 and prev_tokens:
+        tail_str = " ".join(sent.split()[len(sent.split()) // 2:])
+        bm = BACKREF_RE.search(tail_str)
+        if not (set(words_lower[:4]) & prev_tokens) and bm:
+            run.add("check:lint.old_before_new", "craft-l3-paragraphs", "L3", "momentary_load", "low", sloc,
+                    bm.group(0),
+                    f"Heuristic old-before-new inversion: backward link '{bm.group(0)}' appears late after a new opener.",
+                    "Open the sentence with the familiar topic ('" + bm.group(0) + "') and place new information in the stress position.")
+    return set(words_lower)
+
+
+def _check_segment(run, path, title, level, start, seg_raw, line_at):
+    """All checks for one section slice of a chunk."""
+    if title is not None:
+        run.sec_idx += 1
+        run.sec_title = title
+        if level == "section":
+            run.top_title = title
+
+    def seg_line(pos):
+        return line_at(start + pos)
+
+    _check_prove(run, path, seg_raw, seg_line)
+    prose_raw = _mask_envs(seg_raw, (*ls.FLOAT_ENVS, "tabular", "tabular*", "tabularx"))
+    _track_terms(run, path, prose_raw, seg_line)
+    _check_acronyms_and_spelling(run, path, prose_raw, seg_line)
+    _check_boilerplate(run, path, prose_raw, seg_line)
+    for pkind, pline, ptext in ls._paragraphs_from_piece(prose_raw, line_at(start)):
+        if pkind != "para":
+            continue
+        sents = ls._split_sentences(ptext)
+        prev_tokens = set()
+        for s_idx, sent in enumerate(sents):
+            prev_tokens = _check_sentence(run, {"path": path, "line": pline}, sents, s_idx, sent, prev_tokens)
+    where = run.sec_title if run.top_title in ("", run.sec_title) else f"{run.top_title} / {run.sec_title}"
+    run.findings.extend(wr.scan_segment(prose_raw, section_title=where, line_of=seg_line, path=path, ctx=run.radar))
+
+
+def _post_passes(run):
+    """Document-wide findings: concept drift, definition before use, and style consistency."""
+    for gidx, hit_map in run.synonym_hits.items():
+        if len(hit_map) >= 2:
+            names = sorted(hit_map.keys())
+            run.add("check:lint.concept_drift", "craft-l3-paragraphs", "L3", "attention_and_trust", "medium",
+                    next(iter(hit_map.values())), " / ".join(names),
+                    f"Concept drift: multiple competing names used for one concept ({', '.join(names)}).",
+                    f"Pick one canonical term (e.g., '{run.compiled['synonyms'][gidx][0]}') and replace competing synonyms.")
+    for tkey, tinfo in run.compiled["explain"].items():
+        defined_in = tinfo.get("first_defined_in")
+        if not defined_in or tkey not in run.term_first_use:
+            continue
+        use_sec_idx, use_sec_title, use_loc = run.term_first_use[tkey]
+        targets = [idx for idx, stitle in run.section_titles.items() if _section_matches_name(stitle, defined_in)]
+        if targets and 0 <= use_sec_idx < min(targets):
+            run.add("check:lint.definition_before_use", "craft-l3-paragraphs", "L3", "momentary_load", "medium",
+                    use_loc, tinfo["term"],
+                    f"Term '{tinfo['term']}' is used in '{use_sec_title}' before its recorded definition in '{defined_in}'.",
+                    f"Define '{tinfo['term']}' on first use or move the first use after '{defined_in}'.")
+    style = ("check:lint.style_consistency", "craft-l3-sentences", "L3", "attention_and_trust", "low")
+    if len(run.fig_forms) >= 2:
+        run.add(*style, next(iter(run.fig_forms.values())), " / ".join(sorted(run.fig_forms)),
+                "Inconsistent figure reference style: draft mixes 'Fig.' and 'Figure'.",
+                "Standardize on one convention ('Fig.' or 'Figure') across the manuscript.")
+    if len(run.sec_forms) >= 2:
+        run.add(*style, next(iter(run.sec_forms.values())), " / ".join(sorted(run.sec_forms)),
+                f"Inconsistent section reference style: draft mixes {', '.join(sorted(run.sec_forms))}.",
+                "Standardize capitalization and abbreviation of section references.")
+    if len(run.ref_commands) >= 2:
+        run.add(*style, next(iter(run.ref_commands.values())), " / ".join(sorted(run.ref_commands)),
+                f"Mixed LaTeX reference commands used: {', '.join(sorted(run.ref_commands))}.",
+                "Standardize on one reference macro family (e.g., \\cref or \\ref).")
+    if run.spelling_us and run.spelling_uk:
+        us_sample, uk_sample = next(iter(run.spelling_us)), next(iter(run.spelling_uk))
+        run.add(*style, run.spelling_uk[uk_sample], f"{us_sample} / {uk_sample}",
+                f"Mixed US and UK spelling detected (e.g., '{us_sample}' vs '{uk_sample}').",
+                "Standardize on either US or UK spelling throughout the manuscript.")
+
+
+def lint(root, tex_paths, *, terms=None, notation_ledger=None, author_preferences=None,
+         workflow_ids=None, thresholds=None, files=None, conventions=None):
+    """Run read-only terminology, claim-wording, boilerplate, tone, style, and table lint.
+
+    conventions: resolved venue convention values; venue_conventions.limitations places self-exposure (#92).
+    """
+    files = files if files is not None else ma.Files(root)
+    compiled = _compile_terms(terms, notation_ledger, author_preferences, workflow_ids)
+    radar_ctx = wr.compile_context(
+        terms=terms, author_preferences=author_preferences, explain=compiled["explain"],
+        boilerplate=[*compiled["boilerplate_en"], *compiled["boilerplate_zh"]], conventions=conventions,
+    )
+    chunks = ls.traverse_latex(root, tex_paths, files=files)
+    run = _Run({**load_defaults(), **(thresholds or {})}, compiled, radar_ctx, _scan_section_titles(chunks))
     for ch in chunks:
-        path = ch["path"]
-        raw_source = ch["source"]
-        body_text, preamble_lines = _strip_preamble(raw_source)
+        body_text, preamble_lines = _strip_preamble(ch["source"])
         base_line = ch["start_line"] + preamble_lines
         body_offsets = ls._line_offsets(body_text)
 
-        def line_at(pos):
+        def line_at(pos, base_line=base_line, body_offsets=body_offsets):
             return base_line + ls._line_no(body_offsets, pos) - 1
 
-        # 1. Table style checks (on raw body before masking)
-        for tbl in ls._extract_env_blocks(body_text, ("table", "table*")):
-            tloc = {"path": path, "line": base_line + tbl["line"] - 1}
-            _check_table_style(tbl["body"], tloc, findings)
+        _check_chunk(run, ch["path"], body_text, base_line, line_at)
+        for title, level, start, seg_raw in _section_slices(body_text):
+            _check_segment(run, ch["path"], title, level, start, seg_raw, line_at)
+    _post_passes(run)
 
-        # 2. Internal identifier checks (every hit; token MUST be withheld)
-        for pat, is_regex in compiled["internal"]:
-            rx = re.compile(pat) if is_regex else re.compile(re.escape(pat), re.I)
-            for m in rx.finditer(body_text):
-                findings.append(_finding(
-                    "check:lint.internal_ids", "craft-l3-sentences", "L3", "attention_and_trust", "high",
-                    {"path": path, "line": line_at(m.start())},
-                    "[withheld]",
-                    "Internal identifier or workflow token leaked into manuscript text.",
-                    "Replace internal identifiers with reader-facing domain names.",
-                ))
-
-        # 3. Citation bundles and citation-as-subject checks
-        for m in CITE_CMD_RE.finditer(body_text):
-            keys = [k.strip() for k in m.group(2).split(",") if k.strip()]
-            if len(keys) > max_cite_bundle:
-                findings.append(_finding(
-                    "check:lint.citation_bundle", "craft-l3-sentences", "L3", "momentary_load", "low",
-                    {"path": path, "line": line_at(m.start())},
-                    f"{len(keys)} keys",
-                    f"Single citation command bundles {len(keys)} keys (limit {max_cite_bundle}).",
-                    "Group citations by specific role or trim redundant references.",
-                ))
-        for m in CITE_SUBJECT_RE.finditer(body_text):
-            findings.append(_finding(
-                "check:lint.citation_subject", "craft-l3-sentences", "L3", "attention_and_trust", "medium",
-                {"path": path, "line": line_at(m.start())},
-                m.group(0).strip()[:40],
-                "Numeric/parenthetical citation used directly as the grammatical subject of a sentence.",
-                "Name the authors or the method as subject and place the citation at the end of the clause.",
-            ))
-
-        # 4. Consistency: ref commands, Fig./Figure, Section casing
-        for m in REF_KIND_RE.finditer(body_text):
-            cmd = m.group(1)
-            norm_cmd = "cref" if cmd in {"cref", "Cref"} else cmd
-            ref_commands_seen.setdefault(norm_cmd, {"path": path, "line": line_at(m.start())})
-        m_fig_a = FIG_ABBR_RE.search(body_text)
-        if m_fig_a:
-            fig_forms.setdefault("Fig.", {"path": path, "line": line_at(m_fig_a.start())})
-        m_fig_f = FIG_FULL_RE.search(body_text)
-        if m_fig_f:
-            fig_forms.setdefault("Figure", {"path": path, "line": line_at(m_fig_f.start())})
-        for tag, rx in (("Section", SEC_CAP_RE), ("section", SEC_LOW_RE), ("Sec.", SEC_ABBR_RE)):
-            ms = rx.search(body_text)
-            if ms:
-                sec_forms.setdefault(tag, {"path": path, "line": line_at(ms.start())})
-
-        # Slice chunk by sections so we know section index for definition_before_use
-        sec_matches = list(ls.SECTION_RE.finditer(body_text))
-        slices = []
-        if sec_matches:
-            if sec_matches[0].start() > 0:
-                slices.append((None, 0, body_text[:sec_matches[0].start()]))
-            for idx, sm in enumerate(sec_matches):
-                title_raw, after = ma.latex_group(body_text, sm.end() - 1, "}")
-                nxt = sec_matches[idx + 1].start() if idx + 1 < len(sec_matches) else len(body_text)
-                slices.append((ls._strip_latex_commands(title_raw or ""), after, body_text[after:nxt]))
-        else:
-            slices.append((None, 0, body_text))
-
-        for new_title, slice_start_pos, seg_raw in slices:
-            if new_title is not None:
-                current_sec_idx += 1
-                current_sec_title = new_title
-
-            # Mask theorem/proof envs for non-theorem 'prove' check, keep full prose for other checks
-            seg_no_proof = _mask_envs(seg_raw, PROOF_OR_THEOREM_ENVS)
-            seg_no_proof_clean = ls._strip_latex_commands(seg_no_proof)
-            for pm in PROVE_RE.finditer(seg_no_proof):
-                # Skip inside LaTeX commands/math
-                line_pos = line_at(slice_start_pos + pm.start())
-                before_ctx = seg_no_proof[max(0, pm.start() - 15):pm.start()]
-                if "\\" in before_ctx and " " not in before_ctx:
-                    continue
-                findings.append(_finding(
-                    "check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "medium",
-                    {"path": path, "line": line_pos},
-                    pm.group(0),
-                    f"'{pm.group(0)}' used outside a theorem or proof environment.",
-                    "Reserve 'prove' for formal proofs; use 'show', 'demonstrate', or 'indicate' for empirical results.",
-                ))
-
-            # Line-preserving prose analysis (mask floats/tabulars/math)
-            prose_raw = _mask_envs(seg_raw, (*ls.FLOAT_ENVS, "tabular", "tabular*", "tabularx"))
-            prose_offsets = ls._line_offsets(prose_raw)
-
-            def prose_line(pos):
-                return line_at(slice_start_pos + pos)
-
-            # Synonym group tracking
-            for gidx, group in enumerate(compiled["synonyms"]):
-                for term in group:
-                    if term in synonym_hits[gidx]:
-                        continue
-                    pat = re.escape(term) if ls.CJK_RE.search(term) else r"\b" + re.escape(term) + r"\b"
-                    mm = re.search(pat, prose_raw, re.I)
-                    if mm:
-                        synonym_hits[gidx][term] = {"path": path, "line": prose_line(mm.start())}
-
-            # Explain-first terms & definition_before_use tracking
-            for tkey, tinfo in compiled["explain"].items():
-                term = tinfo["term"]
-                pat = re.escape(term) if ls.CJK_RE.search(term) else r"\b" + re.escape(term) + r"\b"
-                mm = re.search(pat, prose_raw, re.I)
-                if mm:
-                    tloc = {"path": path, "line": prose_line(mm.start())}
-                    if tkey not in term_first_use:
-                        term_first_use[tkey] = (current_sec_idx, current_sec_title, tloc)
-                    if tkey not in seen_explain:
-                        seen_explain.add(tkey)
-                        # Check whether a brief plain explanation or definition cue sits near first use
-                        window = prose_raw[max(0, mm.start() - 60):min(len(prose_raw), mm.end() + 90)]
-                        has_def = bool(re.search(
-                            r"\b(?:defined as|means|refers to|i\.e\.|namely|called)\b|\([^)]{6,}\)|是指|定义为|即|称为",
-                            window, re.I,
-                        ))
-                        if not has_def:
-                            findings.append(_finding(
-                                "check:lint.explain_first", "craft-l3-paragraphs", "L3", "momentary_load", "medium",
-                                tloc, term,
-                                f"Term '{term}' is used without an inline plain-language explanation at first occurrence.",
-                                "Introduce the plain-language meaning immediately before or alongside first use.",
-                            ))
-
-            # Unexpanded acronyms
-            prose_no_cmds = re.sub(r"\\[A-Za-z@]+\*?(?:\[[^\]]*\])?(?:\{[^{}]*\})?", " ", prose_raw)
-            prose_no_cmds = ls.INLINE_MATH_RE.sub(" ", prose_no_cmds)
-            prose_no_cmds = ls.MATH_DISPLAY_RE.sub(" ", prose_no_cmds)
-            for am in ACRONYM_RE.finditer(prose_no_cmds):
-                acr = am.group(1)
-                if acr in SAFE_ACRONYMS or acr in seen_acronyms:
-                    continue
-                seen_acronyms.add(acr)
-                before = prose_no_cmds[max(0, am.start() - 80):am.start()]
-                after = prose_no_cmds[am.end():min(len(prose_no_cmds), am.end() + 80)]
-                expanded = bool(
-                    re.search(r"[A-Za-z]{3,}(?:\s+[A-Za-z-]{2,}){1,6}\s*\(\s*$", before)
-                    or re.search(r"^\s*\(\s*[A-Za-z]{3,}(?:\s+[A-Za-z-]{2,}){1,6}\s*\)", after)
-                )
-                if not expanded:
-                    findings.append(_finding(
-                        "check:lint.explain_first", "craft-l3-paragraphs", "L3", "momentary_load", "low",
-                        {"path": path, "line": prose_line(am.start())},
-                        acr,
-                        f"Acronym '{acr}' appears without expansion on first use.",
-                        f"Spell out '{acr}' in full on first occurrence followed by ({acr}).",
-                    ))
-
-            # US vs UK spelling tracking
-            for us_w, uk_w in US_UK_PAIRS:
-                if us_w not in spelling_us:
-                    mu = re.search(r"\b" + us_w + r"\b", prose_no_cmds, re.I)
-                    if mu:
-                        spelling_us[us_w] = {"path": path, "line": prose_line(mu.start())}
-                if uk_w not in spelling_uk:
-                    mk = re.search(r"\b" + uk_w + r"\b", prose_no_cmds, re.I)
-                    if mk:
-                        spelling_uk[uk_w] = {"path": path, "line": prose_line(mk.start())}
-
-            # Boilerplate phrases (EN & ZH + confirmed author preferences)
-            lower_prose = prose_raw.lower()
-            for bp in compiled["boilerplate_en"]:
-                for bm in re.finditer(re.escape(bp), lower_prose):
-                    findings.append(_finding(
-                        "check:lint.boilerplate", "craft-l3-sentences", "L3", "attention_and_trust", "medium",
-                        {"path": path, "line": prose_line(bm.start())},
-                        bp,
-                        f"Boilerplate or banned phrase detected: '{bp}'.",
-                        "Delete the filler phrase and open directly with the concrete claim or transition.",
-                    ))
-            for bp in compiled["boilerplate_zh"]:
-                for bm in re.finditer(re.escape(bp), prose_raw):
-                    findings.append(_finding(
-                        "check:lint.boilerplate", "craft-l3-sentences", "L3", "attention_and_trust", "medium",
-                        {"path": path, "line": prose_line(bm.start())},
-                        bp,
-                        f"Boilerplate or banned phrase detected: '{bp}'.",
-                        "删除套话并直接陈述具体结论或逻辑衔接。",
-                    ))
-
-            # Paragraph & sentence-level rules
-            for pkind, pline, ptext in ls._paragraphs_from_piece(prose_raw, line_at(slice_start_pos)):
-                if pkind != "para":
-                    continue
-                sents = ls._split_sentences(ptext)
-                prev_tokens = set()
-                for s_idx, sent in enumerate(sents):
-                    sloc = {"path": path, "line": pline}
-                    # Significant(ly) without nearby statistical test
-                    sm_sig = SIGNIFICANT_RE.search(sent)
-                    if sm_sig:
-                        neighbor = " ".join(sents[max(0, s_idx - 1):min(len(sents), s_idx + 2)])
-                        if not STAT_CUE_RE.search(neighbor):
-                            findings.append(_finding(
-                                "check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "medium",
-                                sloc, sm_sig.group(0),
-                                f"'{sm_sig.group(0)}' used without a nearby statistical test.",
-                                "Cite the statistical test and p-value/CI, or replace with 'substantial'/'marked'.",
-                            ))
-                    # Ungrounded absolutes / superlatives
-                    sm_str = STRONG_CLAIM_RE.search(sent)
-                    if sm_str:
-                        findings.append(_finding(
-                            "check:lint.claim_wording", "craft-l3-sentences", "L3", "fidelity", "low",
-                            sloc, sm_str.group(0),
-                            f"Strong absolute/priority wording '{sm_str.group(0)}' requires explicit scope or proof.",
-                            "Qualify the exact scope and baseline, or replace with a verifiable quantitative statement.",
-                        ))
-                    # Stacked hedges (>= 2 hedge expressions in one sentence)
-                    hedges = [hm.group(0) for hm in HEDGE_RE.finditer(sent)]
-                    if len(hedges) >= 2:
-                        findings.append(_finding(
-                            "check:lint.stacked_hedges", "craft-l3-sentences", "L3", "attention_and_trust", "low",
-                            sloc, ", ".join(hedges[:3]),
-                            f"Stacked hedges in one sentence ({', '.join(hedges[:3])}).",
-                            "Use at most one calibrated qualifier or state the exact condition under which the claim holds.",
-                        ))
-                    # Unanchored This/These/It + verb
-                    sm_this = UNANCHORED_THIS_RE.match(sent)
-                    if sm_this:
-                        findings.append(_finding(
-                            "check:lint.unanchored_this", "craft-l3-sentences", "L3", "momentary_load", "medium",
-                            sloc, sm_this.group(0),
-                            f"Unanchored sentence opener '{sm_this.group(0)}' lacks a naming noun.",
-                            "Follow 'This'/'These' with the specific noun (e.g., 'This bound shows...').",
-                        ))
-                    # Sentence length (EN words or CJK chars)
-                    sw, sc, _ = ls._word_and_cjk_counts(sent)
-                    if sw > max_en_sent or sc > max_cjk_sent:
-                        findings.append(_finding(
-                            "check:lint.sentence_length", "craft-l3-sentences", "L3", "momentary_load", "medium",
-                            sloc, f"{sw}w/{sc}cjk",
-                            f"Sentence length ({sw} words, {sc} CJK chars) exceeds budget ({max_en_sent}w / {max_cjk_sent} CJK).",
-                            "Split into two shorter sentences with one main clause each.",
-                        ))
-                    # Old-before-new heuristic: sentence opens with unfamiliar subject while burying backward reference at tail
-                    words_lower = [w.lower() for w in ls.WORD_RE.findall(sent) if len(w) > 3]
-                    if s_idx > 0 and len(words_lower) >= 12 and prev_tokens:
-                        head = set(words_lower[:4])
-                        tail_str = " ".join(sent.split()[len(sent.split()) // 2:])
-                        if not (head & prev_tokens) and BACKREF_RE.search(tail_str):
-                            bm = BACKREF_RE.search(tail_str)
-                            findings.append(_finding(
-                                "check:lint.old_before_new", "craft-l3-paragraphs", "L3", "momentary_load", "low",
-                                sloc, bm.group(0),
-                                f"Heuristic old-before-new inversion: backward link '{bm.group(0)}' appears late after a new opener.",
-                                "Open the sentence with the familiar topic ('" + bm.group(0) + "') and place new information in the stress position.",
-                            ))
-                    prev_tokens = set(words_lower)
-
-    # Post-pass: Concept drift across synonym groups
-    for gidx, hit_map in synonym_hits.items():
-        if len(hit_map) >= 2:
-            names = sorted(hit_map.keys())
-            first_loc = next(iter(hit_map.values()))
-            findings.append(_finding(
-                "check:lint.concept_drift", "craft-l3-paragraphs", "L3", "attention_and_trust", "medium",
-                first_loc, " / ".join(names),
-                f"Concept drift: multiple competing names used for one concept ({', '.join(names)}).",
-                f"Pick one canonical term (e.g., '{compiled['synonyms'][gidx][0]}') and replace competing synonyms.",
-            ))
-
-    # Post-pass: Definition before use against ledger first_defined_in
-    for tkey, tinfo in compiled["explain"].items():
-        defined_in = tinfo.get("first_defined_in")
-        if not defined_in or tkey not in term_first_use:
-            continue
-        use_sec_idx, use_sec_title, use_loc = term_first_use[tkey]
-        target_idxs = [idx for idx, stitle in section_index_by_name.items() if _section_matches_name(stitle, defined_in)]
-        if target_idxs and use_sec_idx >= 0 and use_sec_idx < min(target_idxs):
-            findings.append(_finding(
-                "check:lint.definition_before_use", "craft-l3-paragraphs", "L3", "momentary_load", "medium",
-                use_loc, tinfo["term"],
-                f"Term '{tinfo['term']}' is used in '{use_sec_title}' before its recorded definition in '{defined_in}'.",
-                f"Define '{tinfo['term']}' on first use or move the first use after '{defined_in}'.",
-            ))
-
-    # Post-pass: Style consistency (Fig./Figure, Section casing, ref commands, US/UK spelling)
-    if len(fig_forms) >= 2:
-        findings.append(_finding(
-            "check:lint.style_consistency", "craft-l3-sentences", "L3", "attention_and_trust", "low",
-            next(iter(fig_forms.values())), " / ".join(sorted(fig_forms)),
-            "Inconsistent figure reference style: draft mixes 'Fig.' and 'Figure'.",
-            "Standardize on one convention ('Fig.' or 'Figure') across the manuscript.",
-        ))
-    if len(sec_forms) >= 2:
-        findings.append(_finding(
-            "check:lint.style_consistency", "craft-l3-sentences", "L3", "attention_and_trust", "low",
-            next(iter(sec_forms.values())), " / ".join(sorted(sec_forms)),
-            f"Inconsistent section reference style: draft mixes {', '.join(sorted(sec_forms))}.",
-            "Standardize capitalization and abbreviation of section references.",
-        ))
-    if len(ref_commands_seen) >= 2:
-        findings.append(_finding(
-            "check:lint.style_consistency", "craft-l3-sentences", "L3", "attention_and_trust", "low",
-            next(iter(ref_commands_seen.values())), " / ".join(sorted(ref_commands_seen)),
-            f"Mixed LaTeX reference commands used: {', '.join(sorted(ref_commands_seen))}.",
-            "Standardize on one reference macro family (e.g., \\cref or \\ref).",
-        ))
-    if spelling_us and spelling_uk:
-        us_sample = next(iter(spelling_us))
-        uk_sample = next(iter(spelling_uk))
-        findings.append(_finding(
-            "check:lint.style_consistency", "craft-l3-sentences", "L3", "attention_and_trust", "low",
-            spelling_uk[uk_sample], f"{us_sample} / {uk_sample}",
-            f"Mixed US and UK spelling detected (e.g., '{us_sample}' vs '{uk_sample}').",
-            "Standardize on either US or UK spelling throughout the manuscript.",
-        ))
-
-    findings.sort(
-        key=lambda f: (
-            ls.SEVERITY_RANK.get(f["severity"], 9),
-            f["check_id"],
-            f["location"].get("path", ""),
-            f["location"].get("line", 0),
-        )
-    )
-    return {
+    findings = run.findings
+    findings.sort(key=lambda f: (ls.SEVERITY_RANK.get(f["severity"], 9), f["check_id"],
+                                 f["location"].get("path", ""), f["location"].get("line", 0)))
+    report = {
         "version": "1",
         "advisory": True,
         "checked_tex_files": ls.checked_tex_files(chunks),
@@ -698,3 +640,6 @@ def lint(root, tex_paths, *, terms=None, notation_ledger=None, author_preference
         "counts_by_severity": dict(Counter(f["severity"] for f in findings)),
         "findings": findings,
     }
+    if radar_ctx["statements"]:
+        report["limitation_statements"] = radar_ctx["statements"]
+    return report

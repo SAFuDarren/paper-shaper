@@ -92,6 +92,19 @@
    - Derivation: 消除加工摩擦与低投入印象（Attention & Trust）。Default: 单处引文簇 ≤4 个键；概念同义词组全稿只用 1 个首选名；风格混用即标警。Exceptions: 综述性总览句确实需要列举一类工作时可放宽引文簇上限。Check: `check:lint.concept_drift`, `check:lint.citation_subject`, `check:lint.citation_bundle`, `check:lint.style_consistency`.
 <!-- /principle -->
 
+## L3 · 语气与措辞雷达（Tone Radar）
+
+<!-- principle: craft-l3-tone -->
+1. **进攻式减法（Offensive subtraction）**：刻意选的最小设定是探针，不是缺陷。点名它是什么探针、隔离了什么变量、为什么更大的设定会混入干扰；不为它道歉，不写宏大开场，不写“显然”“remarkable”之类的自我评价，删掉“It can be seen that”“本节将介绍”这类空框架。
+   - Derivation: 道歉、宏大开场和自夸都是低投入信号，消耗审稿人的信任，却不增加证据（Attention & Trust）。Default: 词表、严重度和可阻断的族见 `config/wording-radar.json`；只有在共享夹具上实测精度达标的词表族默认阻断，其余仅提示。Exceptions: 引用他人原话、讨论措辞本身时，经术语文件的 `radar_allow` 或作者偏好 `radar_allow` 豁免。Check: `check:radar.grand_opening`, `check:radar.apology`, `check:radar.puffery`, `check:radar.empty_frame`.
+2. **局限只写一次，写在会场规定的位置（Limitations once, in place）**：限定主张的局限直白地写一次，放在 `venue_conventions.limitations` 决定的位置（单独一节、讨论段，或主张句内写明适用边界）；不限定任何主张的假想弱点不主动暴露；会场要求的披露一定写。改写语气时不得删掉必需的局限。
+   - Derivation: 先行自曝把读者注意力引向不构成主张边界的弱点，而散落各处的局限又让真正的边界难以找到（Fidelity）。Default: 位置规则见 `config/wording-radar.json` 的 `placement`；位置内的局限句记入报告的 `limitation_statements`，删掉它同时减少语气命中的修订会被自检拒绝。Exceptions: 会场无局限要求且主张不受限时可不写局限。Check: `check:radar.self_exposure`.
+3. **硬动词，概念作主语（Hard verbs, concept as subject）**：让概念或对象作主语，用可检验的动词（`bounds`、`halves`、`removes`、“降低”“排除”），不用“我们发现……”“这表明……”之类的空主语与空动词；手提箱式术语（interpretability、reasoning、generalization、“理解”）和拟人说法在首次出现时给出可测量的操作定义；数字写比值或绝对值，百分数之差写成百分点，只保留可复现的位数。
+   - Derivation: 主语和动词承载主张，模糊的主语和拟人动词让读者无法判断主张测量的是什么（Momentary Load / Fidelity）。Default: 手提箱术语每个只在首次出现时提示，已在术语文件中定义或附近有定义的不提示；数字措辞规则见 `config/wording-radar.json`；两族都只提示不阻断。Exceptions: 领域内已有精确定义的术语写入术语文件即可。Check: `check:radar.suitcase_term`, `check:radar.number_phrasing`.
+
+自检规则：在 `craft_contract: "2"` 的工作目录中，阻断族的命中必须改写，或在 `self_check.residual_reasons`（也可用 `selfcheck --residual-reasons`）里按族写一条理由；旧目录中这些命中只提示。
+<!-- /principle -->
+
 ## Displays · 图表与总览表工艺
 
 <!-- principle: craft-displays -->
@@ -110,6 +123,22 @@
 <!-- principle: craft-l4 -->
 1. **主张层面正文自洽（Main text stands without appendix at claim level）**：读者不翻附录也必须能看懂核心主张、全部成立前提、主机制直觉与主要证据；附录仅承载完整长证明、全量消融网格、额外控制细节与复现材料，并与正文保持双向可追溯。
    - Derivation: 审稿人常只精读正文（Layered Access / Fidelity）。Default: 正文完整覆盖 L0–L2 所需全部前提与核心证据。Exceptions: 无豁免——不得把使主结论成立的关键假设藏在附录。Check: `check:l1.drawer_honesty`, `check:l0.exported_inline_premises`.
+<!-- /principle -->
+
+## Decision cards
+
+<!-- principle: decision-cards -->
+取舍决策卡（keep, move or drop）：默认倾向是把每个能想到的扩展、对照和辩护都塞进正文。凡**有争议的条目**——`where` 不是 `main`，或代理提议增删（`change: add|remove`）——先过三道边界问题，再写成作者几秒钟能拍板的决策卡。正文中且无提议改动的条目不需要任何新字段。
+
+1. **必需（`required`）**：缺了它主结论会错、逻辑会断或工作不可复现吗？是则留在论文里并直白陈述（协议前提、超参数、破坏规律的种子及其统计解释，不挑选结果）。
+2. **扩展（`extension`）**：它是"换个指标、协议或规模会怎样"的后续问题吗？是则不进正文：收窄主张范围，按 `venue_conventions.future_work` 的形式提一句，已算出的结果放进 `reserve`。
+3. **自损（`self_defeating`）**：它会展示旁支结果胜过核心结果，或主动交代一个不界定任何主张的弱点吗？是则不进论文，有用时留在 `next_paper`。
+
+- 每题答 `yes`、`no` 或 `n/a`，附一行理由，不写长文。按第一个"是"决定抽屉。
+- **反惯性规则**：提议往正文加内容，必须以第 1 题为"是"作依据；否则按扩展处理，移到 `reserve`。
+- 卡片字段：`recommendation`（main、appendix、reserve、hold、next_paper、drop）、`rule`、`tradeoff`（删去的收益 `benefit`、风险 `risk`、收窄或兜底措辞 `wording`）、两到三个 `options`（`where`、`label`）。选项编号 A/B/C、推荐标记、作者选项和措辞形式（扩展用 `future_work`，其余用 `limitations`）由程序推出，不手写。
+- 卡片放在 R04 `paper_plan.placements` 各项和 `revise-draft --decisions` 的第 1 遍计划里。`start --prepare` 为作者焦点之外或状态有争议的主张写好卡片骨架。决策点视图把卡片列为选项；作者未回答的卡片保留推荐项，改选其他项会使依赖它的后续交付失效重做。
+- Derivation: 让取舍成为作者的显式决定，而不是代理的默认堆砌或静默删除。Default: 问题、枚举和抽屉见 `config/decision-cards.json`。Exceptions: 旧目录（无 `craft_contract: "2"`）不校验。Check: R04 `validate` 与 `submit`。
 <!-- /principle -->
 
 ## Counter-Rules · 防止矫枉过正
