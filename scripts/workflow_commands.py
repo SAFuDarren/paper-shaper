@@ -42,6 +42,8 @@ def init(work, project_root, author_voice=None, ladder_v2=None, intro_order_reas
         if ladder_v2:
             state["ladder_contract"] = "2"
             state["selfcheck_contract"] = "2"
+            # Gate for the #89 writing-standard validations; legacy directories never get it.
+            state["craft_contract"] = "2"
         if intro_order_reason:
             if not core.nonempty(intro_order_reason):
                 raise WorkflowError("intro_order_reason must be non-empty")
