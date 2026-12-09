@@ -123,11 +123,12 @@
       "resolver": "ladder_scan:scan"
     },
     "check:l2.cross_layer_consistency": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "fidelity",
       "owner_issue": "#63",
-      "summary": "Check alignment across title, abstract, displays, theorems, and conclusion against L0."
+      "summary": "Check alignment across title, abstract, displays, theorems, and conclusion against L0.",
+      "resolver": "selfcheck:check_cross_layer_consistency"
     },
     "check:l2.early_skim_placement": {
       "status": "implemented",
@@ -486,18 +487,20 @@
       "resolver": "ladder_scan:scan"
     },
     "check:retelling.l0_chain": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L0",
       "cost_quantity": "layered_access",
       "owner_issue": "#63",
-      "summary": "Two-hop cold-reader retelling chain compared against L0."
+      "summary": "Two-hop cold-reader retelling chain compared against L0.",
+      "resolver": "selfcheck:retelling_findings"
     },
     "check:retelling.skim_path": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#63",
-      "summary": "Blinded skim-path and displays-only cold-reader retelling compared against L0."
+      "summary": "Blinded skim-path and displays-only cold-reader retelling compared against L0.",
+      "resolver": "selfcheck:retelling_findings"
     },
     "check:proc.exemplar_ladder": {
       "status": "implemented",

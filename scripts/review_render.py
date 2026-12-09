@@ -3,6 +3,7 @@
 from html import escape
 
 from planning_records import assessment_readiness
+import selfcheck
 
 CELL_ESCAPES = {ord(c): f"&#{ord(c)};" for c in r"|\*_[]" + chr(96)}
 CELL_ESCAPES[ord("\n")] = "<br>"
@@ -177,6 +178,9 @@ def render(node, delivery_id, records):
         items = [(row["id"], row["category"], row["answer"], row["question"], row["justification"], row.get("anchor"))
                  for row in sorted(readiness["items"], key=lambda row: (row["answer"] != "no", row["id"]))]
         table(lines, "Pre-submission readiness", ["ID", "Category", "Answer", "Question", "Justification", "Anchor"], items)
+    sc = records.get("selfcheck_report")
+    if sc:
+        lines.extend(("", selfcheck.render_summary(sc).rstrip()))
     return "\n".join(lines) + "\n"
 
 
