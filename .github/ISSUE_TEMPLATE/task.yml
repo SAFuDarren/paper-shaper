@@ -5,7 +5,7 @@ body:
     id: goal
     attributes:
       label: Problem and expected behavior
-      description: Use synthetic material when including a reproduction.
+      description: Use a synthetic reproduction and portable environment details. Keep private files, local paths and raw logs out of the issue and attachments.
     validations:
       required: true
   - type: textarea

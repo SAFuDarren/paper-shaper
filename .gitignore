@@ -14,3 +14,13 @@ paper-work/
 *.log
 test-result*.json
 test-selection*.json
+
+# Local outputs and agent overrides
+/runs/
+/build/
+/dist/
+/.agents/skills/
+/.claude/skills/
+/.codex/skills/
+/.codex/config.toml
+/.claude/settings.local.json
