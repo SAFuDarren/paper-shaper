@@ -14,7 +14,7 @@ from workflow_records import research_delivery
 from workflow_routing import active_compression_failures, check_displays_before_prose, ensure, next_id, pending_reviews, provisional_basis_for, review_delivery, route
 from workflow_providers import active_caps, provider, relocation, resolve_discovered_skill
 from workflow_packets import form, packet
-from workflow_delivery import _check_selfcheck_binding, fill_same_delivery_hashes, generate_conventions, generate_selfcheck, needs_generated_conventions, needs_generated_selfcheck, prepare_drafts, validate_result
+from workflow_delivery import _check_selfcheck_binding, attach_card_choices, fill_same_delivery_hashes, generate_conventions, generate_selfcheck, needs_generated_conventions, needs_generated_selfcheck, prepare_drafts, validate_result
 from workflow_review import approve_node, authorize_writing, confirm_review_preferences, inline_preferences, render_review, review_checkpoint, review_selection, revise_node
 
 
@@ -272,6 +272,7 @@ def submit_node(state, work, args, nid, node):
         conventions = generate_conventions(state, work, node, draft, args.result)
     if needs_generated_selfcheck(state, node, draft["artifacts"]):
         generated = generate_selfcheck(state, work, node, draft, args.result)
+    attach_card_choices(state, work, node, draft, args.result)
     preflight = validate_result(state, work, args.result)
     if not preflight["ok"]:
         raise WorkflowError("; ".join(preflight["errors"]))

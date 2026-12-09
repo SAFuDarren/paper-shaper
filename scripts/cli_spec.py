@@ -88,6 +88,7 @@ def parser():
             s.add_argument("--out-dir", type=Path, help="optional directory to write revised draft and per-pass diffs")
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON (defaults apply otherwise)")
+            s.add_argument("--decisions", type=Path, help="proposed keep/move/drop changes with decision cards for pass 1")
         if name == "request":
             s.add_argument("--capability", required=True)
             s.add_argument("--goal", required=True)

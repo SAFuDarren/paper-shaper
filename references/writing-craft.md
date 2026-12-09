@@ -125,6 +125,22 @@
    - Derivation: 审稿人常只精读正文（Layered Access / Fidelity）。Default: 正文完整覆盖 L0–L2 所需全部前提与核心证据。Exceptions: 无豁免——不得把使主结论成立的关键假设藏在附录。Check: `check:l1.drawer_honesty`, `check:l0.exported_inline_premises`.
 <!-- /principle -->
 
+## Decision cards
+
+<!-- principle: decision-cards -->
+取舍决策卡（keep, move or drop）：默认倾向是把每个能想到的扩展、对照和辩护都塞进正文。凡**有争议的条目**——`where` 不是 `main`，或代理提议增删（`change: add|remove`）——先过三道边界问题，再写成作者几秒钟能拍板的决策卡。正文中且无提议改动的条目不需要任何新字段。
+
+1. **必需（`required`）**：缺了它主结论会错、逻辑会断或工作不可复现吗？是则留在论文里并直白陈述（协议前提、超参数、破坏规律的种子及其统计解释，不挑选结果）。
+2. **扩展（`extension`）**：它是"换个指标、协议或规模会怎样"的后续问题吗？是则不进正文：收窄主张范围，按 `venue_conventions.future_work` 的形式提一句，已算出的结果放进 `reserve`。
+3. **自损（`self_defeating`）**：它会展示旁支结果胜过核心结果，或主动交代一个不界定任何主张的弱点吗？是则不进论文，有用时留在 `next_paper`。
+
+- 每题答 `yes`、`no` 或 `n/a`，附一行理由，不写长文。按第一个"是"决定抽屉。
+- **反惯性规则**：提议往正文加内容，必须以第 1 题为"是"作依据；否则按扩展处理，移到 `reserve`。
+- 卡片字段：`recommendation`（main、appendix、reserve、hold、next_paper、drop）、`rule`、`tradeoff`（删去的收益 `benefit`、风险 `risk`、收窄或兜底措辞 `wording`）、两到三个 `options`（`where`、`label`）。选项编号 A/B/C、推荐标记、作者选项和措辞形式（扩展用 `future_work`，其余用 `limitations`）由程序推出，不手写。
+- 卡片放在 R04 `paper_plan.placements` 各项和 `revise-draft --decisions` 的第 1 遍计划里。`start --prepare` 为作者焦点之外或状态有争议的主张写好卡片骨架。决策点视图把卡片列为选项；作者未回答的卡片保留推荐项，改选其他项会使依赖它的后续交付失效重做。
+- Derivation: 让取舍成为作者的显式决定，而不是代理的默认堆砌或静默删除。Default: 问题、枚举和抽屉见 `config/decision-cards.json`。Exceptions: 旧目录（无 `craft_contract: "2"`）不校验。Check: R04 `validate` 与 `submit`。
+<!-- /principle -->
+
 ## Counter-Rules · 防止矫枉过正
 
 <!-- principle: craft-counter-rules -->

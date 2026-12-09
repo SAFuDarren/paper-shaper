@@ -5,6 +5,7 @@ from pathlib import Path
 import workflow_state as core
 import planning_records
 import venue_conventions
+import decision_cards
 from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs, workflow_conventions
 from workflow_routing import ensure, next_id, route
 from workflow_providers import active_caps, providers_for
@@ -203,6 +204,8 @@ def stage_contract(state, node, stage):
         ]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
+        if state.get("craft_contract") == "2":
+            contract["decision_cards"] = decision_cards.packet_guide()
     if stage in {"R02", "R04"}:
         contract["research_records"] = "Read references/research-records.md only for this task; use scripts/research_map.py. New workflows require versioned source/claim/relationship records; existing workflows keep their recorded contract."
     return contract
