@@ -183,6 +183,99 @@ def numerical(text, record):
         "observed": matches[0], "status": "within_tolerance" if abs(observed - expected) <= tolerance else "mismatch"}
 
 
+def _parse_tabular_rows(text):
+    m = re.search(r"\\begin\{(tabular\*?|tabularx)\}", text)
+    require(m is not None, "table_numbers requires a tabular environment in the selected passage")
+    env = m.group(1)
+    end_idx = text.find(f"\\end{{{env}}}", m.end())
+    require(end_idx >= 0, "unterminated tabular environment")
+    body = text[m.end():end_idx]
+    idx = 0
+    while idx < len(body) and body[idx].isspace():
+        idx += 1
+    if idx < len(body) and body[idx] == "{":
+        _, idx = latex_group(body, idx, "}")
+    if env in {"tabular*", "tabularx"}:
+        while idx < len(body) and body[idx].isspace():
+            idx += 1
+        if idx < len(body) and body[idx] == "{":
+            _, idx = latex_group(body, idx, "}")
+    rows = []
+    for raw in re.split(r"\\\\", body[idx:]):
+        cleaned = re.sub(
+            r"\\(?:toprule|midrule|bottomrule|hline|cline\{[^}]*\}|cmidrule(?:\([^)]*\))?\{[^}]*\})",
+            "", raw,
+        ).strip()
+        if not cleaned or (cleaned.startswith("\\") and "&" not in cleaned):
+            continue
+        rows.append([c.strip() for c in cleaned.split("&")])
+    return rows
+
+
+def _source_numeric_value(files, source_spec):
+    pin = files.pin(source_spec) if "sha256" in source_spec else {
+        "path": source_spec["path"],
+        "status": "current" if files.fingerprint(source_spec["path"]) is not None else "missing",
+    }
+    raw_val = None
+    if files.fingerprint(source_spec["path"]) is not None:
+        raw = files.read(source_spec["path"])
+        if Path(source_spec["path"]).suffix.lower() == ".json":
+            data = json.loads(raw)
+            key = source_spec.get("source_key")
+            if key:
+                val = data
+                for part in str(key).split("."):
+                    val = val[part]
+                raw_val = str(val)
+            elif isinstance(data, dict) and "value" in data:
+                raw_val = str(data["value"])
+    return pin, raw_val
+
+
+def table_numbers(text, spec, files):
+    """Verify every cell of a LaTeX table by row and column against registered numeric sources (#62)."""
+    cells = spec.get("cells")
+    require(isinstance(cells, list) and cells, "table_numbers needs a non-empty cells list")
+    all_rows = _parse_tabular_rows(text)
+    has_header = spec.get("has_header", True)
+    data_rows = all_rows[1:] if has_header else all_rows
+    results = []
+    any_mismatch = False
+    for entry in cells:
+        r_idx, c_idx = entry["row"], entry["col"]
+        require(0 <= r_idx < len(data_rows), f"table row {r_idx} out of range")
+        require(0 <= c_idx < len(data_rows[r_idx]), f"table col {c_idx} out of range for row {r_idx}")
+        raw_cell = data_rows[r_idx][c_idx]
+        bare = re.sub(r"\\(?:textbf|textit|emph|num)\s*\{([^{}]*)\}", r"\1", raw_cell)
+        bare = bare.replace("$", "").replace("%", "").strip()
+        m = NUMBER.search(bare)
+        require(m is not None, f"table cell ({r_idx}, {c_idx}) has no decimal literal: {raw_cell}")
+        observed_str = m.group(0)
+        pin, src_val = _source_numeric_value(files, entry["source"])
+        expected_str = src_val if src_val is not None else str(entry["expected"])
+        tol = exact_number(str(entry.get("tolerance", "0")))
+        require(tol >= 0, "numeric tolerance must be nonnegative")
+        ok_val = abs(exact_number(observed_str) - exact_number(expected_str)) <= tol
+        ok_pin = pin["status"] == "current"
+        cell_status = "within_tolerance" if (ok_val and ok_pin) else "mismatch"
+        if cell_status != "within_tolerance":
+            any_mismatch = True
+        results.append({
+            "row": r_idx,
+            "col": c_idx,
+            "observed": observed_str,
+            "expected": expected_str,
+            "source_status": pin["status"],
+            "status": cell_status,
+        })
+    return {
+        "mode": "table_cells",
+        "status": "mismatch" if any_mismatch else "within_tolerance",
+        "cells": results,
+    }
+
+
 def run_provenance(files, locator, spec):
     manifest = files.pin(spec["manifest"])
     if manifest["status"] != "current":
@@ -283,12 +376,15 @@ def audit(root, inventory, mapped, spec, files=None):
             elif claims:
                 raise ValueError("select a claim ID for this registered research map")
             if "number" in use:
-                source = files.evidence(use["number"]["source"])
-                row["numerical_evidence"] = source
-                require(source["status"] == "current", "registered numerical record missing or changed")
-                registered = json.loads(source["text"])
-                row["numerical_check"] = numerical(row["locator"]["text"], {**registered,
-                                                                            "manuscript": use["number"]["manuscript"]})
+                if isinstance(use["number"], dict) and "cells" in use["number"]:
+                    row["numerical_check"] = table_numbers(row["locator"]["text"], use["number"], files)
+                else:
+                    source = files.evidence(use["number"]["source"])
+                    row["numerical_evidence"] = source
+                    require(source["status"] == "current", "registered numerical record missing or changed")
+                    registered = json.loads(source["text"])
+                    row["numerical_check"] = numerical(row["locator"]["text"], {**registered,
+                                                                                "manuscript": use["number"]["manuscript"]})
             if "run" in use:
                 row["run"] = run_provenance(files, row["locator"], use["run"])
             if "citation" in use:

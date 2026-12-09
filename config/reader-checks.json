@@ -410,19 +410,21 @@
       "resolver": "wording_lint:lint"
     },
     "check:display.table_cell_numbers": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "fidelity",
       "owner_issue": "#62",
-      "summary": "Verify every cell of a generated overview table against registered numeric sources."
+      "summary": "Verify every cell of a generated overview table against registered numeric sources.",
+      "resolver": "manuscript_audit:table_numbers"
     },
     "check:display.vector_and_scale": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#62",
       "default": 0.6,
-      "summary": "Check plots are vector, flag raster resolution, and flag heavy downscaling (<0.6 native width)."
+      "summary": "Check plots are vector, flag raster resolution, and flag heavy downscaling (<0.6 native width).",
+      "resolver": "displays:check_figure_files"
     },
     "check:display.size_follows_role": {
       "status": "implemented",
@@ -433,25 +435,28 @@
       "resolver": "planning_records:figure_plan"
     },
     "check:display.visual_axes_and_title": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#62",
-      "summary": "Visual-check record verifying result-stating titles and axis labels/units matching body terms."
+      "summary": "Visual-check record verifying result-stating titles and axis labels/units matching body terms.",
+      "resolver": "displays:visual_check_findings"
     },
     "check:display.visual_style_and_labels": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#62",
-      "summary": "Visual-check record verifying direct labels, shared style key, and no default plot styling."
+      "summary": "Visual-check record verifying direct labels, shared style key, and no default plot styling.",
+      "resolver": "displays:visual_check_findings"
     },
     "check:display.visual_legibility_palette": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#62",
-      "summary": "Visual-check record verifying printed font legibility and colour-blind/greyscale-safe palettes."
+      "summary": "Visual-check record verifying printed font legibility and colour-blind/greyscale-safe palettes.",
+      "resolver": "displays:visual_check_findings"
     },
     "check:counter.short_para_run": {
       "status": "implemented",
