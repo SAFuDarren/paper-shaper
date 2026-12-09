@@ -1,0 +1,52 @@
+{
+  "version": "1",
+  "questions": {
+    "required": {
+      "number": 1,
+      "label": "Required",
+      "prompt": "Without it, would the main claim be wrong, a logical step break, or the work become irreproducible?",
+      "if_yes": "Keep it in the paper and state it plainly.",
+      "allowed": ["main", "appendix"]
+    },
+    "extension": {
+      "number": 2,
+      "label": "Extension",
+      "prompt": "Is it a what-if follow-up: another metric, protocol or scale?",
+      "if_yes": "Keep it out of the main text: calibrate the claim, mention it in the venue's future-work form, keep computed results in reserve.",
+      "allowed": ["appendix", "reserve", "hold", "next_paper", "omit"]
+    },
+    "self_defeating": {
+      "number": 3,
+      "label": "Self-defeating",
+      "prompt": "Would it show a side result beating the central one, or volunteer a weakness that bounds no claim?",
+      "if_yes": "Leave it out of the paper; keep it in next_paper when useful.",
+      "allowed": ["next_paper", "omit"]
+    }
+  },
+  "answers": ["yes", "no", "n/a"],
+  "changes": ["add", "remove"],
+  "recommendations": {
+    "main": "main",
+    "appendix": "appendix",
+    "reserve": "reserve",
+    "hold": "hold",
+    "next_paper": "next_paper",
+    "drop": "omit"
+  },
+  "drawer_labels": {
+    "main": "main text",
+    "appendix": "appendix",
+    "reserve": "reserve (kept, not in the paper)",
+    "hold": "hold (decide later)",
+    "next_paper": "next paper",
+    "omit": "drop"
+  },
+  "option_ids": ["A", "B", "C"],
+  "min_options": 2,
+  "line_max_chars": 240,
+  "contested_statuses": ["open", "refuted"],
+  "wording_forms": {
+    "extension": "future_work",
+    "default": "limitations"
+  }
+}
