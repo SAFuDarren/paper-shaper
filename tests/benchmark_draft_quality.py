@@ -234,8 +234,105 @@ def run_empirical_case(*, review_inputs=None):
         }
 
 
+def run_ladder_scan_case():
+    """Synthetic multi-file EN + clean control ladder-scan benchmark recording hits, misses, and false alarms."""
+    with tempfile.TemporaryDirectory(prefix="ps-bench-ladder-") as tmp:
+        root = Path(tmp).resolve()
+        flawed = root / "flawed"
+        clean = root / "clean"
+
+        long_para = " ".join(f"word{i}" for i in range(160)) + "."
+        _write(flawed, "main.tex", (
+            "\\documentclass{article}\n"
+            "\\title{Synthetic Title for Ladder Benchmark}\n"
+            "\\begin{document}\n"
+            "\\begin{abstract}We cut latency by 30\\% on split A.\\end{abstract}\n"
+            "\\input{sections/intro}\n"
+            "\\input{sections/results}\n"
+            "\\end{document}\n"
+        ))
+        _write(flawed, "sections/intro.tex", (
+            "\\section{Introduction}\\label{sec:intro}\n"
+            "See Section~\\ref{sec:res} for later details.\n\n"
+            + long_para + "\n\n"
+            "\\begin{itemize}\n"
+            "\\item Latency drops because the cache avoids redundant lookups.\n"
+            "\\end{itemize}\n"
+        ))
+        _write(flawed, "sections/results.tex", (
+            "\\section{Results}\\label{sec:res}\n"
+            "Figure~\\ref{fig:main} shows the latency curve. "
+            "Accuracy reaches 91.2\\%, recall is 88.4\\%, F1 is 89.8\\%, latency is 12.5 ms, and throughput is 420 req/s.\n\n"
+            "\\begin{figure}[t]\\label{fig:main}\\includegraphics{a.pdf}\\end{figure}\n\n"
+            "\\begin{table}[t]\\caption{Summary of two numbers.}\\label{tab:tiny}\n"
+            "\\begin{tabular}{ll}A & 1.2 \\\\ B & 2.4 \\\\ \\end{tabular}\\end{table}\n"
+        ))
+        code, report_flawed = _run_cli("audit", str(flawed), "--existing", "--entry", "main.tex", "--ladder", "--all-findings")
+        assert code == 0
+        found_ids = {f["check_id"] for f in report_flawed["ladder"]["findings"]}
+        expected_ids = {
+            "check:l3.forward_refs",
+            "check:l3.paragraph_length",
+            "check:l3.list_causal",
+            "check:l2.result_para_lead",
+            "check:l3.numbers_in_prose",
+            "check:display.missing_caption",
+            "check:counter.tiny_table",
+        }
+        hits = sorted(expected_ids & found_ids)
+        misses = sorted(expected_ids - found_ids)
+
+        _write(clean, "main.tex", (
+            "\\documentclass{article}\n"
+            "\\title{Compact Control Study Cuts Latency}\n"
+            "\\begin{document}\n"
+            "\\begin{abstract}Bounded caching lowers tail latency across three workloads.\\end{abstract}\n"
+            "\\input{sections/intro}\n"
+            "\\input{sections/results}\n"
+            "\\end{document}\n"
+        ))
+        _write(clean, "sections/intro.tex", (
+            "\\section{Introduction}\\label{sec:intro}\n"
+            "Tail latency rises when repeated queries miss the index. "
+            "We introduce a bounded index cache that cuts median lookup cost without extra memory. "
+            "Figure~\\ref{fig:clean} summarizes the core speedup across three standard benchmarks.\n\n"
+            "\\begin{figure}[t]\n"
+            "\\includegraphics{p1.pdf}\\includegraphics{p2.pdf}\n"
+            "\\caption{Bounded caching reduces tail latency by 30\\% across all three workloads. "
+            "Panels compare median and 99th-percentile latency under fixed 64 MB memory.}\\label{fig:clean}\n"
+            "\\end{figure}\n"
+        ))
+        _write(clean, "sections/results.tex", (
+            "\\section{Conclusion}\\label{sec:conc}\n"
+            "Bounded caching consistently improves latency whenever query locality exceeds the threshold. "
+            "Exact breakdowns appear in Table~\\ref{tab:clean}, while memory tradeoffs remain open for streaming graphs. "
+            "Future work can adapt cache eviction dynamically under shifting workloads.\n\n"
+            "\\begin{table}[t]\n"
+            "\\caption{Bounded caching outperforms baseline across all four measured metrics.}\\label{tab:clean}\n"
+            "\\begin{tabular}{lcccc}\n"
+            "Method & M1 & M2 & M3 & M4 \\\\\n"
+            "Base & 10.1 & 20.2 & 30.3 & 40.4 \\\\\n"
+            "Ours & 7.0 & 14.1 & 21.2 & 28.0 \\\\\n"
+            "\\end{tabular}\\end{table}\n"
+        ))
+        code, report_clean = _run_cli("audit", str(clean), "--existing", "--entry", "main.tex", "--ladder", "--all-findings")
+        assert code == 0
+        clean_findings = report_clean["ladder"]["findings"]
+
+        return {
+            "case": "synthetic_ladder_scan",
+            "planted_defects": len(expected_ids),
+            "hits": len(hits),
+            "misses": len(misses),
+            "missed_checks": misses,
+            "false_alarms": len(clean_findings),
+            "clean_control_findings": [f["check_id"] for f in clean_findings],
+        }
+
+
 def run_all():
     cases = [run_theory_case(), run_empirical_case()]
+    ladder = run_ladder_scan_case()
     planted = sum(c["planted_defects"] for c in cases)
     detected = sum(c["detected_defects"] for c in cases)
     false_alarms = sum(c["false_alarms"] for c in cases)
@@ -250,6 +347,7 @@ def run_all():
             "total_cli_calls": sum(c["cli_calls"] for c in cases),
         },
         "cases": cases,
+        "ladder_scan": ladder,
     }
 
 

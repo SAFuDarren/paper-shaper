@@ -26,6 +26,7 @@ import planning_records
 import planning_tasks
 import artifact_templates
 import review_render
+import ladder_scan
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -924,10 +925,10 @@ def audit_manuscript(state, work, args):
     if not args.spec:
         if not args.existing or not args.entry:
             raise WorkflowError("audit requires --spec, or --existing with --entry for mechanical checks")
-        if args.previous or args.render_md:
-            raise WorkflowError("--previous and --render-md require --spec")
-        if not (args.hygiene or args.double_blind or args.notation or args.build_log):
-            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, or --build-log)")
+        if args.previous or (args.render_md and not args.ladder):
+            raise WorkflowError("--previous requires --spec; --render-md requires --spec or --ladder")
+        if not (args.hygiene or args.double_blind or args.notation or args.build_log or args.ladder):
+            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, --build-log, or --ladder)")
         if not work.is_dir():
             raise WorkflowError("draft needs an existing source directory")
         entry = args.entry
@@ -943,6 +944,7 @@ def audit_manuscript(state, work, args):
             "draft": {"entry": entry, "files": {entry: entry_sha}},
             "record_versions": {},
         }
+        ledger = None
         if args.hygiene or args.double_blind or args.notation:
             report["hygiene"] = manuscript_audit.hygiene(work, [entry], (), double_blind=args.double_blind, files=files)
             if args.notation:
@@ -954,6 +956,11 @@ def audit_manuscript(state, work, args):
                 report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
         if args.build_log:
             report["build_log"] = latex_review.build_log(work, args.build_log, args.max_pages)
+        if args.ladder:
+            report["ladder"] = ladder_scan.scan(
+                work, [entry], aux_path=args.aux, build_log_path=args.build_log,
+                notation_ledger=ledger, all_findings=args.all_findings, files=files,
+            )
         return report
     spec = load(args.spec)
     roles = ("source_inventory", "research_map")
@@ -978,29 +985,45 @@ def audit_manuscript(state, work, args):
     if mapped["claims"]:
         report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
     scan_root = work if args.existing else state["project_root"]
-    if args.hygiene or args.double_blind or args.notation:
+    files = None
+    ledger = None
+    tex_paths = []
+    if args.hygiene or args.double_blind or args.notation or args.ladder:
         files = manuscript_audit.Files(scan_root)
-        all_paths = set()
+        all_paths = []
+        draft_entry = spec.get("draft", {}).get("entry") if isinstance(spec.get("draft"), dict) else None
+        if isinstance(draft_entry, str) and draft_entry:
+            all_paths.append(draft_entry)
         if args.existing:
-            all_paths.update(report.get("draft", {}).get("files", {}).keys())
+            all_paths.extend(report.get("draft", {}).get("files", {}).keys())
         else:
-            all_paths.update(row["path"] for row in inventory.get("files", []))
+            all_paths.extend(row["path"] for row in inventory.get("files", []))
             for use in spec.get("uses", []):
-                all_paths.add(use["anchor"]["path"])
-                all_paths.update(item["path"] for item in use.get("context", []))
-        tex_paths = [p for p in all_paths if Path(p).suffix.lower() == ".tex"]
-        bib_paths = [p for p in all_paths if Path(p).suffix.lower() == ".bib"]
-        report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
-                                                     double_blind=args.double_blind, files=files)
-        if args.notation:
-            ledger = json.loads(files.read(args.notation))
-            expected = versions.get("research_map", ledger.get("research_map_sha256"))
-            if not core.nonempty(expected):
-                raise WorkflowError("notation ledger needs a research_map_sha256")
-            planning_records.notation_ledger(ledger, expected)
-            report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+                all_paths.append(use["anchor"]["path"])
+                all_paths.extend(item["path"] for item in use.get("context", []))
+        seen_paths = []
+        for p in all_paths:
+            if p not in seen_paths:
+                seen_paths.append(p)
+        tex_paths = [p for p in seen_paths if Path(p).suffix.lower() == ".tex"]
+        bib_paths = [p for p in seen_paths if Path(p).suffix.lower() == ".bib"]
+        if args.hygiene or args.double_blind or args.notation:
+            report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
+                                                         double_blind=args.double_blind, files=files)
+            if args.notation:
+                ledger = json.loads(files.read(args.notation))
+                expected = versions.get("research_map", ledger.get("research_map_sha256"))
+                if not core.nonempty(expected):
+                    raise WorkflowError("notation ledger needs a research_map_sha256")
+                planning_records.notation_ledger(ledger, expected)
+                report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
     if args.build_log:
         report["build_log"] = latex_review.build_log(scan_root, args.build_log, args.max_pages)
+    if args.ladder:
+        report["ladder"] = ladder_scan.scan(
+            scan_root, tex_paths, aux_path=args.aux, build_log_path=args.build_log,
+            notation_ledger=ledger, all_findings=args.all_findings, files=files,
+        )
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report
@@ -1469,7 +1492,10 @@ def parser():
             s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
             s.add_argument("--build-log", help="project-relative log from an existing TeX build")
             s.add_argument("--max-pages", type=int, help="page limit to compare with --build-log")
-            s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage Markdown view")
+            s.add_argument("--ladder", action="store_true", help="extract compression ladder and measure reader cost (advisory)")
+            s.add_argument("--aux", help="project-relative .aux file from an existing TeX build for page positions")
+            s.add_argument("--all-findings", action="store_true", help="return all ladder-scan findings instead of only the top N")
+            s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage or ladder Markdown view")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -1651,7 +1677,12 @@ def main():
                     result = {"capabilities": [discover(c, args.root, project_root=state["project_root"])
                                                for c in capabilities], "executed": False}
         if args.command == "audit" and args.render_md:
-            print(review_render.render_audit(result), end="")
+            if args.spec:
+                print(review_render.render_audit(result), end="")
+                if "ladder" in result:
+                    print("\n" + ladder_scan.render_markdown(result["ladder"]), end="")
+            else:
+                print(ladder_scan.render_markdown(result["ladder"]), end="")
             return 0
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("record_check") == "FAIL" or result.get("ok") is False else 0
