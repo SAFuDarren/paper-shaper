@@ -27,6 +27,7 @@ import planning_tasks
 import artifact_templates
 import review_render
 import ladder_scan
+import wording_lint
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -917,6 +918,64 @@ def research_audit_records(paths, expected=None):
     return records["source_inventory"], records["research_map"], versions
 
 
+def _workflow_internal_ids(state, work):
+    ids = []
+    for n in state.get("nodes", []):
+        if n.get("id"):
+            ids.append(n["id"])
+        for art in n.get("artifacts", []):
+            if art.get("role") == "research_map":
+                try:
+                    rm = load(core.file_path(work, art["path"]))
+                    ids.extend(c["id"] for c in rm.get("claims", []) if isinstance(c, dict) and c.get("id"))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return ids
+
+
+def _workflow_author_preferences(state, work):
+    rules = []
+    for n in state.get("nodes", []):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "author_preferences":
+                try:
+                    data = load(core.file_path(work, art["path"]))
+                    rules.extend(data.get("rules", []))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    if isinstance(state.get("author_preferences"), list):
+        rules.extend(state["author_preferences"])
+    return {"version": "1", "rules": rules} if rules else None
+
+
+def _workflow_term_ledger(state, work):
+    for n in reversed(state.get("nodes", [])):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "term_ledger":
+                try:
+                    return load(core.file_path(work, art["path"]))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return None
+
+
+def _workflow_notation_ledger(state, work):
+    for n in reversed(state.get("nodes", [])):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "notation_ledger":
+                try:
+                    return load(core.file_path(work, art["path"]))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return None
+
+
 def audit_manuscript(state, work, args):
     if args.spec and args.entry:
         raise WorkflowError("use either --spec or --entry, not both")
@@ -927,8 +986,8 @@ def audit_manuscript(state, work, args):
             raise WorkflowError("audit requires --spec, or --existing with --entry for mechanical checks")
         if args.previous or (args.render_md and not args.ladder):
             raise WorkflowError("--previous requires --spec; --render-md requires --spec or --ladder")
-        if not (args.hygiene or args.double_blind or args.notation or args.build_log or args.ladder):
-            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, --build-log, or --ladder)")
+        if not (args.hygiene or args.double_blind or args.notation or args.build_log or args.ladder or args.wording):
+            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, --build-log, --ladder, or --wording)")
         if not work.is_dir():
             raise WorkflowError("draft needs an existing source directory")
         entry = args.entry
@@ -961,6 +1020,11 @@ def audit_manuscript(state, work, args):
                 work, [entry], aux_path=args.aux, build_log_path=args.build_log,
                 notation_ledger=ledger, all_findings=args.all_findings, files=files,
             )
+        if args.wording:
+            terms_data = load(args.terms) if args.terms else None
+            report["wording"] = wording_lint.lint(
+                work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
+            )
         return report
     spec = load(args.spec)
     roles = ("source_inventory", "research_map")
@@ -988,7 +1052,7 @@ def audit_manuscript(state, work, args):
     files = None
     ledger = None
     tex_paths = []
-    if args.hygiene or args.double_blind or args.notation or args.ladder:
+    if args.hygiene or args.double_blind or args.notation or args.ladder or args.wording:
         files = manuscript_audit.Files(scan_root)
         all_paths = []
         draft_entry = spec.get("draft", {}).get("entry") if isinstance(spec.get("draft"), dict) else None
@@ -1023,6 +1087,21 @@ def audit_manuscript(state, work, args):
         report["ladder"] = ladder_scan.scan(
             scan_root, tex_paths, aux_path=args.aux, build_log_path=args.build_log,
             notation_ledger=ledger, all_findings=args.all_findings, files=files,
+        )
+    if args.wording:
+        terms_data = load(args.terms) if args.terms else None
+        prefs_data = None
+        wf_ids = None
+        if not args.existing and state is not None:
+            wf_ids = _workflow_internal_ids(state, work)
+            prefs_data = _workflow_author_preferences(state, work)
+            if terms_data is None:
+                terms_data = _workflow_term_ledger(state, work)
+            if ledger is None:
+                ledger = _workflow_notation_ledger(state, work)
+        report["wording"] = wording_lint.lint(
+            scan_root, tex_paths, terms=terms_data, notation_ledger=ledger,
+            author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
         )
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
@@ -1495,6 +1574,8 @@ def parser():
             s.add_argument("--ladder", action="store_true", help="extract compression ladder and measure reader cost (advisory)")
             s.add_argument("--aux", help="project-relative .aux file from an existing TeX build for page positions")
             s.add_argument("--all-findings", action="store_true", help="return all ladder-scan findings instead of only the top N")
+            s.add_argument("--wording", action="store_true", help="run read-only terminology, claim-wording, and style lint (advisory)")
+            s.add_argument("--terms", type=Path, help="optional local terms JSON file for --wording")
             s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage or ladder Markdown view")
         if name == "check-edit":
             s.add_argument("--before", required=True)
