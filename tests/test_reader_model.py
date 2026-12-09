@@ -44,7 +44,7 @@ class ReaderModelAndCraftTest(unittest.TestCase):
             "revise": ["reader-model", "revision-passes", "compression-failure", "craft-counter-rules"],
             "writing": ["frontmatter", "exposition", "notation", "reader-model",
                         "craft-l3-paragraphs", "craft-l3-math", "craft-l3-argument",
-                        "craft-l3-experiments", "craft-l3-sentences", "craft-counter-rules"],
+                        "craft-l3-experiments", "craft-l3-sentences", "craft-l3-tone", "craft-counter-rules"],
             "figures": ["figures", "results", "craft-displays", "craft-counter-rules"],
         }
         with tempfile.TemporaryDirectory() as tmp:

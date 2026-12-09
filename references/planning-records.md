@@ -28,7 +28,7 @@ R04 汇总有实质差异的候选，每个方案用一行比较「投向和读�
 程序要求每个 `mainline_options` 选项提供 `paper_plan`、五项评估和 `narrative`，并提交独立的 `strengthening_plan`。已完成的旧审批保持有效。缺评估的旧待审稿先发回修改，再重新送审。
 
 - `venue_profile_id` 引用已批准 R03 `venue_review.profiles` 中的 ID。方向暂定时用 `null`，并在 `audience_fit` 写明读者、适配依据及尚待确认的条件。
-- `placements` 列出相同的短名单，每项含 `claim_id`、`where` 和 `reason`。位置使用 `main`、`appendix`、`hold`、`omit`。`main` 和 `appendix` 必须与该方案的 `claim_ids` 一致，核心主张放在正文。
+- `placements` 列出相同的短名单，每项含 `claim_id`、`where` 和 `reason`。位置使用 `main`、`appendix`、`hold`、`omit`。`main` 和 `appendix` 必须与该方案的 `claim_ids` 一致，核心主张放在正文。新目录（`craft_contract: "2"`）中，不在 `main` 或带提议改动 `change` 的条目还要写 `boundary` 三问与 `card`，见[取舍决策卡](writing-craft.md#decision-cards)。
 - `gap_ids` 按 `strengthening_plan.ranked_ids` 的次序引用本方案还需处理的条目。写出关联已采用主张的全部适用开放阻塞项。仅某些方案需要的补强在该条目的 `option_ids` 写出方案 ID，省略时适用于相关成果的各个方案。有明确的暂无补强结论时，提供空的 `gaps` 与 `ranked_ids`。
 
 - `assessment` 按同一套标准评估每个完整方案。使用 `venue`、`contribution`、`evidence`、`narrative`、`strengthening` 五个键。每项写 `status` 和 `basis`，待处理时加 `next`。状态为 `supported`（已支持）、`conditional`（有条件）、`unverified`（待核）、`blocked`（受阻）。投稿适配判为已支持时，通过 `source_ids` 引用本画像中已核的官方条目。程序会拒绝把待证的主张或存在开放主张阻塞项的方案标为证据已支持。R02 有中心主张的最近工作对比记录时，在 `assessment.contribution.closest_comparison_id` 引用其 ID。已支持的判断需要关联同一中心主张的已读原文对比，且对比已有明确结论。没有结构化对比记录时，把已核原文位置和区别写在 `basis`，对比仍不足时写清待核条件。

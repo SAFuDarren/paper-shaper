@@ -271,6 +271,7 @@
         "craft-l3-argument",
         "craft-l3-experiments",
         "craft-l3-sentences",
+        "craft-l3-tone",
         "craft-counter-rules"
       ]
     }
@@ -318,6 +319,7 @@
         "craft-l2",
         "craft-l3-paragraphs",
         "craft-l3-sentences",
+        "craft-l3-tone",
         "craft-displays",
         "craft-l4",
         "revision-passes",

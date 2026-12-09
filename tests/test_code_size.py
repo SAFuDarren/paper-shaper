@@ -15,7 +15,6 @@ EXEMPT = {("cli_spec.py", "parser")}
 # Existing long functions outside the controller: (file, function) -> current length. Lower these as they shrink.
 RATCHET = {
     ("ladder_scan.py", "scan"): 782,
-    ("wording_lint.py", "lint"): 378,
     ("review_render.py", "render"): 188,
     ("research_map.py", "validate"): 170,
 }

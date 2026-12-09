@@ -7,6 +7,7 @@ import latex_review
 import planning_records
 import ladder_scan
 import wording_lint
+import template_checks
 import venue_conventions
 import claim_integrity
 from workflow_base import WorkflowError, convention_values, get_node, load
@@ -120,11 +121,12 @@ def audit_manuscript(state, work, args):
                 notation_ledger=ledger, all_findings=args.all_findings, files=files,
                 thresholds=venue_conventions.effects(values)["thresholds"] or None,
             )
+            report["templates"] = template_checks.check(work, [entry], files=files)
         if args.wording:
             terms_data = load(args.terms) if args.terms else None
             report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
                 work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
-                thresholds=venue_conventions.effects(values)["thresholds"] or None,
+                thresholds=venue_conventions.effects(values)["thresholds"] or None, conventions=values,
             ), values)
             report["claim_integrity"] = claim_integrity.scan(work, [entry], files=files)
         return report
@@ -191,6 +193,7 @@ def audit_manuscript(state, work, args):
             notation_ledger=ledger, all_findings=args.all_findings, files=files,
             thresholds=venue_conventions.effects(values)["thresholds"] or None,
         )
+        report["templates"] = template_checks.check(scan_root, tex_paths, files=files)
     if args.wording:
         terms_data = load(args.terms) if args.terms else None
         prefs_data = None
@@ -205,7 +208,7 @@ def audit_manuscript(state, work, args):
         report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
             scan_root, tex_paths, terms=terms_data, notation_ledger=ledger,
             author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
-            thresholds=venue_conventions.effects(values)["thresholds"] or None,
+            thresholds=venue_conventions.effects(values)["thresholds"] or None, conventions=values,
         ), values)
         report["claim_integrity"] = claim_integrity.scan(scan_root, tex_paths, files=files, theorem_support=(
             None if args.existing or state is None else claim_integrity.approved_theorem_support(state, work)))

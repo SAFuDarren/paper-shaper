@@ -11,6 +11,7 @@ import ladder_scan
 import revise_draft
 import next_steps
 import venue_conventions
+import writing_templates
 from workflow_base import CAPS, CONFIG_ERROR, ROOT, WorkflowError, get_node, load, locked, write
 from workflow_routing import doctor, ensure, next_id, route
 from workflow_providers import active_caps, discover, discover_for_task, relocation
@@ -74,6 +75,7 @@ def main():
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
                       "manuscript_audit": "audit --existing WORK --entry main.tex [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
+                      "decision_cards": "Under craft_contract 2, an R04 placement outside main or with change add|remove answers boundary.required/extension/self_defeating (yes|no|n/a with a one-line reason) and carries card {recommendation, rule, tradeoff{benefit,risk,wording}, options[{where,label}]}; adding to main needs required=yes. submit derives the card choices; an unanswered card keeps its recommendation. revise-draft --decisions FILE puts cards in the pass-1 plan",
                       "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--passes FILE] runs the four-pass revision flow verified by check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
@@ -84,11 +86,14 @@ def main():
             result = planning_tasks.packet(
                 ROOT / "references", args.task, args.goal, args.contribution,
                 domains=args.domain, venue_types=args.venue_type)
+            record = None
             if args.conventions or args.venue_type:
                 record = load(args.conventions) if args.conventions else venue_conventions.derive(
                     archetypes=args.venue_type)
                 venue_conventions.validate(record)
                 result["venue_conventions"] = venue_conventions.packet_view(record)
+            if args.task in writing_templates.load_config()["plan_tasks"]:
+                result["templates"] = writing_templates.plan_view(venue_conventions.resolve(record))
             if args.discover_skills:
                 if CONFIG_ERROR:
                     raise WorkflowError(CONFIG_ERROR)
@@ -122,6 +127,7 @@ def main():
                     work, args.entry, aux_path=args.aux, terms=terms_data,
                     passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
                     conventions=load(args.conventions) if args.conventions else None,
+                    decisions=load(args.decisions) if args.decisions else None,
                 )
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)

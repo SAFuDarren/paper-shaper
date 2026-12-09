@@ -11,6 +11,7 @@ import claim_integrity
 import selfcheck
 import venue_conventions
 import prepare as draft_prepare
+import decision_cards
 from workflow_base import WorkflowError, author_focus, choice_schema, convention_values, frozen_artifacts, get_node, load, nodes, plans_from, required_outputs, value_choices, write
 from workflow_records import research_delivery
 from workflow_routing import ensure, next_id
@@ -31,7 +32,7 @@ def _check_selfcheck_binding(state, node, check, by_role, *, bind=False):
 
 
 def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual_checks=None,
-                    retelling=None, severity="medium", conventions=None):
+                    retelling=None, severity="medium", conventions=None, residual_reasons=None):
     ladder_ctx = selected_mainline_context(state, work).get("selected_ladder") or {}
     comp_fail = None
     for art in node.get("artifacts", []):
@@ -52,6 +53,8 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         severity_threshold=severity,
         conventions=convention_values(state, work, conventions),
         theorem_support=claim_integrity.approved_theorem_support(state, work),
+        craft_contract=state.get("craft_contract"),
+        residual_reasons=residual_reasons,
     )
 
 
@@ -68,7 +71,8 @@ def run_selfcheck_cmd(state, work, args):
     report = build_selfcheck(state, work, node, Path(state["project_root"]),
                              [args.draft] if args.draft else [], aux=args.aux,
                              visual_checks=visual_checks, retelling=retelling, severity=args.severity,
-                             conventions=load(args.conventions) if getattr(args, "conventions", None) else None)
+                             conventions=load(args.conventions) if getattr(args, "conventions", None) else None,
+                             residual_reasons=load(args.residual_reasons) if getattr(args, "residual_reasons", None) else None)
     report["node"] = nid
     if args.out:
         dest = core.file_path(work, args.out)
@@ -125,7 +129,11 @@ def generate_selfcheck(state, work, node, result, manifest):
     """Run the deliverable self-check and add its report to the result manifest (#78)."""
     tex = [a["path"] for a in result["artifacts"]
            if a.get("role") in {"text_or_feedback", "manuscript"} and str(a.get("path", "")).lower().endswith(".tex")]
-    report = build_selfcheck(state, work, node, work, tex)
+    try:
+        report = build_selfcheck(state, work, node, work, tex,
+                                 residual_reasons=(result.get("self_check") or {}).get("residual_reasons"))
+    except ValueError as exc:
+        raise WorkflowError("self_check." + str(exc)) from exc
     report["node"] = node["id"]
     rel = (draft_prepare.draft_dir(node["id"]) / "selfcheck_report.json").as_posix()
     write(core.file_path(work, rel), report)
@@ -274,10 +282,29 @@ def template_content(state, work, role):
     architecture = next((choice for choice in nodes(state)["R05"]["choices"]
                          if choice["id"] == "architecture"), {})
     ids = [option["id"] for option in architecture.get("options", [])]
-    data = artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    content = artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
     if role == "mock_review" and state.get("craft_contract") == "2" and next_id(state) == "R08":
-        data["roles"]["red_team"] = claim_integrity.red_team_skeleton()
-    return data
+        content["roles"]["red_team"] = claim_integrity.red_team_skeleton()
+    if role == "mainline_options" and state.get("craft_contract") == "2" and "research_map" in rows:
+        research = load(core.file_path(work, rows["research_map"]["path"]))
+        content = decision_cards.prepare_mainlines(content, research, author_focus(state, work))
+    return content
+
+
+def attach_card_choices(state, work, node, result, manifest):
+    """Derive the author choices for R04 decision cards into the result manifest (#91)."""
+    if node["round"] != "R04" or state.get("craft_contract") != "2" or not isinstance(result.get("choices"), list):
+        return
+    path = next((a.get("path") for a in result["artifacts"] if a.get("role") == "mainline_options"), None)
+    try:
+        data = load(core.file_path(work, path))
+        decision_cards.validate_mainlines(data, convention_values(state, work))
+    except (OSError, ValueError, KeyError, TypeError):
+        return  # preflight reports the unreadable record or the card error with its fix
+    before = result.get("choices")
+    decision_cards.attach_choices(result, data)
+    if result["choices"] != before:
+        write(manifest, result)
 
 
 # Roles produced by a generator the agent runs inside the stage, not by a JSON starter.

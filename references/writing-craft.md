@@ -92,6 +92,8 @@
    - Derivation: 消除加工摩擦与低投入印象（Attention & Trust）。Default: 单处引文簇 ≤4 个键；概念同义词组全稿只用 1 个首选名；风格混用即标警。Exceptions: 综述性总览句确实需要列举一类工作时可放宽引文簇上限。Check: `check:lint.concept_drift`, `check:lint.citation_subject`, `check:lint.citation_bundle`, `check:lint.style_consistency`.
 <!-- /principle -->
 
+## L3 · 主张诚实性（Claim Integrity）
+
 <!-- principle: craft-claim-integrity -->
 1. **机制解释要么有证据，要么标明推测（Explanation vs speculation）**：结果与讨论中的“因为 / 由于 / 源于 / because / due to”式机制解释，要么指向检验它的图、表、定理或引文，要么明确写成假设或直觉。自问：你会依靠这条解释去预测或构建吗？
    - Derivation: 区分已检验的机制与事后推测（Fidelity / Attention & Trust）。Default: 只列出、不阻塞；每个检查族列一次。Exceptions: 方法节中的设计动机不在此列。Check: `check:integrity.mechanism_unsupported`.
@@ -103,6 +105,19 @@
    - Derivation: 防止挑选样例与事后合理化（Fidelity）。Default: 图注出现样例而未说明选取方式时列出。Exceptions: 全部案例都展示时写明“全部”。Check: `check:integrity.example_selection`, `check:integrity.selection_timing`.
 5. **红队找最强反例（Red team）**：R08 模拟审稿增加红队角色，在项目自己的记录中寻找最强的相反结果，并说明它推翻、收窄还是已被解释。
    - Derivation: 作者最了解自己的反例（Attention & Trust）。Default: `craft_contract: "2"` 的 R08 模拟审稿必须包含 `red_team`。Exceptions: 确实没有相反结果时记录 `none_found` 与检索范围。Check: `check:integrity.red_team`.
+<!-- /principle -->
+
+## L3 · 语气与措辞雷达（Tone Radar）
+
+<!-- principle: craft-l3-tone -->
+1. **进攻式减法（Offensive subtraction）**：刻意选的最小设定是探针，不是缺陷。点名它是什么探针、隔离了什么变量、为什么更大的设定会混入干扰；不为它道歉，不写宏大开场，不写“显然”“remarkable”之类的自我评价，删掉“It can be seen that”“本节将介绍”这类空框架。
+   - Derivation: 道歉、宏大开场和自夸都是低投入信号，消耗审稿人的信任，却不增加证据（Attention & Trust）。Default: 词表、严重度和可阻断的族见 `config/wording-radar.json`；只有在共享夹具上实测精度达标的词表族默认阻断，其余仅提示。Exceptions: 引用他人原话、讨论措辞本身时，经术语文件的 `radar_allow` 或作者偏好 `radar_allow` 豁免。Check: `check:radar.grand_opening`, `check:radar.apology`, `check:radar.puffery`, `check:radar.empty_frame`.
+2. **局限只写一次，写在会场规定的位置（Limitations once, in place）**：限定主张的局限直白地写一次，放在 `venue_conventions.limitations` 决定的位置（单独一节、讨论段，或主张句内写明适用边界）；不限定任何主张的假想弱点不主动暴露；会场要求的披露一定写。改写语气时不得删掉必需的局限。
+   - Derivation: 先行自曝把读者注意力引向不构成主张边界的弱点，而散落各处的局限又让真正的边界难以找到（Fidelity）。Default: 位置规则见 `config/wording-radar.json` 的 `placement`；位置内的局限句记入报告的 `limitation_statements`，删掉它同时减少语气命中的修订会被自检拒绝。Exceptions: 会场无局限要求且主张不受限时可不写局限。Check: `check:radar.self_exposure`.
+3. **硬动词，概念作主语（Hard verbs, concept as subject）**：让概念或对象作主语，用可检验的动词（`bounds`、`halves`、`removes`、“降低”“排除”），不用“我们发现……”“这表明……”之类的空主语与空动词；手提箱式术语（interpretability、reasoning、generalization、“理解”）和拟人说法在首次出现时给出可测量的操作定义；数字写比值或绝对值，百分数之差写成百分点，只保留可复现的位数。
+   - Derivation: 主语和动词承载主张，模糊的主语和拟人动词让读者无法判断主张测量的是什么（Momentary Load / Fidelity）。Default: 手提箱术语每个只在首次出现时提示，已在术语文件中定义或附近有定义的不提示；数字措辞规则见 `config/wording-radar.json`；两族都只提示不阻断。Exceptions: 领域内已有精确定义的术语写入术语文件即可。Check: `check:radar.suitcase_term`, `check:radar.number_phrasing`.
+
+自检规则：在 `craft_contract: "2"` 的工作目录中，阻断族的命中必须改写，或在 `self_check.residual_reasons`（也可用 `selfcheck --residual-reasons`）里按族写一条理由；旧目录中这些命中只提示。
 <!-- /principle -->
 
 ## Displays · 图表与总览表工艺
@@ -125,6 +140,22 @@
    - Derivation: 审稿人常只精读正文（Layered Access / Fidelity）。Default: 正文完整覆盖 L0–L2 所需全部前提与核心证据。Exceptions: 无豁免——不得把使主结论成立的关键假设藏在附录。Check: `check:l1.drawer_honesty`, `check:l0.exported_inline_premises`.
 <!-- /principle -->
 
+## Decision cards
+
+<!-- principle: decision-cards -->
+取舍决策卡（keep, move or drop）：默认倾向是把每个能想到的扩展、对照和辩护都塞进正文。凡**有争议的条目**——`where` 不是 `main`，或代理提议增删（`change: add|remove`）——先过三道边界问题，再写成作者几秒钟能拍板的决策卡。正文中且无提议改动的条目不需要任何新字段。
+
+1. **必需（`required`）**：缺了它主结论会错、逻辑会断或工作不可复现吗？是则留在论文里并直白陈述（协议前提、超参数、破坏规律的种子及其统计解释，不挑选结果）。
+2. **扩展（`extension`）**：它是"换个指标、协议或规模会怎样"的后续问题吗？是则不进正文：收窄主张范围，按 `venue_conventions.future_work` 的形式提一句，已算出的结果放进 `reserve`。
+3. **自损（`self_defeating`）**：它会展示旁支结果胜过核心结果，或主动交代一个不界定任何主张的弱点吗？是则不进论文，有用时留在 `next_paper`。
+
+- 每题答 `yes`、`no` 或 `n/a`，附一行理由，不写长文。按第一个"是"决定抽屉。
+- **反惯性规则**：提议往正文加内容，必须以第 1 题为"是"作依据；否则按扩展处理，移到 `reserve`。
+- 卡片字段：`recommendation`（main、appendix、reserve、hold、next_paper、drop）、`rule`、`tradeoff`（删去的收益 `benefit`、风险 `risk`、收窄或兜底措辞 `wording`）、两到三个 `options`（`where`、`label`）。选项编号 A/B/C、推荐标记、作者选项和措辞形式（扩展用 `future_work`，其余用 `limitations`）由程序推出，不手写。
+- 卡片放在 R04 `paper_plan.placements` 各项和 `revise-draft --decisions` 的第 1 遍计划里。`start --prepare` 为作者焦点之外或状态有争议的主张写好卡片骨架。决策点视图把卡片列为选项；作者未回答的卡片保留推荐项，改选其他项会使依赖它的后续交付失效重做。
+- Derivation: 让取舍成为作者的显式决定，而不是代理的默认堆砌或静默删除。Default: 问题、枚举和抽屉见 `config/decision-cards.json`。Exceptions: 旧目录（无 `craft_contract: "2"`）不校验。Check: R04 `validate` 与 `submit`。
+<!-- /principle -->
+
 ## Counter-Rules · 防止矫枉过正
 
 <!-- principle: craft-counter-rules -->
@@ -134,6 +165,100 @@
 2. **禁止列表淹没正文**：不要把整节散文全改成项目符号列表。Default: 单节列表中词数占比超过 40% 触发告警。Check: `check:l3.list_share`.
 3. **禁止微型水表**：不要为了避开“正文数字”而把 2–3 个数字硬拆成一张空洞小表。Default: 正文表格数字总数少于 4 个触发告警。Check: `check:counter.tiny_table`.
 4. **禁止浮动体拥挤**：不要在同一页塞入过多图表导致版面破碎。Default: 单页浮动体超过 3 个（或高于目标范例习惯）触发告警。Check: `check:counter.floats_per_page`.
+<!-- /principle -->
+
+## Templates · 生成模板
+
+以下模板给出“怎样一次写成”的形状，而不只是“写成什么样”。每条模板按目标期刊已解析的写作惯例（`venue_conventions`，见 [config/venue-conventions.json](../config/venue-conventions.json)）取舍：以 `[键=值]` 开头的行只在该惯例取该值时适用；花括号中的数字位（如 `{paragraph_target_lines}`）由控制器按惯例填入，选模与数字位见 [config/writing-templates.json](../config/writing-templates.json)。`plan-task --task writing` 与 R06/R07 任务包直接返回已按惯例改写的模板。只有贡献指针检查可以阻断自检（它是精确检查）；定理直觉与节首目的句是启发式检查，只作提示；其余由人工按模板核对。
+
+<!-- principle: craft-template-paragraph -->
+**三步段落（Three-step paragraph）**：一段只承载一个要点。
+- Template: ① 首句直陈结论；② 给出支撑它的机制或证据，不引入第二个要点；③ 末句落地到下一步论证。约 {paragraph_target_lines} 渲染行，上限 {lines_per_paragraph} 行。
+- Derivation: 读者按段首句扫读，结论先行使每段可单独复述；一段一点避免工作记忆分裂（Momentary Load / Layered Access）。Source: Gopen & Swan 1990；Widom。
+- Default: 目标与上限取自 `venue_conventions.paragraph_lines` 的 `targets` 与 `thresholds`。
+- Exceptions: 过渡段、定理后的证明要点段与附录证明段可不按三步写，但仍不混入第二个要点。
+- Check: `check:l3.paragraph_length`, `check:l2.lead_chain`；“一段一点”由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-theorem -->
+**定理三明治（Theorem sandwich）**：每条正文主定理按“直觉 → 陈述 → 证明要点”三层写。
+- Template: 定理前两句白话直觉（说什么、为何成立）；定理用最少记号陈述，前提写在陈述内；定理后两到三句点名关键证明步骤。辅助引理与精确界放附录。
+- [informal_theorem_in_intro=yes] Template: 引言可放标注“非正式”（informal）的版本并指向正式陈述。
+- [informal_theorem_in_intro=no] Template: 引言不放非正式定理，用一句白话说明结果并指向正文定理。
+- Derivation: 跨子领域读者先要有直觉才能读懂形式陈述；关键证明步骤是读者可复用的知识（Layered Access）。Source: Tao；Peyton Jones。
+- Default: `venue_conventions.informal_theorem_in_intro` 决定引言是否放非正式版本。
+- Exceptions: 紧邻且结构平行的短推论可共享一段直觉；纯定义性命题不需要证明要点。
+- Check: `check:template.theorem_intuition`（启发式，仅提示）, `check:l0.exported_inline_premises`, `check:human.theorem_intuition`.
+<!-- /principle -->
+
+<!-- principle: craft-template-abstract -->
+**摘要句子角色（Abstract sentence roles）**：摘要陈述结果，而不是罗列研究了哪些主题。
+- [abstract_shape=context_first] Template: 背景一句 → 缺口一句 → 贡献一句（核心主张）→ 证据一到两句（定理或实验结论）→ 意义一句。
+- [abstract_shape=results_first] Template: 首句即主结果 → 方法一句 → 证据一到两句 → 背景与缺口一句 → 意义一句。
+- [abstract_numbers=none] Template: 不放数字，用定性比较陈述结果。
+- [abstract_numbers=one_or_two] Template: 只放一到两个最能支撑核心主张的数字。
+- [abstract_numbers=several] Template: 可放若干数字，每个紧跟它支撑的结论。
+- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；句子角色固定后各层主张才能对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
+- Default: `venue_conventions.abstract_shape` 与 `venue_conventions.abstract_numbers`。
+- Exceptions: 期刊规定结构化摘要时按其小标题分段，句子角色映射到对应小标题。
+- Check: `check:l2.cross_layer_consistency`；“陈述结果而非主题”由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-intro -->
+**引言形状（Introduction shape）**：引言回答读者依次会问的问题。
+- [intro_shape=five_point_with_contributions] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；随后接贡献列表。
+- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献写进第五段散文，各带指针。
+- [intro_shape=results_first] Template: 首段即主结果及证据 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 与已有工作的差别 → 路线。
+- Derivation: 审稿人在引言前两页决定立场；说清“朴素方法为何失败”才能让贡献显得必要而非显然（Attention & Trust）。Source: Widom；Peyton Jones。
+- Default: `venue_conventions.intro_shape`。
+- Exceptions: 综述与观点文章以组织框架代替“为什么难”；短快讯可把问题与重要性合为一段。
+- Check: `check:template.section_purpose`（启发式，仅提示）, `check:l2.early_skim_placement`；五点是否齐全由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-contributions -->
+**贡献是可证伪陈述（Refutable contributions）**：每条贡献都能被核对，也知道去哪里核对。
+- Template: 每条贡献是一句可证伪的陈述（“证明在某条件下某结论成立”），不写“我们研究了某问题”；每条以 `\ref` 指向确立它的节、定理或实验。
+- Derivation: 可证伪的陈述告诉审稿人要核对什么，指针把速览层接回正文证据（Fidelity / Layered Access）。Source: Peyton Jones；Widom。
+- Default: 引言贡献列表的每一项至少含一个 `\ref`（含 `\cref`、`\autoref` 等）；在记录 `craft_contract: "2"` 的工作目录中，缺指针阻断自检。
+- Exceptions: 贡献写在散文中（如 `intro_shape = five_point`）时该检查不适用，仍应逐条给出指针。
+- Check: `check:template.contribution_refs`（精确，可阻断）。
+<!-- /principle -->
+
+<!-- principle: craft-template-example -->
+**贯穿示例与先特例后一般（Running example, toy before general）**
+- Template: R05 选定一个贯穿全文的示例（一段内能算完、能暴露核心难点）；新概念先在示例上演示再给一般定义；一般结果前先解决最简特例。
+- Derivation: 具体示例降低首次理解成本，同一示例反复出现时读者不必重建语境（Momentary Load）。Source: Peyton Jones；Tao。
+- Default: 每篇一个贯穿示例，写进白板版或节计划的说明，不新增记录字段。
+- Exceptions: 结果本身就是一组互不相关的示例（如反例集）时，按主题各用一例。
+- Check: 由人工核对，列于任务包清单。
+<!-- /principle -->
+
+<!-- principle: craft-template-ordering -->
+**先给最好的方法（Best approach first）**
+- Template: 先写最终方法；稻草人方案（strawman）出场即声明是对照；失败尝试放在成功方法之后作为教训；不让读者先走弯路再推翻。
+- Derivation: 读者会把先读到的方法当作作者的方案，被推翻会损耗信任与注意力（Attention & Trust）。Source: Ernst；Peyton Jones。
+- Default: 每节按“最终方法 → 对照 → 教训”排序。
+- Exceptions: 以否定结果或排障过程为主题的报告可按探索顺序写，但需在开头说明。
+- Check: `check:human.local_objection_and_no_chronology`.
+<!-- /principle -->
+
+<!-- principle: craft-template-notation -->
+**记号启发式（Notation heuristics）**
+- Template: 表达式出现 {notation_min_uses} 次及以上才引入记号；核心概念用好记的名字，次要概念用平淡的名字；证明内的记号留在证明内；不用花哨记号。
+- Derivation: 每个记号都占用读者的工作记忆，只有反复出现的对象才值得这份成本；记号堆砌会制造虚假的深度（Momentary Load）。Source: Tao；Lipton & Steinhardt。
+- Default: 次数阈值见 config/writing-templates.json 的 `slots.notation_min_uses`；全局记号登记在 `notation_ledger`。
+- Exceptions: 学科通用记号不受次数限制。
+- Check: `check:l3.new_symbols_per_section`；命名与作用域由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-related-work -->
+**相关工作的位置与写法（Related-work placement）**
+- [related_work_position=early] Template: 相关工作放在引言后、技术内容前，按思路分组，每个比较说明差别。
+- [related_work_position=late] Template: 引言用一两句定位最近的工作及差别；完整相关工作放在技术内容后、结论前，按思路分组，每个比较说明差别。
+- Derivation: 差别依赖技术内容时放后读得懂，读者需要先定位时放前（Attention & Trust）。Source: Peyton Jones；Widom。
+- Default: `venue_conventions.related_work_position`。
+- Exceptions: 期刊模板规定位置时从其规定（由 R03 官方来源决定）。
+- Check: `check:human.related_work_diff`.
 <!-- /principle -->
 
 ## 统一流程（Procedures）

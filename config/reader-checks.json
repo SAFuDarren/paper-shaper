@@ -648,6 +648,91 @@
       "owner_issue": "#94",
       "summary": "Validate the mock_review red_team role: the strongest contrary result in the project's records; required at R08 under craft_contract 2.",
       "resolver": "claim_integrity:red_team"
+    },
+    "check:template.contribution_refs": {
+      "status": "implemented",
+      "layer": "L2",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#93",
+      "severity": "medium",
+      "summary": "Every item of the introduction's contribution list carries a \\ref to the section, theorem or experiment that establishes it; exact, so it blocks the self-check under craft_contract 2.",
+      "resolver": "template_checks:contribution_refs"
+    },
+    "check:template.theorem_intuition": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#93",
+      "severity": "low",
+      "advisory": true,
+      "summary": "Heuristic: a main-text theorem has no plain-language paragraph just before it or just after its proof. Advisory, one finding per family.",
+      "resolver": "template_checks:theorem_intuition"
+    },
+    "check:template.section_purpose": {
+      "status": "implemented",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#93",
+      "severity": "low",
+      "advisory": true,
+      "summary": "Heuristic: a main-text section opens with a subsection, display or environment instead of a purpose sentence. Advisory, one finding per family.",
+      "resolver": "template_checks:section_purpose"
+    },
+    "check:radar.grand_opening": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH grand openings that start from an era or a field's growth instead of the problem.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.apology": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH apologies for a deliberately minimal setting and humble disclaimers.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.self_exposure": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Flag limitation statements outside the location set by venue_conventions.limitations; record in-place ones for the revision guard.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.puffery": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH intensifiers such as clearly, obviously, trivially, easily and remarkable.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.empty_frame": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH empty frames such as 'It can be seen that' and 'In this section, we'.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.suitcase_term": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Advisory: flag undefined suitcase or anthropomorphic terms at first use.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.number_phrasing": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Advisory: flag 'N times fewer', ambiguous 'N times faster than', excess precision and percentages compared across bases.",
+      "resolver": "wording_radar:scan_segment"
     }
   },
   "claim_integrity": {

@@ -8,7 +8,8 @@ import planning_records
 import review_render
 import venue_conventions
 import cadence
-from workflow_base import STAGES, VOICE_SENSITIVE_UNITS, WorkflowError, author_focus, effective_author_voice, event, frozen_artifacts, get_node, load, nodes, plans_from, propose_preferences_from_quote, select, unit_default_method
+import decision_cards
+from workflow_base import STAGES, VOICE_SENSITIVE_UNITS, WorkflowError, author_focus, convention_values, effective_author_voice, event, frozen_artifacts, get_node, load, nodes, plans_from, propose_preferences_from_quote, select, unit_default_method
 from workflow_records import research_delivery
 from workflow_routing import ensure, group_delivery_id, next_id, pending_reviews, route
 
@@ -390,7 +391,17 @@ def render_review(state, work, wanted, delivery_id=None):
     if conventions:
         head, _, rest = view.partition("\n\n")
         view = head + "\n\n" + conventions_table(load(core.file_path(work, conventions["path"]))) + rest
-    return view
+    return with_cards(state, work, view, records.get("mainline_options"))
+
+
+def with_cards(state, work, view, mainlines):
+    """Insert the decision cards (#91) above the author choices table."""
+    section = decision_cards.render(mainlines, convention_values(state, work)) if (
+        mainlines and state.get("craft_contract") == "2") else ""
+    if not section:
+        return view
+    head, marker, rest = view.partition("\n## Author choices")
+    return head + "\n" + section + marker + rest if marker else view + "\n" + section
 
 
 def conventions_table(record):

@@ -5,6 +5,8 @@ from pathlib import Path
 import workflow_state as core
 import planning_records
 import venue_conventions
+import decision_cards
+import writing_templates
 from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs, workflow_conventions
 from workflow_routing import ensure, next_id, route
 from workflow_providers import active_caps, providers_for
@@ -203,9 +205,21 @@ def stage_contract(state, node, stage):
         ]
     if stage == "R04":
         contract["assessment_criteria"] = sorted(planning_records.ASSESSMENT_CRITERIA)
+        if state.get("craft_contract") == "2":
+            contract["decision_cards"] = decision_cards.packet_guide()
     if stage in {"R02", "R04"}:
         contract["research_records"] = "Read references/research-records.md only for this task; use scripts/research_map.py. New workflows require versioned source/claim/relationship records; existing workflows keep their recorded contract."
     return contract
+
+
+def packet_size(result):
+    """Serialized packet length, with result["chars"] updated to match it."""
+    for _ in range(8):
+        length = len(json.dumps(result, ensure_ascii=False, indent=2))
+        if length == result["chars"]:
+            return length
+        result["chars"] = length
+    return len(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 def fit_materials(state, node, request, result, max_chars):
@@ -222,12 +236,7 @@ def fit_materials(state, node, request, result, max_chars):
             item["content"] = core.excerpt(path, item["start"], item["end"])
         (result["materials"] if item["required"] else optional).append(item)
     def size():
-        for _ in range(8):
-            length = len(json.dumps(result, ensure_ascii=False, indent=2))
-            if length == result["chars"]:
-                return length
-            result["chars"] = length
-        return len(json.dumps(result, ensure_ascii=False, indent=2))
+        return packet_size(result)
     for item in optional:
         result["materials"].append(item)
         if size() > max_chars:
@@ -248,6 +257,7 @@ def packet(state, work, max_chars=None, request=None):
     max_chars = node.get("packet_budget", 8000) if max_chars is None else max_chars
     stage = node["round"]
     contract = stage_contract(state, node, stage)
+    templates = None
     inherited = []
     refs = contract.pop("inherit")
     capabilities = active_caps(state, stage)
@@ -315,6 +325,8 @@ def packet(state, work, max_chars=None, request=None):
         record = workflow_conventions(state, work)
         if record and stage in {"R04", "R05", "R06", "R07", "R08"}:
             result["venue_conventions"] = venue_conventions.packet_view(record)
+        if state.get("craft_contract") == "2" and not request:
+            templates = writing_templates.packet_view(stage, result["unit"], venue_conventions.resolve(record))
         prefs = approved_author_preferences(state, work)
         if prefs:
             result["author_preferences"] = prefs
@@ -332,7 +344,10 @@ def packet(state, work, max_chars=None, request=None):
                 auth["author_voice"] = effective_author_voice(state)
                 auth["return_to_author"] = auth.get("method") == "author_drafts"
             result["writing_authority"] = auth
-    return fit_materials(state, node, request, result, max_chars)
+    result = fit_materials(state, node, request, result, max_chars)
+    if templates:
+        writing_templates.attach(result, templates, max_chars, lambda: packet_size(result))
+    return result
 
 
 def form(state, work):

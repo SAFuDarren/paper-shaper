@@ -5,7 +5,8 @@ import workflow_state as core
 import value_focus
 import manuscript_audit
 import planning_records
-from workflow_base import WorkflowError, author_focus, choice_schema, load, node_decision, nodes, plans_from, readiness_summary, required_outputs, value_choices
+import decision_cards
+from workflow_base import WorkflowError, author_focus, choice_schema, convention_values, load, node_decision, nodes, plans_from, readiness_summary, required_outputs, value_choices
 
 
 def _selected_central_claim(state, work):
@@ -122,6 +123,9 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             comparison_record = previous.get("prior_comparisons")
             prior = load(comparison_record) if comparison_record else None
             planning_records.paper_plans(data, mapped, venue, strength, prior, require_assessment=require_plan)
+        if require_plan and state.get("craft_contract") == "2":
+            # New deliveries and approvals only; records frozen before #91 keep passing doctor.
+            decision_cards.validate_mainlines(data, convention_values(state, work))
         planning_records.narratives(data, mapped)
         # Human selections must name the same concrete options that were checked.
         return {"mainline_ids": {o["id"] for o in data["options"]}}
