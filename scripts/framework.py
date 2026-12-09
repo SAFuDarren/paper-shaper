@@ -208,32 +208,84 @@ def readiness_summary(paths):
         load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))}
 
 
+def _selected_central_claim(state, work):
+    r04 = nodes(state).get("R04")
+    if not r04 or r04["status"] != "approved":
+        return None
+    art = next((a for a in r04["artifacts"] if a["role"] == "mainline_options"), None)
+    if not art or not r04.get("decision_summary"):
+        return None
+    try:
+        chosen = json.loads(r04["decision_summary"]).get("mainline")
+        data = load(core.file_path(work, art["path"]))
+        opt = next((o for o in data["options"] if o["id"] == chosen), None)
+        return opt.get("central_claim") if opt else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _approved_notation(state, work):
+    r05 = nodes(state).get("R05")
+    if not r05 or r05["status"] != "approved":
+        return None
+    art = next((a for a in r05["artifacts"] if a["role"] == "notation_ledger"), None)
+    return load(core.file_path(work, art["path"])) if art else None
+
+
 def research_delivery(state, work, stage, artifacts, *, require_plan=False):
-    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06", "R08"}:
+    if state.get("research_contract") != "1" or stage not in {"R02", "R03", "R04", "R05", "R06", "R07", "R08"}:
         return {}
     from research_map import validate
     paths = {a["role"]: core.file_path(work, a["path"]) for a in artifacts}
     files = manuscript_audit.Files(state["project_root"])
+    if "author_preferences" in paths:
+        planning_records.author_preferences(load(paths["author_preferences"]))
+    if stage == "R07":
+        if "compression_failures" in paths:
+            research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
+                            if a["role"] == "research_map")
+            planning_records.compression_failures(load(paths["compression_failures"]), core.digest(research))
+        return {}
     if stage in {"R05", "R06"}:
-        if "figure_plan" in paths or "notation_ledger" in paths:
+        ladder_roles = {"figure_plan", "notation_ledger", "whiteboard", "attention_budget",
+                        "section_plan", "term_ledger", "compression_failures"}
+        if ladder_roles & set(paths):
             research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
                             if a["role"] == "research_map")
             research_sha = core.digest(research)
-            if "figure_plan" in paths:
-                planning_records.figure_plan(load(paths["figure_plan"]), load(research), research_sha)
+            mapped_data = load(research)
+            notation_data = load(paths["notation_ledger"]) if "notation_ledger" in paths else _approved_notation(state, work)
             if "notation_ledger" in paths:
-                planning_records.notation_ledger(load(paths["notation_ledger"]), research_sha)
+                planning_records.notation_ledger(notation_data, research_sha)
+            if "term_ledger" in paths:
+                planning_records.term_ledger(load(paths["term_ledger"]), research_sha)
+            if "whiteboard" in paths:
+                planning_records.whiteboard(load(paths["whiteboard"]), research_sha)
+            if "attention_budget" in paths:
+                planning_records.attention_budget(load(paths["attention_budget"]), research_sha)
+            if "figure_plan" in paths:
+                planning_records.figure_plan(
+                    load(paths["figure_plan"]), mapped_data, research_sha,
+                    notation=notation_data, central_claim=_selected_central_claim(state, work),
+                )
+            if stage == "R06" and "section_plan" in paths and paths["section_plan"].suffix.lower() == ".json":
+                planning_records.section_plan(load(paths["section_plan"]), research_sha, mapped_data)
+            if "compression_failures" in paths:
+                planning_records.compression_failures(load(paths["compression_failures"]), research_sha)
         return {}
     if stage in {"R03", "R08"}:
         research = next(core.file_path(work, a["path"]) for a in nodes(state)["R02"]["artifacts"]
                         if a["role"] == "research_map")
+        research_sha = core.digest(research)
         if stage == "R03" and "venue_review" in paths:
             approved = {a["role"]: a["sha256"] for a in nodes(state)["R01"]["artifacts"]}
             version_ids = {"goal_brief": approved["goal_brief"],
                            **{role: core.digest(paths[role]) for role in ("target_requirements", "exemplar_analysis")}}
             planning_records.venue_review(load(paths["venue_review"]), version_ids, load(research), files)
+        if stage == "R03" and "exemplar_ladder" in paths:
+            planning_records.exemplar_ladder(load(paths["exemplar_ladder"]), research_sha)
         if "mock_review" in paths:
-            planning_records.mock_review(load(paths["mock_review"]), load(research), core.digest(research))
+            planning_records.mock_review(load(paths["mock_review"]), load(research), research_sha)
         return readiness_summary(paths) if stage == "R08" else {}
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
@@ -251,6 +303,8 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
         raise WorkflowError("research records: " + "; ".join(report["errors"]))
     if stage == "R04":
         data, mapped = load(mainlines), load(research)
+        if "compression_failures" in paths:
+            planning_records.compression_failures(load(paths["compression_failures"]), core.digest(research))
         strength = None
         if state.get("value_contract") == "1":
             focus = author_focus(state, work)
@@ -559,7 +613,39 @@ def selected_mainline_context(state, work):
         }
         if "assessment" in plan:
             result["selected_paper_plan"]["assessment"] = planning_records.assessment_readiness(plan, gaps)
+    if any(option.get(k) is not None for k in ("l0", "central_concept", "exported_results")):
+        result["selected_ladder"] = {
+            "option_id": chosen,
+            "l0": option.get("l0"),
+            "central_concept": option.get("central_concept"),
+            "exported_results": [
+                {"id": e["id"], "name": e["name"], "claim_id": e["claim_id"]}
+                for e in (option.get("exported_results") or [])
+            ],
+        }
     return result
+
+
+def approved_author_preferences(state, work):
+    if state.get("research_contract") != "1":
+        return []
+    rules = []
+    seen = set()
+    for node in state.get("nodes", []):
+        if node.get("status") != "approved":
+            continue
+        for art in node.get("artifacts", []):
+            if art.get("role") == "author_preferences":
+                data = load(core.file_path(work, art["path"]))
+                for r in data.get("rules", []):
+                    if r.get("confirmed", True) and r["id"] not in seen:
+                        seen.add(r["id"])
+                        rules.append({k: r[k] for k in ("id", "category", "rule", "message_ref") if k in r})
+    for r in state.get("author_preferences", []) if isinstance(state.get("author_preferences"), list) else []:
+        if isinstance(r, dict) and r.get("confirmed", True) and r.get("id") not in seen:
+            seen.add(r["id"])
+            rules.append({k: r[k] for k in ("id", "category", "rule", "message_ref") if k in r})
+    return rules
 
 
 def approved_writing_guides(state, work, node):
@@ -590,6 +676,31 @@ def approved_writing_guides(state, work, node):
                 guides["notation_ledger"] = {
                     "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
                     "symbols": [entry["symbol"] for entry in data["entries"]],
+                }
+            elif role == "whiteboard":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["whiteboard"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "l0": data["l0"], "central_concept": data["central_concept"],
+                }
+            elif role == "attention_budget":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["attention_budget"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "page_limit": data["page_limit"],
+                    "units": {u["unit_id"]: {"role": u["role"], "share": u["share"]} for u in data["units"]},
+                }
+            elif role == "term_ledger":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["term_ledger"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "terms": [t["term"] for t in data["terms"]],
+                }
+            elif role == "section_plan" and Path(artifact["path"]).suffix.lower() == ".json":
+                data = load(core.file_path(work, artifact["path"]))
+                guides["section_plan"] = {
+                    "node": ref, "path": artifact["path"], "sha256": artifact["sha256"],
+                    "unit_id": data["unit_id"], "block_ids": [b["id"] for b in data["blocks"]],
                 }
     return {"writing_guides": guides} if guides else {}
 
@@ -689,7 +800,14 @@ def packet(state, work, max_chars=None, request=None):
         result["author_focus"] = focus
     if stage in {"R05", "R06"}:
         result.update(selected_mainline_context(state, work))
+    elif stage in {"R07", "R08"}:
+        ladder_ctx = selected_mainline_context(state, work).get("selected_ladder")
+        if ladder_ctx:
+            result["selected_ladder"] = ladder_ctx
     result.update(approved_writing_guides(state, work, node))
+    prefs = approved_author_preferences(state, work)
+    if prefs:
+        result["author_preferences"] = prefs
     revision = revision_context(node)
     if revision:
         result["revision_context"] = revision
@@ -899,6 +1017,17 @@ def plans_from(path, choices):
                 any(not isinstance(i, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", i) for i in ids)
                 or any(not u.get("title") for u in units)):
             raise WorkflowError("unit IDs/titles must be valid and unique")
+        for u in units:
+            if u.get("message") is not None and not core.nonempty(u["message"]):
+                raise WorkflowError("unit message must be non-empty when supplied")
+            if u.get("length_budget") is not None:
+                lb = u["length_budget"]
+                if not ((type(lb) in {int, float} and lb > 0) or (isinstance(lb, dict) and lb)):
+                    raise WorkflowError("unit length_budget must be a positive number or non-empty object")
+        if plan.get("whiteboard") is not None:
+            planning_records.whiteboard(plan["whiteboard"])
+        if plan.get("attention_budget") is not None:
+            planning_records.attention_budget(plan["attention_budget"], unit_ids=set(ids))
     return data["plans"]
 
 
@@ -1432,11 +1561,17 @@ def render_review(state, work, wanted):
             rows["prior_comparisons"] = prior
     if node["round"] == "R06":
         for role, artifact in frozen_artifacts(state, "R05").items():
-            if role in {"unit_plan", "figure_plan", "notation_ledger"}:
+            if role in {"unit_plan", "figure_plan", "notation_ledger", "whiteboard", "attention_budget", "term_ledger"}:
                 rows.setdefault(role, artifact)
-    names = {"value_analysis", "venue_review", "mainline_options", "strengthening_plan",
-             "prior_comparisons", "unit_plan", "figure_plan", "notation_ledger", "mock_review", "readiness_checklist"}
-    records = {role: load(core.file_path(work, record["path"])) for role, record in rows.items() if role in names}
+    names = {"value_analysis", "venue_review", "exemplar_ladder", "mainline_options", "strengthening_plan",
+             "prior_comparisons", "unit_plan", "whiteboard", "attention_budget", "figure_plan",
+             "notation_ledger", "term_ledger", "section_plan", "compression_failures", "author_preferences",
+             "mock_review", "readiness_checklist"}
+    records = {
+        role: load(core.file_path(work, record["path"]))
+        for role, record in rows.items()
+        if role in names and (role != "section_plan" or Path(record["path"]).suffix.lower() == ".json")
+    }
     delivery_id = (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
     return review_render.render(node, delivery_id, records)
 

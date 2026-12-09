@@ -26,39 +26,44 @@
   },
   "checks": {
     "check:l0.single_claim": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L0",
       "cost_quantity": "layered_access",
       "owner_issue": "#60",
-      "summary": "Validate single-sentence L0 claim in R04 mainline options."
+      "summary": "Validate single-sentence L0 claim in R04 mainline options.",
+      "resolver": "planning_records:option_ladder"
     },
     "check:l0.exported_inline_premises": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L0",
       "cost_quantity": "fidelity",
       "owner_issue": "#60",
-      "summary": "Validate exported_results carry inline premises established in the main text."
+      "summary": "Validate exported_results carry inline premises established in the main text.",
+      "resolver": "planning_records:option_ladder"
     },
     "check:l0.central_concept": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L0",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#60",
-      "summary": "Validate single central_concept per mainline option."
+      "summary": "Validate single central_concept per mainline option.",
+      "resolver": "planning_records:option_ladder"
     },
     "check:l0.theorem_consolidation": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L0",
       "cost_quantity": "layered_access",
       "owner_issue": "#60",
-      "summary": "Check main theorem count stays within whiteboard result bounds."
+      "summary": "Check main theorem count stays within whiteboard result bounds.",
+      "resolver": "planning_records:option_ladder"
     },
     "check:l1.whiteboard_budget": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "layered_access",
       "owner_issue": "#60",
-      "summary": "Validate R05 whiteboard has at most 4 main results and 4 displays."
+      "summary": "Validate R05 whiteboard has at most 4 main results and 4 displays.",
+      "resolver": "planning_records:whiteboard"
     },
     "check:l1.displays_before_prose": {
       "status": "planned",
@@ -68,11 +73,12 @@
       "summary": "Gate R06/R07 prose planning until R05 displays are produced and checked."
     },
     "check:l1.attention_budget": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#60",
-      "summary": "Reject attention budgets giving side or defensive units more share than central units."
+      "summary": "Reject attention budgets giving side or defensive units more share than central units.",
+      "resolver": "planning_records:attention_budget"
     },
     "check:l1.section_share": {
       "status": "planned",
@@ -83,12 +89,13 @@
       "summary": "Flag sections whose word/page share exceeds 1.5x their attention budget."
     },
     "check:l1.carrier_assignment": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "momentary_load",
       "owner_issue": "#60",
       "default": 4,
-      "summary": "Refuse R06 blocks that route four or more numeric items to prose instead of a table."
+      "summary": "Refuse R06 blocks that route four or more numeric items to prose instead of a table.",
+      "resolver": "planning_records:section_plan"
     },
     "check:l1.duplicate_carrier": {
       "status": "planned",
@@ -98,11 +105,12 @@
       "summary": "Flag numbers repeated in prose that already appear in a table or caption."
     },
     "check:l1.drawer_honesty": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "fidelity",
       "owner_issue": "#60",
-      "summary": "Refuse placements that move validity-essential premises out of main text."
+      "summary": "Refuse placements that move validity-essential premises out of main text.",
+      "resolver": "planning_records:paper_plans"
     },
     "check:l2.informative_caption_lead": {
       "status": "planned",
@@ -269,7 +277,10 @@
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "default": {"en_words": 40, "cjk_chars": 80},
+      "default": {
+        "en_words": 40,
+        "cjk_chars": 80
+      },
       "summary": "Flag sentences exceeding configured EN word or CJK character limits."
     },
     "check:lint.old_before_new": {
@@ -349,7 +360,10 @@
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "default": {"rows": 8, "cols": 6},
+      "default": {
+        "rows": 8,
+        "cols": 6
+      },
       "summary": "Flag main-text tables larger than 8 rows x 6 columns."
     },
     "check:display.table_style": {
@@ -375,11 +389,12 @@
       "summary": "Check plots are vector, flag raster resolution, and flag heavy downscaling (<0.6 native width)."
     },
     "check:display.size_follows_role": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#60",
-      "summary": "Reject full-width displays assigned to side results."
+      "summary": "Reject full-width displays assigned to side results.",
+      "resolver": "planning_records:figure_plan"
     },
     "check:display.visual_axes_and_title": {
       "status": "planned",
@@ -441,11 +456,12 @@
       "summary": "Blinded skim-path and displays-only cold-reader retelling compared against L0."
     },
     "check:proc.exemplar_ladder": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "exemplar",
       "cost_quantity": "layered_access",
       "owner_issue": "#60",
-      "summary": "Validate R03 exemplar_ladder records with full-text access for whole-paper conclusions."
+      "summary": "Validate R03 exemplar_ladder records with full-text access for whole-paper conclusions.",
+      "resolver": "planning_records:exemplar_ladder"
     },
     "check:proc.ladder_order": {
       "status": "planned",
