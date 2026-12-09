@@ -101,7 +101,9 @@
     ],
     "ladder_guidance": {
       "layer": "exemplar",
-      "principles": ["xray"]
+      "principles": [
+        "xray"
+      ]
     }
   },
   "R04": {
@@ -128,7 +130,8 @@
     ],
     "human_review": "确认投稿方向、主线、成果取舍和补强优先级。研究与写作授权沿用各自流程。",
     "capabilities": [
-      "argument-planning"
+      "argument-planning",
+      "cold-reader"
     ],
     "inherit": [
       "R01",
@@ -137,7 +140,10 @@
     ],
     "ladder_guidance": {
       "layer": "L0",
-      "principles": ["craft-l0", "compression-failure"]
+      "principles": [
+        "craft-l0",
+        "compression-failure"
+      ]
     }
   },
   "R05": {
@@ -164,7 +170,8 @@
     ],
     "human_review": "选择结构、详略和处理顺序；提纲同意不授权正文。",
     "capabilities": [
-      "argument-planning"
+      "argument-planning",
+      "cold-reader"
     ],
     "inherit": [
       "R01",
@@ -174,7 +181,11 @@
     ],
     "ladder_guidance": {
       "layer": "L1",
-      "principles": ["craft-l1", "craft-displays", "assembly"]
+      "principles": [
+        "craft-l1",
+        "craft-displays",
+        "assembly"
+      ]
     }
   },
   "R06": {
@@ -200,7 +211,8 @@
     ],
     "human_review": "确认本单元内容、路线和深度；只绑定当前版本。",
     "capabilities": [
-      "argument-planning"
+      "argument-planning",
+      "cold-reader"
     ],
     "inherit": [
       "R01",
@@ -211,7 +223,10 @@
     ],
     "ladder_guidance": {
       "layer": "L2",
-      "principles": ["craft-l2", "craft-displays"]
+      "principles": [
+        "craft-l2",
+        "craft-displays"
+      ]
     }
   },
   "R07": {
@@ -237,7 +252,8 @@
     ],
     "human_review": "确认准确传达本人意思，详略和语气可接受。",
     "capabilities": [
-      "academic-writing"
+      "academic-writing",
+      "cold-reader"
     ],
     "inherit": [
       "R01",
@@ -284,7 +300,8 @@
     "capabilities": [
       "paper-review",
       "citation-verification",
-      "document-output"
+      "document-output",
+      "cold-reader"
     ],
     "inherit": [
       "R01",

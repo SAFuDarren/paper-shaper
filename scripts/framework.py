@@ -28,6 +28,7 @@ import artifact_templates
 import review_render
 import ladder_scan
 import wording_lint
+import selfcheck
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -780,46 +781,59 @@ def packet(state, work, max_chars=None, request=None):
                     "objective": request["goal"], "output_role": request["role"],
                     "output_path": request["output"],
                     "limits": "Only selected materials and requested output. Return evidence/unknowns; no approval or next-stage authority."}
-    for ref in refs:
-        if ref == "matching_plan":
-            ref = "R06:" + node["unit"]
-        n = nodes(state).get(ref)
-        if n and n["status"] == "approved":
-            inherited.append({"node": ref, "summary": n["result_summary"],
-                              "human_decisions": n["decision_summary"],
-                              "artifact_refs": delivery_refs(n)})
-    focus = author_focus(state, work)
-    result = {"node": node["id"], "unit": next((u for u in state["units"] if u["id"] == node["unit"]), None),
-              "work_directory": str(work), "project_root": state["project_root"],
-              "mode": state["mode"], "task": contract, "approved_context": inherited,
-              "capabilities": [p for p in providers_for(state, node)
-                               if not request or p["capability"] == request["capability"]],
-              "materials": [], "omitted_optional_materials": [],
-              "boundary": ("return the requested artifact to the main workflow; it assembles the complete stage delivery for author review"
-                           if request else "complete this task, submit concrete artifacts, then wait for human review"),
-              "budget_chars": max_chars, "chars": 0}
-    if focus:
-        result["author_focus"] = focus
-    if stage in {"R05", "R06"}:
-        result.update(selected_mainline_context(state, work))
-    elif stage in {"R07", "R08"}:
-        ladder_ctx = selected_mainline_context(state, work).get("selected_ladder")
-        if ladder_ctx:
-            result["selected_ladder"] = ladder_ctx
-    result.update(approved_writing_guides(state, work, node))
-    prefs = approved_author_preferences(state, work)
-    if prefs:
-        result["author_preferences"] = prefs
-    revision = revision_context(node)
-    if revision:
-        result["revision_context"] = revision
-    related = related_texts(state, node)
-    if related:
-        result["related_texts"] = related
-    if node.get("bounded_edit"):
-        result["bounded_edit"] = node["bounded_edit"]
-    if stage == "R07":
-        result["writing_authority"] = state["writing_authority"][node["unit"]]
+    if request and request.get("blind"):
+        result = {
+            "blind": True,
+            "node": node["id"],
+            "task": contract,
+            "materials": [],
+            "omitted_optional_materials": [],
+            "display_images": list(request.get("images") or []),
+            "boundary": "blinded cold-reader check; inspect only the provided layer with no outside project context",
+            "budget_chars": max_chars,
+            "chars": 0,
+        }
+    else:
+        for ref in refs:
+            if ref == "matching_plan":
+                ref = "R06:" + node["unit"]
+            n = nodes(state).get(ref)
+            if n and n["status"] == "approved":
+                inherited.append({"node": ref, "summary": n["result_summary"],
+                                  "human_decisions": n["decision_summary"],
+                                  "artifact_refs": delivery_refs(n)})
+        focus = author_focus(state, work)
+        result = {"node": node["id"], "unit": next((u for u in state["units"] if u["id"] == node["unit"]), None),
+                  "work_directory": str(work), "project_root": state["project_root"],
+                  "mode": state["mode"], "task": contract, "approved_context": inherited,
+                  "capabilities": [p for p in providers_for(state, node)
+                                   if not request or p["capability"] == request["capability"]],
+                  "materials": [], "omitted_optional_materials": [],
+                  "boundary": ("return the requested artifact to the main workflow; it assembles the complete stage delivery for author review"
+                               if request else "complete this task, submit concrete artifacts, then wait for human review"),
+                  "budget_chars": max_chars, "chars": 0}
+        if focus:
+            result["author_focus"] = focus
+        if stage in {"R05", "R06"}:
+            result.update(selected_mainline_context(state, work))
+        elif stage in {"R07", "R08"}:
+            ladder_ctx = selected_mainline_context(state, work).get("selected_ladder")
+            if ladder_ctx:
+                result["selected_ladder"] = ladder_ctx
+        result.update(approved_writing_guides(state, work, node))
+        prefs = approved_author_preferences(state, work)
+        if prefs:
+            result["author_preferences"] = prefs
+        revision = revision_context(node)
+        if revision:
+            result["revision_context"] = revision
+        related = related_texts(state, node)
+        if related:
+            result["related_texts"] = related
+        if node.get("bounded_edit"):
+            result["bounded_edit"] = node["bounded_edit"]
+        if stage == "R07":
+            result["writing_authority"] = state["writing_authority"][node["unit"]]
     optional = []
     for material in node["context_materials"]:
         if request and material["id"] not in request["materials"]:
@@ -861,6 +875,57 @@ def form(state, work):
                         for key in decision_keys(state, stage)],
             "self_check": {"performed": False, "summary": "record actual checks before submission"},
             "blocking_issues": [], "open_items": []}
+
+
+def _check_selfcheck_binding(state, node, check, by_role, *, bind=False):
+    if "selfcheck_report" in by_role:
+        sc_rep = load(by_role["selfcheck_report"])
+        selfcheck.validate_delivery_selfcheck(sc_rep, expected_sha256=check.get("report_sha256"))
+        if bind:
+            check["report_sha256"] = sc_rep["report_sha256"]
+    elif check.get("report_sha256"):
+        raise WorkflowError("self_check.report_sha256 requires a selfcheck_report artifact")
+    elif state.get("selfcheck_contract") == "2" and node["round"] in {"R04", "R05", "R06", "R07", "R08"}:
+        raise WorkflowError("selfcheck_report artifact is required before submitting " + node["id"])
+
+
+def run_selfcheck_cmd(state, work, args):
+    ensure(state, work)
+    nid = args.node or next_id(state)
+    node = nodes(state).get(nid) if nid else None
+    if node is None:
+        raise WorkflowError("selfcheck needs an active or specified workflow node")
+    scan_root = Path(state["project_root"])
+    tex_paths = [args.draft] if args.draft else []
+    visual_checks = load(args.visual_checks) if args.visual_checks else None
+    if isinstance(visual_checks, dict):
+        visual_checks = [visual_checks]
+    retelling = load(args.retelling) if args.retelling else None
+    ladder_ctx = selected_mainline_context(state, work).get("selected_ladder") or {}
+    comp_fail = None
+    for art in node.get("artifacts", []):
+        if art.get("role") == "compression_failures":
+            comp_fail = load(core.file_path(work, art["path"]))
+    report = selfcheck.run_checks(
+        scan_root, tex_paths,
+        aux_path=args.aux,
+        notation_ledger=_workflow_notation_ledger(state, work),
+        terms=_workflow_term_ledger(state, work),
+        author_preferences=_workflow_author_preferences(state, work),
+        workflow_ids=_workflow_internal_ids(state, work),
+        l0_claim=ladder_ctx.get("l0"),
+        central_concept=ladder_ctx.get("central_concept"),
+        visual_checks=visual_checks,
+        retelling=retelling,
+        compression_failures=comp_fail,
+        severity_threshold=args.severity,
+    )
+    report["node"] = nid
+    if args.out:
+        dest = core.file_path(work, args.out)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        write(dest, report)
+    return report
 
 
 def validate_result(state, work, result_path):
@@ -962,6 +1027,11 @@ def validate_result(state, work, result_path):
         if node["round"] == "R05":
             try:
                 plans_from(by_role["unit_plan"], result["choices"])
+            except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
+                errors.append(str(exc))
+        if isinstance(check, dict):
+            try:
+                _check_selfcheck_binding(state, node, check, by_role)
             except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
                 errors.append(str(exc))
     output = {"ok": not errors, "node": nid, "status": node["status"],
@@ -1530,6 +1600,7 @@ def mutate(state, work, args):
                 raise WorkflowError("mainline choice IDs differ from checked options")
         if node["round"] == "R05":
             plans_from(next(p for a, p in sources if a["role"] == "unit_plan"), result["choices"])
+        _check_selfcheck_binding(state, node, check, {a["role"]: p for a, p in sources}, bind=True)
         for field in ["blocking_issues", "open_items"]:
             if not isinstance(result.get(field), list):
                 raise WorkflowError(field + " must be a list")
@@ -1668,7 +1739,7 @@ def render_review(state, work, wanted):
     names = {"value_analysis", "venue_review", "exemplar_ladder", "mainline_options", "strengthening_plan",
              "prior_comparisons", "unit_plan", "whiteboard", "attention_budget", "figure_plan",
              "notation_ledger", "term_ledger", "section_plan", "compression_failures", "author_preferences",
-             "mock_review", "readiness_checklist"}
+             "selfcheck_report", "mock_review", "readiness_checklist"}
     records = {
         role: load(core.file_path(work, record["path"]))
         for role, record in rows.items()
@@ -1681,7 +1752,7 @@ def render_review(state, work, wanted):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "init":
@@ -1725,6 +1796,16 @@ def parser():
             s.add_argument("--material-id", action="append", default=[])
             s.add_argument("--output-role", required=True)
             s.add_argument("--output", required=True)
+            s.add_argument("--blind", action="store_true", help="omit inherited project context; include only the layer under test")
+            s.add_argument("--image", action="append", default=[], help="rendered display image path to include in a blinded cold-reader request")
+        if name == "selfcheck":
+            s.add_argument("--node", help="target workflow node (defaults to current node)")
+            s.add_argument("--draft", help="project-relative LaTeX entry to scan")
+            s.add_argument("--aux", help="project-relative .aux file for page positions")
+            s.add_argument("--visual-checks", type=Path, help="JSON file of visual-check record(s)")
+            s.add_argument("--retelling", type=Path, help="JSON file of cold-reader retelling readings")
+            s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
+            s.add_argument("--out", help="WORK-relative path to write the self-check report JSON")
         if name == "attach":
             s.add_argument("--path", required=True)
             s.add_argument("--material-id", required=True)
@@ -1870,6 +1951,8 @@ def main():
                     result = rebuttal_audit.audit(state, work, load(args.spec))
                 elif args.command == "audit":
                     result = audit_manuscript(state, work, args)
+                elif args.command == "selfcheck":
+                    result = run_selfcheck_cmd(state, work, args)
                 elif args.command == "status":
                     result = route(state, work)
                 elif args.command == "packet":
@@ -1877,7 +1960,8 @@ def main():
                 elif args.command == "request":
                     result = packet(state, work, args.max_chars, request={
                         "capability": args.capability, "goal": args.goal, "materials": args.material_id,
-                        "role": args.output_role, "output": args.output})
+                        "role": args.output_role, "output": args.output,
+                        "blind": args.blind, "images": args.image})
                 elif args.command == "form":
                     result = form(state, work)
                 elif args.command == "validate":
