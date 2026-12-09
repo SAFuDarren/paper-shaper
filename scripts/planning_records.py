@@ -9,6 +9,7 @@ import workflow_state as core
 from manuscript_audit import Files
 from research_map import keyed, require
 import venue_conventions
+import claim_integrity
 
 
 def text(row, fields, label):
@@ -176,7 +177,7 @@ def venue_review(data, versions, research, files):
                         label + ": recommendation requires a current " + expected + " source for this scope")
 
 
-def strengthening(data, research, sha256, focus_sha256):
+def strengthening(data, research, sha256, focus_sha256, *, craft_contract=None):
     versioned(data, "research_map_sha256", sha256)
     require(data.get("author_focus_sha256") == focus_sha256, "strengthening plan is stale for the author focus")
     claims = keyed(research["claims"], "claims")
@@ -212,6 +213,7 @@ def strengthening(data, research, sha256, focus_sha256):
     require(data["ranked_ids"] == expected_order,
             "rank open items by consequence, diagnostic strength descending, cost hours, then ID"
             " (expected: " + json.dumps(expected_order) + ")")
+    claim_integrity.components(data, claims, craft_contract)
 
 
 PAPER_PLACEMENTS = {"main", "appendix", "hold", "omit", "reserve", "next_paper"}
@@ -538,6 +540,7 @@ def figure_plan(data, research, sha256, *, notation=None, central_claim=None):
             _validate_table_spec(item["table_spec"], fid)
         elif "table_spec" in item and item["table_spec"] is not None:
             _validate_table_spec(item["table_spec"], fid)
+    claim_integrity.plan_integrity(data, claims, "figure_plan")
 
 
 def whiteboard(data, sha256=None):
@@ -635,6 +638,8 @@ def section_plan(data, sha256, research=None):
         budget = block.get("length_budget")
         require(type(budget) in {int, float} and isfinite(budget) and budget > 0,
                 label + ": length_budget must be a positive number")
+    if valid_claims is not None:
+        claim_integrity.theorem_support(data.get("theorem_support"), valid_claims, "section_plan")
 
 
 def term_entries(terms, label_prefix="terms"):
@@ -726,14 +731,14 @@ REVIEW_ROLES = {"editor_triage", "domain_novelty", "method_soundness"}
 REVIEW_SEVERITIES = {"fatal", "major", "minor"}
 
 
-def mock_review(data, research, sha256):
+def mock_review(data, research, sha256, *, require_red_team=False):
     """Validate optional R03/R08 multi-role adversarial review bound to R02 research map."""
     versioned(data, "research_map_sha256", sha256)
     text(data, "target_context", "mock_review")
     claims = {claim["id"] for claim in research["claims"]}
     roles = data.get("roles")
-    require(isinstance(roles, dict) and set(roles) == REVIEW_ROLES,
-            "mock_review roles must cover editor_triage, domain_novelty and method_soundness")
+    require(isinstance(roles, dict) and set(roles) - {"red_team"} == REVIEW_ROLES,
+            "mock_review roles must cover editor_triage, domain_novelty and method_soundness (red_team is optional)")
     for role_name in sorted(REVIEW_ROLES):
         role_obj = roles[role_name]
         label = "mock_review/" + role_name
@@ -747,6 +752,7 @@ def mock_review(data, research, sha256):
             text(row, "anchor objection decisive_question", item_label)
             require(row.get("claim_id") in claims or core.nonempty(row.get("section")),
                     item_label + ": anchor finding to an existing claim_id or section")
+    claim_integrity.red_team(roles.get("red_team"), research, require_red_team)
     questions = data.get("decisive_questions")
     require(isinstance(questions, list) and questions and all(core.nonempty(q) for q in questions),
             "mock_review: decisive_questions needs a nonempty list of actionable questions")

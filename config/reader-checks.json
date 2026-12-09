@@ -576,6 +576,262 @@
       "cost_quantity": "fidelity",
       "owner_issue": "#57",
       "summary": "Author/review verification that expected trend, parameter, and standard baseline precede results."
+    },
+    "check:integrity.mechanism_unsupported": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Advisory: list mechanism claims in results or discussion that neither link to evidence nor carry a speculation or intuition label.",
+      "resolver": "claim_integrity:scan"
+    },
+    "check:integrity.unattributed_gain": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Advisory: list gains attributed to a component without an ablation or isolated test in the passage.",
+      "resolver": "claim_integrity:scan"
+    },
+    "check:integrity.orphan_theorem": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Advisory: list main-text theorems and propositions that support no recorded claim.",
+      "resolver": "claim_integrity:scan"
+    },
+    "check:integrity.informal_label": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Advisory: list statements recorded as informal that the draft does not label informal.",
+      "resolver": "claim_integrity:scan"
+    },
+    "check:integrity.example_selection": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Advisory: list captions that show examples without stating how they were selected.",
+      "resolver": "claim_integrity:scan"
+    },
+    "check:integrity.component_isolation": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Under craft_contract 2, reject a strengthening_plan component claim without an ablation, isolated test or recorded reason; tests also record the baseline tuning budget.",
+      "resolver": "claim_integrity:components"
+    },
+    "check:integrity.theorem_support": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Validate theorem_support: each main-text theorem names the claim it supports, otherwise it moves to the appendix or is dropped.",
+      "resolver": "claim_integrity:theorem_support"
+    },
+    "check:integrity.selection_timing": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Validate figure_plan example_selection and pre-specified or post hoc timing; post hoc results are labelled in the caption.",
+      "resolver": "claim_integrity:display_item"
+    },
+    "check:integrity.red_team": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#94",
+      "summary": "Validate the mock_review red_team role: the strongest contrary result in the project's records; required at R08 under craft_contract 2.",
+      "resolver": "claim_integrity:red_team"
     }
+  },
+  "claim_integrity": {
+    "severity": "low",
+    "result_sections": [
+      "result",
+      "experiment",
+      "evaluation",
+      "discussion",
+      "analysis",
+      "finding",
+      "empirical",
+      "ablation",
+      "结果",
+      "实验",
+      "讨论",
+      "分析",
+      "评估",
+      "评测"
+    ],
+    "mechanism_cues": [
+      "\\bbecause\\b",
+      "\\bdue to\\b",
+      "\\bowing to\\b",
+      "\\bcaused by\\b",
+      "\\bstems? from\\b",
+      "\\bthanks to\\b",
+      "\\battribut(?:e|ed|able) to\\b",
+      "\\bexplained by\\b",
+      "\\bdriven by\\b",
+      "因为",
+      "由于",
+      "源于",
+      "归因于",
+      "归功于",
+      "得益于"
+    ],
+    "mechanism_exclusions": [
+      "\\bdue to (?:space|page|length)\\b",
+      "\\bbecause of (?:space|page)\\b",
+      "由于篇幅",
+      "因篇幅"
+    ],
+    "speculation_labels": [
+      "\\bhypothes",
+      "\\bconjectur",
+      "\\bspeculat",
+      "\\bintuiti",
+      "\\bwe suspect\\b",
+      "\\bwe believe\\b",
+      "\\bplausibl",
+      "\\blikely\\b",
+      "\\bmay\\b",
+      "\\bmight\\b",
+      "\\bpossibl",
+      "\\bperhaps\\b",
+      "\\bpresumably\\b",
+      "推测",
+      "猜测",
+      "猜想",
+      "直觉",
+      "可能",
+      "或许",
+      "也许",
+      "假设"
+    ],
+    "evidence_cues": [
+      "\\b(?:Fig(?:ure)?s?|Tab(?:le)?s?|Sec(?:tion)?s?|Thm|Theorem|Lemma|Proposition|Eqs?|Appendix)\\.?\\s*\\(?[0-9A-Z]",
+      "[图表]\\s*[0-9]",
+      "定理\\s*[0-9]",
+      "附录\\s*[0-9A-Z]"
+    ],
+    "gain_cues": [
+      "\\bimprov",
+      "\\bgains?\\b",
+      "\\boutperform",
+      "\\bboost",
+      "\\bspeed-?ups?\\b",
+      "\\bbetter\\b",
+      "提升",
+      "提高",
+      "改进",
+      "改善",
+      "优于",
+      "增益",
+      "加速"
+    ],
+    "attribution_cues": [
+      "\\bdue to\\b",
+      "\\bbecause\\b",
+      "\\bthanks to\\b",
+      "\\battribut(?:e|ed|able) to\\b",
+      "\\bcomes? from\\b",
+      "\\bstems? from\\b",
+      "\\bowing to\\b",
+      "\\bdriven by\\b",
+      "\\bresponsible for\\b",
+      "\\baccounts? for\\b",
+      "源于",
+      "归功于",
+      "得益于",
+      "由于",
+      "因为",
+      "来自"
+    ],
+    "isolation_cues": [
+      "\\bablat",
+      "\\bisolat",
+      "\\bremov",
+      "\\bwithout (?:the|our|it)\\b",
+      "\\bw/o\\b",
+      "\\bdisabl",
+      "消融",
+      "移除",
+      "去掉",
+      "去除"
+    ],
+    "theorem_envs": [
+      "theorem",
+      "thm",
+      "proposition",
+      "prop"
+    ],
+    "informal_labels": [
+      "\\binformal\\b",
+      "非正式"
+    ],
+    "example_cues": [
+      "\\bexamples?\\b",
+      "\\bqualitative\\b",
+      "\\bcase stud",
+      "\\bshowcase",
+      "\\bsample (?:outputs?|images?|predictions?)\\b",
+      "示例",
+      "样例",
+      "案例"
+    ],
+    "selection_cues": [
+      "\\brandom",
+      "\\bselected\\b",
+      "\\bchosen\\b",
+      "\\bpicked\\b",
+      "\\bfirst [0-9]+\\b",
+      "\\ball\\b",
+      "\\buniform",
+      "\\bcriteri",
+      "随机",
+      "选取",
+      "挑选",
+      "选出",
+      "全部",
+      "所有",
+      "按照"
+    ],
+    "post_hoc_labels": [
+      "\\bpost[ -]hoc\\b",
+      "\\bexploratory\\b",
+      "事后",
+      "探索性"
+    ],
+    "isolation_kinds": [
+      "ablation",
+      "isolated_test",
+      "reason"
+    ],
+    "theorem_placements": [
+      "main",
+      "appendix",
+      "drop"
+    ],
+    "example_selection_methods": [
+      "random",
+      "all",
+      "criterion"
+    ],
+    "timing_values": [
+      "pre_specified",
+      "post_hoc"
+    ],
+    "red_team_bearings": [
+      "refutes",
+      "narrows",
+      "explained",
+      "none_found"
+    ]
   }
 }

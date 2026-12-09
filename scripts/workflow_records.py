@@ -86,7 +86,8 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
         if stage == "R03" and "exemplar_ladder" in paths:
             planning_records.exemplar_ladder(load(paths["exemplar_ladder"]), research_sha)
         if "mock_review" in paths:
-            planning_records.mock_review(load(paths["mock_review"]), load(research), research_sha)
+            planning_records.mock_review(load(paths["mock_review"]), load(research), research_sha,
+                                         require_red_team=stage == "R08" and state.get("craft_contract") == "2")
         return readiness_summary(paths) if stage == "R08" else {}
     if stage == "R02":
         inventory, research = paths["source_inventory"], paths["research_map"]
@@ -112,7 +113,8 @@ def research_delivery(state, work, stage, artifacts, *, require_plan=False):
             value_focus.mainline_binding(data, focus)
             if "strengthening_plan" in paths:
                 strength = load(paths["strengthening_plan"])
-                planning_records.strengthening(strength, mapped, core.digest(research), focus["sha256"])
+                planning_records.strengthening(strength, mapped, core.digest(research), focus["sha256"],
+                                               craft_contract=state.get("craft_contract"))
         if require_plan or any("paper_plan" in row for row in data["options"]):
             venue_ref = next((a["path"] for a in nodes(state)["R03"]["artifacts"] if a["role"] == "venue_review"),
                              None)

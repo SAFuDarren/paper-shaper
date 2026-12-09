@@ -8,6 +8,7 @@ import planning_records
 import ladder_scan
 import wording_lint
 import venue_conventions
+import claim_integrity
 from workflow_base import WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
 
@@ -125,6 +126,7 @@ def audit_manuscript(state, work, args):
                 work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
                 thresholds=venue_conventions.effects(values)["thresholds"] or None,
             ), values)
+            report["claim_integrity"] = claim_integrity.scan(work, [entry], files=files)
         return report
     spec = load(args.spec)
     roles = ("source_inventory", "research_map")
@@ -205,6 +207,8 @@ def audit_manuscript(state, work, args):
             author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
             thresholds=venue_conventions.effects(values)["thresholds"] or None,
         ), values)
+        report["claim_integrity"] = claim_integrity.scan(scan_root, tex_paths, files=files, theorem_support=(
+            None if args.existing or state is None else claim_integrity.approved_theorem_support(state, work)))
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report

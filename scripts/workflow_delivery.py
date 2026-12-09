@@ -7,6 +7,7 @@ import workflow_state as core
 import edit_scope
 import planning_records
 import artifact_templates
+import claim_integrity
 import selfcheck
 import venue_conventions
 import prepare as draft_prepare
@@ -50,6 +51,7 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         compression_failures=comp_fail,
         severity_threshold=severity,
         conventions=convention_values(state, work, conventions),
+        theorem_support=claim_integrity.approved_theorem_support(state, work),
     )
 
 
@@ -272,7 +274,10 @@ def template_content(state, work, role):
     architecture = next((choice for choice in nodes(state)["R05"]["choices"]
                          if choice["id"] == "architecture"), {})
     ids = [option["id"] for option in architecture.get("options", [])]
-    return artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    data = artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    if role == "mock_review" and state.get("craft_contract") == "2" and next_id(state) == "R08":
+        data["roles"]["red_team"] = claim_integrity.red_team_skeleton()
+    return data
 
 
 # Roles produced by a generator the agent runs inside the stage, not by a JSON starter.
