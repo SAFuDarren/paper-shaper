@@ -30,6 +30,7 @@ import ladder_scan
 import wording_lint
 import selfcheck
 import revise_draft
+import next_steps
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -43,6 +44,7 @@ except (OSError, ValueError) as exc:
     CONFIG_ERROR = "incomplete or invalid skill installation; restore the complete config directory: " + str(exc)
     STAGES, CAPS = {}, {}
 MUTATIONS = {"start", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind"}
+NEXT_STEP_COMMANDS = {"init", "status", "packet", "start", "validate", "submit", "review", "authorize", "reopen"}
 
 
 class WorkflowError(ValueError):
@@ -1978,6 +1980,17 @@ def render_review(state, work, wanted):
     return review_render.render(node, delivery_id, records)
 
 
+def workflow_next_steps(work, command, result):
+    """Attach runnable next commands to a workflow response (#76)."""
+    if command == "validate":
+        return next_steps.for_validation(work, result)
+    try:
+        state = load(work / "workflow-state.json")
+        return next_steps.for_route(work, route(state, work))
+    except (WorkflowError, OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -2132,6 +2145,7 @@ def main():
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help":
             result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
+                      "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
                       "artifact_templates": "template WORK --role ROLE [--out PATH] binds available frozen hashes; fill unknowns before validating",
@@ -2234,6 +2248,10 @@ def main():
                         active_caps(state, get_node(state, nid)["round"]) if nid else [])
                     result = {"capabilities": [discover(c, args.root, project_root=state["project_root"])
                                                for c in capabilities], "executed": False}
+        # A task packet is size-budgeted ("chars"), so its guidance comes from status instead.
+        if (args.command in NEXT_STEP_COMMANDS and isinstance(result, dict) and "chars" not in result
+                and "next_steps" not in result and "error" not in result):
+            result["next_steps"] = workflow_next_steps(work, args.command, result)
         if args.command == "audit" and args.render_md:
             if args.spec:
                 print(review_render.render_audit(result), end="")
