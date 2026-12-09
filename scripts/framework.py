@@ -615,8 +615,24 @@ def packet(state, work, max_chars=None, request=None):
             {"role": "venue_review", "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"},
             {"role": "mock_review", "when": "multi-role adversarial triage (editor_triage, domain_novelty, method_soundness)"},
         ]
+    ladder = STAGES[stage].get("ladder_guidance")
+    if state.get("research_contract") == "1" and ladder:
+        contract["craft_guide"] = {
+            "layer": ladder["layer"],
+            "root_model": "references/reader-model.md",
+            "craft_reference": "references/writing-craft.md",
+            "principles": list(ladder["principles"]),
+            "check_registry": "config/reader-checks.json",
+        }
     if stage in {"R05", "R06", "R07", "R08"}:
-        contract["writing_standards"] = "See references/writing-and-review-standards.md for front-matter, exposition, display-item and notation standards."
+        if state.get("research_contract") == "1" and ladder:
+            ids = ", ".join(ladder["principles"])
+            contract["writing_standards"] = (
+                f"Layer {ladder['layer']} ({ids}): references/reader-model.md, "
+                "references/writing-craft.md, references/writing-and-review-standards.md."
+            )
+        else:
+            contract["writing_standards"] = "See references/writing-and-review-standards.md for front-matter, exposition, display-item and notation standards."
     if state.get("research_contract") == "1" and stage in {"R05", "R06"}:
         contract["optional_outputs"] = [
             {"role": "figure_plan", "when": "pin display-item messages, claims and self-contained caption requirements"},

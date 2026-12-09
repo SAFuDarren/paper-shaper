@@ -98,7 +98,11 @@
     "inherit": [
       "R01",
       "R02"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "exemplar",
+      "principles": ["xray"]
+    }
   },
   "R04": {
     "title": "成稿方案",
@@ -130,7 +134,11 @@
       "R01",
       "R02",
       "R03"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "L0",
+      "principles": ["craft-l0", "compression-failure"]
+    }
   },
   "R05": {
     "title": "架构与详略",
@@ -163,7 +171,11 @@
       "R02",
       "R03",
       "R04"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "L1",
+      "principles": ["craft-l1", "craft-displays", "assembly"]
+    }
   },
   "R06": {
     "title": "章节规划",
@@ -196,7 +208,11 @@
       "R03",
       "R04",
       "R05"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "L2",
+      "principles": ["craft-l2", "craft-displays"]
+    }
   },
   "R07": {
     "title": "协同写作",
@@ -230,7 +246,18 @@
       "R04",
       "R05",
       "matching_plan"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "L3",
+      "principles": [
+        "craft-l3-paragraphs",
+        "craft-l3-math",
+        "craft-l3-argument",
+        "craft-l3-experiments",
+        "craft-l3-sentences",
+        "craft-counter-rules"
+      ]
+    }
   },
   "R08": {
     "title": "全文复核",
@@ -265,6 +292,20 @@
       "R03",
       "R04",
       "R05"
-    ]
+    ],
+    "ladder_guidance": {
+      "layer": "all",
+      "principles": [
+        "craft-l0",
+        "craft-l1",
+        "craft-l2",
+        "craft-l3-paragraphs",
+        "craft-l3-sentences",
+        "craft-displays",
+        "craft-l4",
+        "revision-passes",
+        "compression-failure"
+      ]
+    }
   }
 }
