@@ -10,10 +10,14 @@ TASKS = {
     "narrative": ("argument", "narrative"),
     "results": ("argument", "results"),
     "strengthening": ("strengthening",),
-    "writing": ("frontmatter", "exposition", "notation"),
-    "figures": ("figures", "results"),
+    "writing": ("frontmatter", "exposition", "notation", "reader-model",
+                "craft-l3-paragraphs", "craft-l3-math", "craft-l3-argument",
+                "craft-l3-experiments", "craft-l3-sentences", "craft-counter-rules"),
+    "figures": ("figures", "results", "craft-displays", "craft-counter-rules"),
     "rebuttal": ("rebuttal",),
     "shaping": ("results", "strengthening", "narrative", "venue"),
+    "revise": ("reader-model", "revision-passes", "compression-failure", "craft-counter-rules"),
+    "xray": ("reader-model", "xray"),
 }
 TASK_CAPABILITIES = {
     "venue": ("venue-research", "literature-search", "paper-reading"),
@@ -26,13 +30,16 @@ TASK_CAPABILITIES = {
     "rebuttal": ("rebuttal-drafting", "citation-verification", "paper-review"),
     "shaping": ("literature-search", "paper-reading", "venue-research", "paper-review",
                 "statistics-review", "scientific-figure"),
+    "revise": ("paper-review", "academic-writing", "statistics-review"),
+    "xray": ("paper-reading", "literature-search"),
 }
 CONTRIBUTIONS = ("theory", "empirical", "causal", "tool", "benchmark", "negative")
 DOMAINS = ("physics-math", "cs-ai-systems", "bio-med", "chem-materials-eng", "social-econ")
 VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-disciplinary",
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
-PRINCIPLE = re.compile(r"^<!-- principle: ([a-z]+(?:-[a-z]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
+CRAFT_TASKS = ("writing", "figures", "revise", "xray")
+PRINCIPLE = re.compile(r"^<!-- principle: ([a-z][a-z0-9]*(?:-[a-z0-9]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
 
 SHAPING_STEPS = (
     {"id": "results",
@@ -90,6 +97,9 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     paths = [base / "evaluation-methods.md"]
     if task in ("writing", "figures", "rebuttal"):
         paths.append(base / "writing-and-review-standards.md")
+    if task in CRAFT_TASKS:
+        paths.append(base / "reader-model.md")
+        paths.append(base / "writing-craft.md")
     if task in VENUE_TASKS:
         paths.append(base / "venue-archetypes.md")
     if domains:

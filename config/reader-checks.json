@@ -1,0 +1,514 @@
+{
+  "version": "1",
+  "defaults": {
+    "words_per_rendered_line_two_col": 11,
+    "words_per_rendered_line_one_col": 22,
+    "cjk_chars_per_rendered_line_two_col": 22,
+    "lines_per_paragraph": 12,
+    "numbers_per_prose_paragraph": 4,
+    "consecutive_short_paragraphs": 3,
+    "short_paragraph_max_sentences": 2,
+    "list_word_share_pct": 40,
+    "consecutive_display_equations": 3,
+    "sentence_length_en_words": 40,
+    "sentence_length_cjk_chars": 80,
+    "citation_bundle_max_keys": 4,
+    "section_share_over_budget_ratio": 1.5,
+    "premise_distance_pages": 2,
+    "premise_distance_sections_without_aux": 1,
+    "floats_per_page": 3,
+    "main_table_max_rows": 8,
+    "main_table_max_cols": 6,
+    "main_caption_max_sentences": 3,
+    "figure_min_scale_factor": 0.6,
+    "findings_shown_default": 10,
+    "selfcheck_max_rounds": 3
+  },
+  "checks": {
+    "check:l0.single_claim": {
+      "status": "planned",
+      "layer": "L0",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#60",
+      "summary": "Validate single-sentence L0 claim in R04 mainline options."
+    },
+    "check:l0.exported_inline_premises": {
+      "status": "planned",
+      "layer": "L0",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#60",
+      "summary": "Validate exported_results carry inline premises established in the main text."
+    },
+    "check:l0.central_concept": {
+      "status": "planned",
+      "layer": "L0",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#60",
+      "summary": "Validate single central_concept per mainline option."
+    },
+    "check:l0.theorem_consolidation": {
+      "status": "planned",
+      "layer": "L0",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#60",
+      "summary": "Check main theorem count stays within whiteboard result bounds."
+    },
+    "check:l1.whiteboard_budget": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#60",
+      "summary": "Validate R05 whiteboard has at most 4 main results and 4 displays."
+    },
+    "check:l1.displays_before_prose": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#61",
+      "summary": "Gate R06/R07 prose planning until R05 displays are produced and checked."
+    },
+    "check:l1.attention_budget": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#60",
+      "summary": "Reject attention budgets giving side or defensive units more share than central units."
+    },
+    "check:l1.section_share": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#58",
+      "default": 1.5,
+      "summary": "Flag sections whose word/page share exceeds 1.5x their attention budget."
+    },
+    "check:l1.carrier_assignment": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#60",
+      "default": 4,
+      "summary": "Refuse R06 blocks that route four or more numeric items to prose instead of a table."
+    },
+    "check:l1.duplicate_carrier": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Flag numbers repeated in prose that already appear in a table or caption."
+    },
+    "check:l1.drawer_honesty": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#60",
+      "summary": "Refuse placements that move validity-essential premises out of main text."
+    },
+    "check:l2.informative_caption_lead": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Flag main-text float captions whose first sentence is not a short result statement."
+    },
+    "check:l2.cross_layer_consistency": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#63",
+      "summary": "Check alignment across title, abstract, displays, theorems, and conclusion against L0."
+    },
+    "check:l2.early_skim_placement": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Check page positions of main claim, first main display, and main theorem against pages 1-2 and skim path."
+    },
+    "check:l2.lead_chain": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Extract paragraph lead sentences per section for chain review."
+    },
+    "check:l2.result_para_lead": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Flag result paragraphs that open with a bare display reference instead of a conclusion."
+    },
+    "check:l3.paragraph_length": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 12,
+      "summary": "Flag paragraphs exceeding the configured rendered-line budget (EN/CJK)."
+    },
+    "check:l3.unanchored_prose_run": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Flag long prose runs with no visual anchor."
+    },
+    "check:l3.numbers_in_prose": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 4,
+      "summary": "Flag prose paragraphs containing more than 4 non-label/non-year numbers."
+    },
+    "check:l3.forward_refs": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Flag forward references to later sections outside roadmap contexts."
+    },
+    "check:l3.distant_premise": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 2,
+      "summary": "Flag references to assumptions/definitions >2 pages (or >1 section without .aux) away."
+    },
+    "check:l3.new_symbols_per_section": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Measure new notation symbols introduced per section."
+    },
+    "check:l3.display_math_run": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 3,
+      "summary": "Flag runs of >3 consecutive display equations in main text with no intervening prose."
+    },
+    "check:l3.list_share": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 40,
+      "summary": "Flag main-text sections where >40% of words appear inside lists."
+    },
+    "check:l3.list_causal": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Flag list items containing causal connectives that belong in prose."
+    },
+    "check:lint.internal_ids": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "default": 0,
+      "summary": "Detect internal record or project identifiers leaking into manuscript prose."
+    },
+    "check:lint.explain_first": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "summary": "Flag unexpanded acronyms and explain-first terms used before plain-language definition."
+    },
+    "check:lint.definition_before_use": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "summary": "Compare term ledger first_defined_in against first occurrence in the manuscript body."
+    },
+    "check:lint.concept_drift": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag multiple competing synonyms from the same concept group appearing in one draft."
+    },
+    "check:lint.claim_wording": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#59",
+      "summary": "Flag unsupported 'significant(ly)', non-proof 'prove', and ungrounded superlatives."
+    },
+    "check:lint.stacked_hedges": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag stacked hedges in claim sentences."
+    },
+    "check:lint.boilerplate": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag built-in and author-configured EN/ZH boilerplate phrasing."
+    },
+    "check:lint.unanchored_this": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "summary": "Flag sentence-initial This/These/It followed directly by a verb."
+    },
+    "check:lint.sentence_length": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "default": {"en_words": 40, "cjk_chars": 80},
+      "summary": "Flag sentences exceeding configured EN word or CJK character limits."
+    },
+    "check:lint.old_before_new": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "summary": "Heuristic check for information ordering that introduces new before old."
+    },
+    "check:lint.citation_subject": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag numeric/parenthetical citations used directly as sentence subjects."
+    },
+    "check:lint.citation_bundle": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#59",
+      "default": 4,
+      "summary": "Flag single citation commands bundling more than 4 keys."
+    },
+    "check:lint.style_consistency": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag mixed Fig./Figure, Section casing, ref commands, and US/UK spelling."
+    },
+    "check:display.missing_caption": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Flag figure or table floats missing a caption."
+    },
+    "check:display.numbering_order": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Flag floats whose numbering does not match first-reference order."
+    },
+    "check:display.unreferenced_subfigures": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#58",
+      "summary": "Flag subfigure labels never referenced in the manuscript."
+    },
+    "check:display.sparse_single_panel": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#58",
+      "summary": "Flag single-panel figures with short captions as panel-merge candidates."
+    },
+    "check:display.float_distance": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "summary": "Flag floats positioned far from their first text reference."
+    },
+    "check:display.caption_length": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 3,
+      "summary": "Flag main-text captions exceeding 3 sentences."
+    },
+    "check:display.table_size": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": {"rows": 8, "cols": 6},
+      "summary": "Flag main-text tables larger than 8 rows x 6 columns."
+    },
+    "check:display.table_style": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#59",
+      "summary": "Flag vertical rules, inconsistent column decimals, and unannotated bold table cells."
+    },
+    "check:display.table_cell_numbers": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#62",
+      "summary": "Verify every cell of a generated overview table against registered numeric sources."
+    },
+    "check:display.vector_and_scale": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#62",
+      "default": 0.6,
+      "summary": "Check plots are vector, flag raster resolution, and flag heavy downscaling (<0.6 native width)."
+    },
+    "check:display.size_follows_role": {
+      "status": "planned",
+      "layer": "L1",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#60",
+      "summary": "Reject full-width displays assigned to side results."
+    },
+    "check:display.visual_axes_and_title": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#62",
+      "summary": "Visual-check record verifying result-stating titles and axis labels/units matching body terms."
+    },
+    "check:display.visual_style_and_labels": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#62",
+      "summary": "Visual-check record verifying direct labels, shared style key, and no default plot styling."
+    },
+    "check:display.visual_legibility_palette": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#62",
+      "summary": "Visual-check record verifying printed font legibility and colour-blind/greyscale-safe palettes."
+    },
+    "check:counter.short_para_run": {
+      "status": "planned",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 3,
+      "summary": "Counter-check flagging runs of >=3 consecutive short (<=2 sentence) paragraphs."
+    },
+    "check:counter.tiny_table": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#58",
+      "default": 4,
+      "summary": "Counter-check flagging tables holding fewer than 4 numeric values."
+    },
+    "check:counter.floats_per_page": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#58",
+      "default": 3,
+      "summary": "Counter-check flagging pages with >3 floats (via .aux)."
+    },
+    "check:retelling.l0_chain": {
+      "status": "planned",
+      "layer": "L0",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#63",
+      "summary": "Two-hop cold-reader retelling chain compared against L0."
+    },
+    "check:retelling.skim_path": {
+      "status": "planned",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#63",
+      "summary": "Blinded skim-path and displays-only cold-reader retelling compared against L0."
+    },
+    "check:proc.exemplar_ladder": {
+      "status": "planned",
+      "layer": "exemplar",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#60",
+      "summary": "Validate R03 exemplar_ladder records with full-text access for whole-paper conclusions."
+    },
+    "check:proc.ladder_order": {
+      "status": "planned",
+      "layer": "all",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#61",
+      "summary": "Enforce top-down L0->L1->displays->L2->L3 progression in workflow gates."
+    },
+    "check:proc.four_pass_revision": {
+      "status": "planned",
+      "layer": "all",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#61",
+      "summary": "Enforce four scoped revision passes in revise-draft and check-edit --pass."
+    },
+    "check:proc.compression_failure_route": {
+      "status": "planned",
+      "layer": "all",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#61",
+      "summary": "Route recorded compression_failures to upstream reopen recommendations."
+    },
+    "check:human.math_punctuation": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that equations read as punctuated sentence components."
+    },
+    "check:human.theorem_intuition": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that each main theorem is followed by plain-language intuition."
+    },
+    "check:human.related_work_diff": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that related work is organised by difference from this paper."
+    },
+    "check:human.conclusion_value": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that the conclusion adds boundaries and open questions."
+    },
+    "check:human.local_objection_and_no_chronology": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that objections are answered locally without chronological diary narration."
+    },
+    "check:human.experiment_setup_before_results": {
+      "status": "human",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#57",
+      "summary": "Author/review verification that expected trend, parameter, and standard baseline precede results."
+    }
+  }
+}
