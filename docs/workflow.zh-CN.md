@@ -116,6 +116,8 @@ python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R0
 
 `submit` 先做与 `validate` 相同的预检，用同一交付中的草稿补全空的 `research_map_sha256`、`manuscript_sha256`，按契约生成并绑定自检报告，`--render` 直接返回作者视图。
 
+从 R03 起，每个任务包都带 `craft_checklist`：本阶段最多 12 行「照这样写」的要点，第一行是本稿的投稿惯例；`revise-draft` 每一遍各带一份。完整规则仍在 `references/writing-craft.md`。
+
 新工作目录默认用阶梯契约和**紧凑节奏**：作者只在四个决策点回复（立项与焦点；成稿方案与骨架；章节规划与写作授权；成稿终审）。在一个决策点内，若前一交付的每个选择只有一个选项或有一个标为 `"recommended": true` 的推荐项，agent 可以接着做下一项。把 `render` 的作者视图给作者看，再用 `review --delivery-id <决策点 ID> --decision approve|revise --message-ref ... --quote ...` 一次记录。选项用 `--select 决策=选项`（或 `节点.决策=选项`），R02 重点用 `--focus ID[,ID] [--focus-reason ...]`，作者规则用 `--prefer`，在章节规划决策点可加 `--authorize-writing` 一并记录写作授权。作者选了非推荐项时，据此做的后续交付会被标为过期重做。`init --cadence strict` 保留逐项审批，`--legacy-v1` 保留旧契约。`help` 列核心命令，`help --advanced` 列全部。
 
 ## 复杂项目理解与小上下文控制

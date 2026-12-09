@@ -1,0 +1,19 @@
+{
+  "version": "1",
+  "cap": 12,
+  "more_hint": "full rules with derivations and exceptions: references/writing-craft.md",
+  "stages": {
+    "R03": {"principles": ["xray"], "conventions": []},
+    "R04": {"principles": ["craft-l0", "decision-cards", "compression-failure"], "conventions": ["future_work", "limitations"]},
+    "R05": {"principles": ["craft-l1", "craft-displays", "assembly"], "conventions": ["figure1_teaser"]},
+    "R06": {"principles": ["craft-l2", "craft-template-paragraph", "craft-template-contributions"], "conventions": ["section_titles", "intro_shape", "related_work_position"]},
+    "R07": {"principles": ["craft-l3-paragraphs", "craft-l3-tone", "craft-l3-sentences", "craft-template-theorem", "craft-claim-integrity", "craft-counter-rules"], "conventions": ["paragraph_lines", "limitations", "citation_style", "voice"]},
+    "R08": {"principles": ["revision-passes", "craft-l2", "craft-l3-tone", "craft-claim-integrity", "craft-l4"], "conventions": ["limitations", "future_work", "abstract_numbers", "abstract_shape"]}
+  },
+  "passes": {
+    "skeleton": {"principles": ["decision-cards", "craft-l0", "craft-l1"], "conventions": ["future_work", "limitations"]},
+    "displays": {"principles": ["craft-displays", "craft-l1"], "conventions": ["figure1_teaser"]},
+    "paragraphs": {"principles": ["craft-template-paragraph", "craft-l2", "craft-l3-paragraphs", "craft-counter-rules"], "conventions": ["paragraph_lines", "section_titles"]},
+    "sentences": {"principles": ["craft-l3-tone", "craft-l3-sentences", "craft-template-notation"], "conventions": ["citation_style", "voice"]}
+  }
+}
