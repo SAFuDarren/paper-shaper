@@ -7,6 +7,7 @@ and every placeholder is listed in ``placeholders``.
 """
 
 from pathlib import Path
+import re
 import sys
 
 import prepare
@@ -17,8 +18,8 @@ MESSAGE_REF = "<author message reference>"
 QUOTE = "<author's exact words>"
 REASON = "<reason in the author's words>"
 RESULT = "<result JSON>"
-SELECTION = "<selection JSON>"
-PLACEHOLDERS = (MESSAGE_REF, QUOTE, REASON, RESULT, SELECTION)
+FOCUS = "<option IDs the author chose>"
+PLACEHOLDER = re.compile(r"<[^<>]+>")
 
 START_STATUSES = {"not_started", "stale", "revision_requested"}
 
@@ -30,7 +31,7 @@ def command(*args):
 def step(args, why, needs=()):
     argv = command(*args)
     return {"command": argv, "why": why, "needs": list(needs),
-            "placeholders": [a for a in argv if a in PLACEHOLDERS]}
+            "placeholders": [a for a in argv if PLACEHOLDER.search(a)]}
 
 
 def needs_selection(choices):
@@ -44,8 +45,12 @@ def review_steps(work, route):
     approve = ["review", work, "--delivery-id", did, "--decision", "approve",
                "--message-ref", MESSAGE_REF, "--quote", QUOTE]
     needs = ["the author's reply to this exact delivery"]
+    for choice in choices:
+        if choice.get("id") == "value_focus":
+            approve += ["--focus", FOCUS]
+        elif len(choice.get("options") or []) > 1:
+            approve += ["--select", f"{choice['id']}=<option the author chose>"]
     if needs_selection(choices):
-        approve += ["--selection-file", SELECTION]
         needs.append("the option the author chose for each listed decision")
     return [
         step(["render", work], "Show the author the decision view for this delivery."),
@@ -75,7 +80,8 @@ def for_route(work, route):
         fill = ["every file and field listed in to_fill (rerun start --prepare to list them again)"]
         return [
             step(["validate", work, "--result", result], "Check the prepared delivery without changing state.", fill),
-            step(["submit", work, "--result", result], "Freeze the delivery for author review.",
+            step(["submit", work, "--result", result, "--render"],
+                 "Self-check, freeze the delivery and get the author view in one call.",
                  ["a result JSON that passes validate"]),
         ]
     if action == "wait_for_human_review":
@@ -103,6 +109,7 @@ def for_validation(work, result, result_path=None):
     work = str(work)
     path = str(result_path) if result_path else RESULT
     if result.get("ready_to_submit"):
-        return [step(["submit", work, "--result", path], "The candidate delivery passed preflight; freeze it.")]
+        return [step(["submit", work, "--result", path, "--render"],
+                     "The candidate delivery passed preflight; self-check, freeze it and get the author view.")]
     return [step(["validate", work, "--result", path], "Fix the listed errors, then validate again.",
                  ["corrections for every listed error"])]
