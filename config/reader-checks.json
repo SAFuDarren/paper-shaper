@@ -66,11 +66,12 @@
       "resolver": "planning_records:whiteboard"
     },
     "check:l1.displays_before_prose": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "layered_access",
       "owner_issue": "#61",
-      "summary": "Gate R06/R07 prose planning until R05 displays are produced and checked."
+      "summary": "Gate R06/R07 prose planning until R05 displays are produced and checked.",
+      "resolver": "framework:check_displays_before_prose"
     },
     "check:l1.attention_budget": {
       "status": "implemented",
@@ -511,25 +512,28 @@
       "resolver": "planning_records:exemplar_ladder"
     },
     "check:proc.ladder_order": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "all",
       "cost_quantity": "layered_access",
       "owner_issue": "#61",
-      "summary": "Enforce top-down L0->L1->displays->L2->L3 progression in workflow gates."
+      "summary": "Enforce top-down L0->L1->displays->L2->L3 progression in workflow gates.",
+      "resolver": "framework:check_ladder_order"
     },
     "check:proc.four_pass_revision": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "all",
       "cost_quantity": "layered_access",
       "owner_issue": "#61",
-      "summary": "Enforce four scoped revision passes in revise-draft and check-edit --pass."
+      "summary": "Enforce four scoped revision passes in revise-draft and check-edit --pass.",
+      "resolver": "edit_scope:check_pass"
     },
     "check:proc.compression_failure_route": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "all",
       "cost_quantity": "fidelity",
       "owner_issue": "#61",
-      "summary": "Route recorded compression_failures to upstream reopen recommendations."
+      "summary": "Route recorded compression_failures to upstream reopen recommendations.",
+      "resolver": "framework:active_compression_failures"
     },
     "check:human.math_punctuation": {
       "status": "human",

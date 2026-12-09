@@ -18,7 +18,7 @@ metadata:
 | 单一规划问题 | `plan-task --task TASK --goal 问题`，按需加 `--contribution`、`--domain` 或选刊用 `--venue-type`。可用任务见 `plan-task --help`。 |
 | 轻量成稿讨论 | `plan-task --task shaping --goal 问题`，按成果、补强、叙事和投向四步组织建议，由作者决定。 |
 | 完整规划与协同写作 | 按下文 1–5 步走 `init` / `packet` / `start` / `validate` / `submit` / `review`。 |
-| 核对已有 LaTeX 稿件或局部修订 | 先确认工作稿或冻结基线，用 `audit <稿件目录> --existing --spec <清单> [--hygiene] [--double-blind]` 核对段落/主张/证据，`check-edit` 查局部改动，`audit --previous` 增量复核，交付时核对源快照与 PDF，详见[稿件审计](references/manuscript-audit.md)。 |
+| 核对或修订已有 LaTeX 稿件 | 修订现稿用 `revise-draft <稿件目录> --entry main.tex` 按四遍推进并配合 `selfcheck` 与 `check-edit --pass`；证据与机械核查用 `audit --existing`（`--spec`/`--hygiene`/`--ladder`/`--wording`）及 `audit --previous`，详见[稿件审计](references/manuscript-audit.md)。 |
 | 核对审稿意见回复与稿件改动 | `audit-rebuttal`（既有稿可用 `--existing`）；先按需取 `plan-task --task rebuttal` 的原则。格式见[稿件审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)。 |
 
 ## 完整工作流
