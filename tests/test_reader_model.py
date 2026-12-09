@@ -136,9 +136,9 @@ class ReaderModelAndCraftTest(unittest.TestCase):
         # Verify real workflow packets carry stage-scoped craft_guide on research_contract=1
         # and keep legacy work directories' packet contract unchanged.
         sys.path.insert(0, str(ROOT / "tests"))
-        from test_framework import FrameworkCLI
+        from workflow_fixtures import WorkflowHarness
 
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             for _ in range(2):
@@ -167,7 +167,7 @@ class ReaderModelAndCraftTest(unittest.TestCase):
         finally:
             harness.doCleanups()
 
-        legacy_harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        legacy_harness = WorkflowHarness()
         legacy_harness.setUp()
         try:
             legacy_state = legacy_harness.state()

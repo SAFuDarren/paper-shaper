@@ -19,8 +19,8 @@ import selfcheck
 
 class SelfCheckTest(unittest.TestCase):
     def test_blinded_request_omits_all_inherited_project_context(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             # Advance through R01-R03 so R04 has rich inherited context & author_focus
@@ -184,8 +184,8 @@ class SelfCheckTest(unittest.TestCase):
             self.assertEqual(outcome["after_findings_count"], 0)
 
     def test_submit_enforces_selfcheck_digest_and_residuals_and_renders_summary(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             for _ in range(3):

@@ -388,8 +388,8 @@ class LadderScanTest(unittest.TestCase):
             self.assertIn("--all-findings", md)
 
     def test_workflow_mode_supports_ladder_flag(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             for _ in range(2):

@@ -7,18 +7,13 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import test_framework as tf  # noqa: E402  (module import keeps its TestCase out of this module)
+import workflow_fixtures as wf  # noqa: E402
 
-QUOTE = tf.QUOTE
+QUOTE = wf.QUOTE
 UNITS = ["intro", "setting", "results", "discussion", "conclusion"]
 
 
-class CompactCadenceTest(unittest.TestCase):
-    cli = tf.FrameworkCLI.cli
-    state = tf.FrameworkCLI.state
-    research_fixture = tf.FrameworkCLI.research_fixture
-    planning_fixture = tf.FrameworkCLI.planning_fixture
-    deliver = tf.FrameworkCLI.deliver
+class CompactCadenceTest(wf.WorkflowFixtures, unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -90,7 +85,7 @@ class CompactCadenceTest(unittest.TestCase):
         import subprocess
         self.start("compact")
         self.deliver_until_review()
-        run = subprocess.run([sys.executable, str(tf.SCRIPT), "render", str(self.work)],
+        run = subprocess.run([sys.executable, str(wf.SCRIPT), "render", str(self.work)],
                              text=True, encoding="utf-8", capture_output=True, check=True)
         author_part, footer = run.stdout.rsplit("Agent reference (not for the author)", 1)
         self.assertTrue(author_part.startswith("# 决策点 1/4：立项与焦点"))
@@ -142,9 +137,9 @@ class CompactCadenceTest(unittest.TestCase):
         self.deliver_until_review()
         member = next(n for n in self.state()["nodes"] if n["id"] == "R01")
         status = self.cli("status")
-        self.assertNotEqual(status["delivery_id"], tf.research_map.core.snapshot(self.state(), "R01"))
+        self.assertNotEqual(status["delivery_id"], wf.research_map.core.snapshot(self.state(), "R01"))
         wrong = self.cli("review", "--decision", "approve", "--message-ref", "test-fixture-only", "--quote", QUOTE,
-                         "--delivery-id", tf.research_map.core.snapshot(self.state(), "R01"),
+                         "--delivery-id", wf.research_map.core.snapshot(self.state(), "R01"),
                          "--focus", "A", ok=False)
         self.assertIn("does not match the checkpoint", wrong["error"])
         self.assertEqual(member["status"], "awaiting_review")

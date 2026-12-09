@@ -75,8 +75,8 @@ class AuthorTouchpointsTest(unittest.TestCase):
         self.assertLess(idx_details, idx_assess)
 
     def test_preference_captured_on_revise_is_confirmed_and_enforced_on_later_unit(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             # R01 -> revise with explicit phrasing correction -> proposed preference
@@ -124,8 +124,8 @@ class AuthorTouchpointsTest(unittest.TestCase):
             harness.doCleanups()
 
     def test_author_voice_switching_changes_which_units_return_to_author(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             harness.baseline(plans={"A": {"order": "all_plans_first", "units": [
