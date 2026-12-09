@@ -141,7 +141,7 @@ class ShapingPlanningTest(unittest.TestCase):
                     self.assertLessEqual(focused_length, 5000)
             self.assertEqual(list(Path(directory).iterdir()), [])
 
-    def test_mock_runner_exercises_shaping_contract_without_live_models(self):
+    def test_mock_runner_exercises_paired_bare_and_guided_shaping_contract_under_cp1252(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             runner = root / "shaping mock.py"
@@ -149,13 +149,18 @@ class ShapingPlanningTest(unittest.TestCase):
                 "import json\n"
                 "import sys\n"
                 "data = sys.stdin.buffer.read().decode('utf-8')\n"
-                "packet = json.loads(data.split('\\n\\n', 1)[1])\n"
-                "assert packet['scope'] == 'stateless_shaping'\n"
-                "assert 'rubric' not in packet\n"
-                "steps = [step['id'] for step in packet['shaping_steps']]\n"
-                "if packet['domains'] == ['bio-med']:\n"
+                "payload = json.loads(data.split('\\n\\n', 1)[1])\n"
+                "assert 'rubric' not in payload\n"
+                "if payload.get('scope') == 'stateless_shaping':\n"
+                "    steps = [step['id'] for step in payload['shaping_steps']]\n"
+                "    arm = 'guided'\n"
+                "else:\n"
+                "    assert 'principles' not in payload and 'shaping_steps' not in payload\n"
+                "    steps = list(payload['required_steps'])\n"
+                "    arm = 'bare'\n"
+                "if payload['domains'] == ['bio-med'] and arm == 'guided':\n"
                 "    steps.reverse()\n"
-                "print(json.dumps({'steps': [{'id': step, 'fixture': True} for step in steps]}))\n",
+                "sys.stdout.buffer.write(json.dumps({'steps': [{'id': step, 'arm': arm} for step in steps]}).encode('utf-8'))\n",
                 encoding="utf-8",
             )
             output = root / "report.json"
@@ -168,11 +173,13 @@ class ShapingPlanningTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             report = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual((report["runner"], report["suite"]), ("custom", "shaping"))
-            self.assertEqual([trial["case"] for trial in report["trials"]], [case["id"] for case in CASES])
-            for trial, case in zip(report["trials"], CASES):
-                self.assertEqual(trial["rubric"], case["rubric"])
-                self.assertEqual(trial["preparation_cli_calls"], 1)
-                if case["id"] == "observational_association":
+            expected_pairs = [(case["id"], arm) for case in CASES for arm in ("bare", "guided")]
+            self.assertEqual([(t["case"], t["arm"]) for t in report["trials"]], expected_pairs)
+            case_by_id = {c["id"]: c for c in CASES}
+            for trial in report["trials"]:
+                self.assertEqual(trial["rubric"], case_by_id[trial["case"]]["rubric"])
+                self.assertEqual(trial["preparation_cli_calls"], 1 if trial["arm"] == "guided" else 0)
+                if trial["case"] == "observational_association" and trial["arm"] == "guided":
                     self.assertIn("four shaping sections in order", trial["parse_error"])
                 else:
                     self.assertIsNone(trial["parse_error"])
