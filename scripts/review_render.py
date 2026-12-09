@@ -50,21 +50,74 @@ def render(node, delivery_id, records):
         table(lines, "Venue recommendations", ["Profile", "ID", "Basis", "Source", "Anchor", "Change", "Tradeoff"],
               [(p["id"], item["id"], item["basis"], item.get("source_id"), item["anchor"], item["change"],
                 item["tradeoff"]) for p in venue["profiles"] for item in p["recommendations"]])
+    exemplars = records.get("exemplar_ladder")
+    if exemplars:
+        table(lines, "Exemplar ladder", ["ID", "Identity", "Access", "L0", "Skim path", "Practices to borrow"],
+              [(row["id"], row["identity"], row["access"], row.get("l0") or "",
+                " -> ".join(row.get("skim_path") or []),
+                "; ".join(f"{p['practice']} ({p['scope']})" for p in row.get("practices_to_borrow") or []))
+               for row in exemplars["exemplars"]])
     unit_plan = records.get("unit_plan")
     if unit_plan:
-        table(lines, "Unit plan", ["Architecture option", "Order", "Unit ID", "Title"],
-              [(option, plan["order"], unit["id"], unit["title"])
-               for option, plan in unit_plan["plans"].items() for unit in plan["units"]])
+        has_msg = any(u.get("message") or u.get("length_budget") is not None
+                      for p in unit_plan["plans"].values() for u in p["units"])
+        if has_msg:
+            table(lines, "Unit plan", ["Architecture option", "Order", "Unit ID", "Title", "Message", "Length budget"],
+                  [(option, plan["order"], unit["id"], unit["title"],
+                    unit.get("message") or "", unit.get("length_budget") if unit.get("length_budget") is not None else "")
+                   for option, plan in unit_plan["plans"].items() for unit in plan["units"]])
+        else:
+            table(lines, "Unit plan", ["Architecture option", "Order", "Unit ID", "Title"],
+                  [(option, plan["order"], unit["id"], unit["title"])
+                   for option, plan in unit_plan["plans"].items() for unit in plan["units"]])
+    wb = records.get("whiteboard")
+    if wb:
+        res_items = [r["statement"] if isinstance(r, dict) else str(r) for r in wb.get("main_results", [])]
+        disp_items = [d["id"] if isinstance(d, dict) else str(d) for d in wb.get("displays", [])]
+        table(lines, "Whiteboard (L1)", ["L0", "Central concept", "Main results", "Displays"],
+              [(wb["l0"], wb["central_concept"], "; ".join(res_items), ", ".join(disp_items))])
+    budget = records.get("attention_budget")
+    if budget:
+        table(lines, "Attention budget", ["Unit", "Role", "Share", "Page limit"],
+              [(row["unit_id"], row["role"], f"{float(row['share']):.0%}", budget["page_limit"])
+               for row in budget["units"]])
     figures = records.get("figure_plan")
     if figures:
-        table(lines, "Figure and table plan", ["ID", "Kind", "Placement", "Claims", "Message", "Comparison",
-                                               "Caption", "Source"],
-              [(item["id"], item["kind"], item["placement"], ", ".join(item["claim_ids"]), item["message"],
-                item["comparison"], item["caption_requirements"], item["source"]) for item in figures["items"]])
+        extended_fig = any(item.get("role") or item.get("size") or item.get("style_key") for item in figures["items"])
+        if extended_fig:
+            table(lines, "Figure and table plan",
+                  ["ID", "Kind", "Role", "Size", "Placement", "Style", "Claims", "Message", "Comparison", "Caption", "Source"],
+                  [(item["id"], item["kind"], item.get("role") or "", item.get("size") or "", item["placement"],
+                    item.get("style_key") or "", ", ".join(item["claim_ids"]), item["message"],
+                    item["comparison"], item["caption_requirements"], item["source"]) for item in figures["items"]])
+        else:
+            table(lines, "Figure and table plan", ["ID", "Kind", "Placement", "Claims", "Message", "Comparison",
+                                                   "Caption", "Source"],
+                  [(item["id"], item["kind"], item["placement"], ", ".join(item["claim_ids"]), item["message"],
+                    item["comparison"], item["caption_requirements"], item["source"]) for item in figures["items"]])
     notation = records.get("notation_ledger")
     if notation:
         table(lines, "Notation ledger", ["Symbol", "Meaning", "Scope", "First definition"],
               [(item["symbol"], item["meaning"], item["scope"], item["first_defined_in"]) for item in notation["entries"]])
+        if notation.get("terms"):
+            table(lines, "Prose terms", ["Term", "Plain definition", "First defined in", "Avoid synonyms", "Internal"],
+                  [(t["term"], t["plain_definition"], t["first_defined_in"],
+                    ", ".join(t.get("avoid_synonyms") or []), "yes" if t.get("internal") else "")
+                   for t in notation["terms"]])
+    tledger = records.get("term_ledger")
+    if tledger:
+        table(lines, "Term ledger", ["Term", "Plain definition", "First defined in", "Avoid synonyms", "Internal"],
+              [(t["term"], t["plain_definition"], t["first_defined_in"],
+                ", ".join(t.get("avoid_synonyms") or []), "yes" if t.get("internal") else "")
+               for t in tledger["terms"]])
+    sec_plan = records.get("section_plan")
+    if sec_plan:
+        table(lines, f"Section plan ({sec_plan['unit_id']})",
+              ["Block", "Function", "Lead sentence", "Carriers", "Displays", "Budget"],
+              [(b["id"], b["function"], b["lead_sentence"],
+                ", ".join(f"{e['carrier']}:{e['ref']}" for e in b.get("evidence_refs", [])),
+                ", ".join(b.get("display_refs", [])), b["length_budget"])
+               for b in sec_plan["blocks"]])
     gaps = records.get("strengthening_plan", {}).get("gaps", [])
     options = records.get("mainline_options", {}).get("options", [])
     rows, criteria = [], []
@@ -80,8 +133,24 @@ def render(node, delivery_id, records):
     if rows:
         table(lines, "Manuscript options",
               ["Option", "Contribution", "Venue", "Draft", "Submission", "Gaps", "Tradeoffs"], rows)
+    ladder_rows = [(o["id"], o.get("l0") or "", o.get("central_concept") or "")
+                   for o in options if o.get("l0") or o.get("central_concept")]
+    if ladder_rows:
+        table(lines, "L0 claims and central concepts", ["Option", "L0 claim", "Central concept"], ladder_rows)
+    exported_rows = [(o["id"], e["id"], e["name"], e["claim_id"], e["established_in"], e["statement"])
+                     for o in options for e in (o.get("exported_results") or [])]
+    if exported_rows:
+        table(lines, "Exported results", ["Option", "ID", "Name", "Claim", "Established in", "Statement"], exported_rows)
     if criteria:
         table(lines, "Assessments", ["Option", "Dimension", "Status", "Basis", "Next"], criteria)
+    comp_fail = records.get("compression_failures")
+    if comp_fail:
+        table(lines, "Compression failures", ["ID", "Target", "Suspected cause", "Reopen stage"],
+              [(f["id"], f["target"], f["suspected_cause"], f["reopen_stage"]) for f in comp_fail["failures"]])
+    prefs = records.get("author_preferences")
+    if prefs:
+        table(lines, "Author preferences", ["ID", "Category", "Rule", "Message ref"],
+              [(r["id"], r["category"], r["rule"], r["message_ref"]) for r in prefs["rules"]])
     blockers = [(row["id"], ", ".join(row["claim_ids"]), row.get("gate", "claim"), row["gap"], row["decision"])
                 for row in gaps if row["kind"] == "blocker" and row["status"] != "resolved"]
     if blockers:

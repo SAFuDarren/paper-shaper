@@ -2,9 +2,13 @@
 
 from planning_records import ASSESSMENT_CRITERIA, READINESS_CATEGORIES, REVIEW_ROLES
 
-ROLES = ("research_map", "value_analysis", "prior_comparisons", "venue_review", "mainline_options",
-         "strengthening_plan", "unit_plan", "figure_plan", "notation_ledger", "mock_review",
-         "readiness_checklist", "audit", "audit_existing", "rebuttal", "rebuttal_existing")
+ROLES = (
+    "research_map", "value_analysis", "prior_comparisons", "venue_review", "exemplar_ladder",
+    "mainline_options", "strengthening_plan", "unit_plan", "whiteboard", "attention_budget",
+    "figure_plan", "notation_ledger", "term_ledger", "section_plan",
+    "compression_failures", "author_preferences",
+    "mock_review", "readiness_checklist", "audit", "audit_existing", "rebuttal", "rebuttal_existing",
+)
 
 
 def blanks(fields):
@@ -34,8 +38,19 @@ def skeleton(role, hashes, focus=None, architecture_ids=()):
                 "id": None, "scope": blanks("venue year track submission_type"), "sources": [],
                 "recommendations": [blanks("id anchor section change rationale tradeoff basis")],
             }]}
+    if role == "exemplar_ladder":
+        return {**research, "exemplars": [{
+            **blanks("id identity source_version access l0"),
+            "displays": [blanks("id kind message")],
+            "lead_sentences": [blanks("section function text")],
+            "carrier_division": blanks("figures tables prose"),
+            "restraint_counts": blanks("main_theorems main_displays floats_per_page para_lines_median"),
+            "skim_path": [],
+            "practices_to_borrow": [blanks("practice scope")],
+        }]}
     if role == "mainline_options":
-        option = {**blanks("id question contribution central_claim emphasis tradeoffs assertion"),
+        option = {**blanks("id question contribution central_claim emphasis tradeoffs assertion l0 central_concept"),
+                  "exported_results": [],
                   "focus_ids": [row["id"] for row in focus["selected"]] if focus else [],
                   "claim_ids": [], "steps": [], "baseline_sources": [mapped_source], "open_items": [],
                   "narrative": {**blanks("opening reader_payoff tradeoff"), "reader_path": [
@@ -53,13 +68,37 @@ def skeleton(role, hashes, focus=None, architecture_ids=()):
             "check": blanks("action input baseline stop positive negative claim_narrowing"),
         }], "ranked_ids": []}
     if role == "unit_plan":
-        return {"plans": {key: {"units": [blanks("id title")], "order": None}
+        return {"plans": {key: {"units": [blanks("id title message length_budget")], "order": None}
                           for key in architecture_ids or ("<architecture-option-id>",)}}
+    if role == "whiteboard":
+        return {**research, **blanks("l0 central_concept"), "main_results": [], "displays": []}
+    if role == "attention_budget":
+        return {**research, "page_limit": None, "units": [blanks("unit_id role share")]}
     if role == "figure_plan":
-        return {**research, "items": [{**blanks("id kind placement message comparison caption_requirements source"),
-                                       "claim_ids": []}]}
+        return {**research, "items": [{
+            **blanks("id kind role claim_role placement size style_key message comparison caption_requirements source"),
+            "claim_ids": [], "panels": [], "axes": [], "table_spec": None,
+        }]}
     if role == "notation_ledger":
-        return {**research, "entries": [blanks("symbol meaning scope first_defined_in")]}
+        return {**research, "entries": [blanks("symbol meaning scope first_defined_in")],
+                "terms": [], "internal_patterns": []}
+    if role == "term_ledger":
+        return {**research, "terms": [{
+            **blanks("term plain_definition first_defined_in"),
+            "avoid_synonyms": [], "internal": False,
+        }], "internal_patterns": []}
+    if role == "section_plan":
+        return {**research, **blanks("unit_id section_message"), "blocks": [{
+            **blanks("id function lead_sentence opens_question length_budget"),
+            "support": [], "evidence_refs": [blanks("claim_id carrier ref numeric_items")], "display_refs": [],
+        }]}
+    if role == "compression_failures":
+        return {**research, "failures": [blanks("id target suspected_cause reopen_stage")]}
+    if role == "author_preferences":
+        return {"version": "1", "rules": [{
+            **blanks("id category rule message_ref pattern prefer"),
+            "avoid": [], "confirmed": True,
+        }]}
     if role == "mock_review":
         return {**research, "target_context": None, "decisive_questions": [], "roles": {
             name: {"verdict_summary": None, "findings": [
