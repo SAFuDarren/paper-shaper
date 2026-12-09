@@ -146,9 +146,17 @@ def propose_preferences_from_quote(quote, message_ref):
     return rules
 
 
-def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_reason=None, review_cadence=None):
+def init(work, project_root, author_voice=None, ladder_v2=None, intro_order_reason=None, review_cadence=None,
+         legacy_v1=False, seed=None):
+    """Create a work directory. New directories use the ladder contract and compact cadence (#80)."""
     if not Path(project_root).is_dir():
         raise WorkflowError("project root must be an existing directory")
+    if legacy_v1 and ladder_v2:
+        raise WorkflowError("--legacy-v1 and --ladder-v2 contradict each other")
+    ladder_v2 = not legacy_v1
+    if review_cadence is None and legacy_v1:
+        review_cadence = "strict"
+    seed_row = seed_material(project_root, seed) if seed else None
     work.mkdir(parents=True, exist_ok=True)
     with locked(work):
         if (work / "workflow-state.json").exists():
@@ -171,6 +179,10 @@ def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_rea
             raise WorkflowError("cadence must be strict or compact")
         if review_cadence == "compact":
             state["cadence"] = "compact"
+        if seed_row:
+            r01 = next(n for n in state["nodes"] if n["id"] == "R01")
+            r01["context_materials"].append(seed_row)
+            r01["inputs"].append({"path": seed_row["path"], "sha256": seed_row["sha256"]})
         write(work / "workflow-state.json", state)
     out = {"created": str(work / "workflow-state.json"), "mode": "plan_only"}
     if author_voice:
@@ -178,7 +190,26 @@ def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_rea
     if ladder_v2:
         out["ladder_contract"] = "2"
     out["cadence"] = review_cadence
+    if seed_row:
+        out["seed"] = seed_row["path"]
     return out
+
+
+def seed_material(project_root, seed):
+    """Register an agreed discussion note as required R01 context (#80)."""
+    root = Path(project_root).resolve()
+    path = Path(seed).expanduser()
+    path = path.resolve() if path.is_absolute() else (root / path).resolve()
+    try:
+        relative = path.relative_to(root).as_posix()
+    except ValueError:
+        raise WorkflowError("--seed must be a file inside the project root") from None
+    if not path.is_file():
+        raise WorkflowError("--seed must be an existing file")
+    lines = len(path.read_text(encoding="utf-8-sig").splitlines()) or 1
+    core.excerpt(path, 1, lines)
+    return {"id": "seed", "path": relative, "sha256": core.digest(path), "start": 1, "end": lines,
+            "required": True, "note": "agreed discussion before the workflow started"}
 
 
 def event(state, kind, node=None, **details):
@@ -2479,7 +2510,10 @@ def parser():
             s.add_argument("--author-voice", choices=["bounded_ai_draft", "author_drafts", "expression_support"],
                            help="default writing method for voice-sensitive units (abstract, intro, section leads)")
             s.add_argument("--ladder-v2", action="store_true",
-                           help="enable top-down ladder gates (displays-before-prose, body-before-intro, selfcheck binding)")
+                           help="accepted for compatibility; the ladder contract is the default for new directories")
+            s.add_argument("--legacy-v1", action="store_true",
+                           help="previous contract: no ladder gates or self-check binding, strict cadence")
+            s.add_argument("--seed", help="project-relative note from an agreed discussion, attached to R01")
             s.add_argument("--intro-order-reason", help="explicit author reason to write intro/abstract before body units")
             s.add_argument("--cadence", choices=list(cadence.CADENCES),
                            help="strict: one review per delivery; compact: four author checkpoints")
@@ -2643,7 +2677,7 @@ def main():
                       "artifact_templates": "start WORK --prepare writes drafts/<node>/result.json and every JSON starter with frozen hashes filled; to_fill lists what remains. template WORK --role ROLE [--out PATH] writes one starter",
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
-                      "planning_scope": "init [--author-voice ...] [--ladder-v2] runs full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
+                      "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
                       "cadence": "init --cadence compact groups author reviews into four checkpoints (R01-R02, R03-R05, every R06, every R07 with R08). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked recommended:true; review --delivery-id <checkpoint id> records one reply for all, with --select NODE.DECISION=OPTION, --node to revise one member, and --authorize-writing at the section-plan checkpoint. A choice that differs from the recommendation makes later deliveries stale. strict keeps one review per delivery",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
@@ -2684,7 +2718,8 @@ def main():
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve(),
                               author_voice=args.author_voice, ladder_v2=args.ladder_v2,
-                              intro_order_reason=args.intro_order_reason, review_cadence=args.cadence)
+                              intro_order_reason=args.intro_order_reason, review_cadence=args.cadence,
+                              legacy_v1=args.legacy_v1, seed=args.seed)
             elif args.command == "revise-draft":
                 terms_data = load(args.terms) if args.terms else None
                 passes_spec = load(args.passes) if args.passes else None

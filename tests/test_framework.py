@@ -22,7 +22,8 @@ class FrameworkCLI(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name).resolve()
         self.work = self.root / "paper"
-        self.cli("init", "--project-root", str(self.root))
+        # These tests cover the previous contract and one review per delivery.
+        self.cli("init", "--project-root", str(self.root), "--legacy-v1")
 
     def cli(self, command, *args, ok=True):
         result = subprocess.run([sys.executable, str(SCRIPT), command, str(self.work), *args],
@@ -197,7 +198,7 @@ class FrameworkCLI(unittest.TestCase):
 
     def test_submit_generates_and_binds_selfcheck_on_ladder_contract(self):
         self.work = self.root / "ladder-paper"
-        self.cli("init", "--project-root", str(self.root), "--ladder-v2")
+        self.cli("init", "--project-root", str(self.root), "--ladder-v2", "--cadence", "strict")
         for number in range(1, 5):
             self.assertEqual(self.cli("status")["current"], f"R{number:02d}")
             out = self.deliver()
