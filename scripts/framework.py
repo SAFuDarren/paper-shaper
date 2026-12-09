@@ -83,7 +83,65 @@ def locked(work):
         path.unlink(missing_ok=True)
 
 
-def init(work, project_root):
+VOICE_SENSITIVE_UNITS = {"abstract", "intro", "introduction", "leads", "section_leads"}
+
+
+def effective_author_voice(state):
+    return state.get("author_voice") or "bounded_ai_draft"
+
+
+def unit_default_method(unit, author_voice):
+    uid = (unit.get("id") or "").lower()
+    if (uid in VOICE_SENSITIVE_UNITS
+            or unit.get("role") in {"abstract", "introduction", "lead"}
+            or unit.get("voice_sensitive") is True):
+        return author_voice
+    return "bounded_ai_draft"
+
+
+def propose_preferences_from_quote(quote, message_ref):
+    """Distill candidate author_preferences rules from a revision reply."""
+    rules = []
+    if not core.nonempty(quote):
+        return rules
+    idx = 0
+    for m in re.finditer(r"(?:never\s+(?:write|use)|avoid|don't\s+use|do\s+not\s+use)\s+['\"]([^'\"]{2,80})['\"]", quote, re.I):
+        idx += 1
+        phrase = m.group(1).strip()
+        rules.append({
+            "id": f"pref_{hashlib.sha256((message_ref + phrase).encode('utf-8')).hexdigest()[:8]}",
+            "category": "banned_phrase",
+            "rule": f"Avoid phrase '{phrase}'",
+            "pattern": phrase,
+            "message_ref": message_ref,
+            "confirmed": False,
+        })
+    for m in re.finditer(r"(?:不要用|避免使用|禁止使用)[“\"'「]([^”\"'」]{2,60})[”\"'」]", quote):
+        idx += 1
+        phrase = m.group(1).strip()
+        rules.append({
+            "id": f"pref_{hashlib.sha256((message_ref + phrase).encode('utf-8')).hexdigest()[:8]}",
+            "category": "banned_phrase",
+            "rule": f"避免使用「{phrase}」",
+            "pattern": phrase,
+            "message_ref": message_ref,
+            "confirmed": False,
+        })
+    for m in re.finditer(r"use\s+['\"]([^'\"]{2,60})['\"]\s+instead\s+of\s+['\"]([^'\"]{2,60})['\"]", quote, re.I):
+        prefer, avoid = m.group(1).strip(), m.group(2).strip()
+        rules.append({
+            "id": f"pref_{hashlib.sha256((message_ref + prefer + avoid).encode('utf-8')).hexdigest()[:8]}",
+            "category": "terminology",
+            "rule": f"Use '{prefer}' instead of '{avoid}'",
+            "prefer": prefer,
+            "avoid": [avoid],
+            "message_ref": message_ref,
+            "confirmed": False,
+        })
+    return rules
+
+
+def init(work, project_root, author_voice=None):
     if not Path(project_root).is_dir():
         raise WorkflowError("project root must be an existing directory")
     work.mkdir(parents=True, exist_ok=True)
@@ -94,8 +152,13 @@ def init(work, project_root):
         state.update({"framework_version": "0.2", "order": "all_plans_first",
                       "extensions": {"bindings": {}, "extra_capabilities": {}}, "events": [],
                       "research_contract": "1", "value_contract": "1"})
+        if author_voice:
+            state["author_voice"] = author_voice
         write(work / "workflow-state.json", state)
-    return {"created": str(work / "workflow-state.json"), "mode": "plan_only"}
+    out = {"created": str(work / "workflow-state.json"), "mode": "plan_only"}
+    if author_voice:
+        out["author_voice"] = author_voice
+    return out
 
 
 def event(state, kind, node=None, **details):
@@ -833,7 +896,11 @@ def packet(state, work, max_chars=None, request=None):
         if node.get("bounded_edit"):
             result["bounded_edit"] = node["bounded_edit"]
         if stage == "R07":
-            result["writing_authority"] = state["writing_authority"][node["unit"]]
+            auth = dict(state["writing_authority"][node["unit"]])
+            if state.get("author_voice") or auth.get("method") == "author_drafts":
+                auth["author_voice"] = effective_author_voice(state)
+                auth["return_to_author"] = auth.get("method") == "author_drafts"
+            result["writing_authority"] = auth
     optional = []
     for material in node["context_materials"]:
         if request and material["id"] not in request["materials"]:
@@ -1452,14 +1519,19 @@ def mutate(state, work, args):
             raise WorkflowError("writing authority needs an approved architecture and declared unit")
         if any(n["status"] == "awaiting_review" for n in state["nodes"]):
             raise WorkflowError("finish current human review before changing execution mode")
+        if getattr(args, "author_voice", None):
+            state["author_voice"] = args.author_voice
         state["mode"] = "guided_writing"
         if state["writing_authority"] is None:
             state["writing_authority"] = {}
+        unit_obj = next(u for u in state["units"] if u["id"] == args.unit)
+        chosen_method = args.method or unit_default_method(unit_obj, effective_author_voice(state))
         state["writing_authority"][args.unit] = {"message_ref": args.message_ref, "user_quote": args.quote,
-                                                "scope": args.unit, "method": args.method}
+                                                "scope": args.unit, "method": chosen_method}
         get_node(state, "R07:" + args.unit, create=True)
         event(state, "writing_authority", "R07:" + args.unit, message_ref=args.message_ref)
-        return {"authorized_unit": args.unit, "method": args.method, "automatic_execution": False}
+        return {"authorized_unit": args.unit, "method": chosen_method,
+                "return_to_author": chosen_method == "author_drafts", "automatic_execution": False}
     nid = next_id(state)
     if nid is None:
         raise WorkflowError("workflow is complete for the current mode; no automatic drafting")
@@ -1619,6 +1691,8 @@ def mutate(state, work, args):
             rows.append({"role": a["role"], "path": destination.relative_to(work).as_posix(), "sha256": sha256})
         write(frozen / "result.json", result)
         rows.append({"role": "result_record", "path": (frozen / "result.json").relative_to(work).as_posix(), "sha256": core.digest(frozen / "result.json")})
+        if node["round"] == "R07" and (state.get("writing_authority") or {}).get(node["unit"], {}).get("method") == "author_drafts":
+            check["author_passage_hashes"] = {r["role"]: r["sha256"] for r in rows if r["role"] != "result_record"}
         node.update(status="awaiting_review", artifacts=rows, choices=result["choices"],
                     result_summary=result["summary"], self_check=check,
                     blocking_issues=result["blocking_issues"], open_items=result["open_items"])
@@ -1636,12 +1710,42 @@ def mutate(state, work, args):
         if args.delivery_id != core.snapshot(state, nid):
             raise WorkflowError("delivery ID does not match the awaiting-review delivery; confirm the intended version")
         if args.decision == "revise":
+            proposed = []
+            if getattr(args, "preferences_file", None):
+                pref_doc = load(args.preferences_file)
+                planning_records.author_preferences(pref_doc)
+                proposed.extend(pref_doc["rules"])
+            else:
+                proposed.extend(propose_preferences_from_quote(args.quote, args.message_ref))
+            confirmed_now = []
+            if proposed:
+                if getattr(args, "confirm_preferences", False):
+                    existing = state.setdefault("author_preferences", [])
+                    existing_ids = {r["id"] for r in existing}
+                    for r in proposed:
+                        r_conf = {**r, "confirmed": True}
+                        if r_conf["id"] not in existing_ids:
+                            existing.append(r_conf)
+                            existing_ids.add(r_conf["id"])
+                            confirmed_now.append(r_conf)
+                else:
+                    pending = state.setdefault("pending_preferences", [])
+                    pending_ids = {r["id"] for r in pending}
+                    for r in proposed:
+                        if r["id"] not in pending_ids:
+                            pending.append(r)
+                            pending_ids.add(r["id"])
             node["history"].append({"event": "revision_requested", "message_ref": args.message_ref,
                                     "user_quote": args.quote, "delivery_id": args.delivery_id,
                                     "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
             node["status"] = "revision_requested"
             event(state, "revise", nid, message_ref=args.message_ref, delivery_id=args.delivery_id)
-            return {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
+            out = {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
+            if proposed and not confirmed_now:
+                out["proposed_preferences"] = proposed
+            if confirmed_now:
+                out["confirmed_preferences"] = confirmed_now
+            return out
         if node["blocking_issues"]:
             raise WorkflowError("resolve blockers or explicitly revise the delivery scope before approval")
         if node["round"] == "R04":
@@ -1667,6 +1771,22 @@ def mutate(state, work, args):
                     state["mode"], state["writing_authority"] = "plan_only", None
             for unit in state["units"]:
                 get_node(state, "R06:" + unit["id"], create=True)
+        confirmed_prefs = []
+        if getattr(args, "confirm_preferences", False) or getattr(args, "preferences_file", None):
+            to_confirm = list(state.pop("pending_preferences", [])) if getattr(args, "confirm_preferences", False) else []
+            if getattr(args, "preferences_file", None):
+                pref_doc = load(args.preferences_file)
+                planning_records.author_preferences(pref_doc)
+                to_confirm.extend(pref_doc["rules"])
+            if to_confirm:
+                existing = state.setdefault("author_preferences", [])
+                existing_ids = {r["id"] for r in existing}
+                for r in to_confirm:
+                    r_conf = {**r, "confirmed": True}
+                    if r_conf["id"] not in existing_ids:
+                        existing.append(r_conf)
+                        existing_ids.add(r_conf["id"])
+                        confirmed_prefs.append(r_conf)
         node["decision_summary"] = json.dumps(chosen, ensure_ascii=False, sort_keys=True)
         node["status"] = "approved"
         node["approval"] = {"actor": "user", "message_ref": args.message_ref, "user_quote": args.quote,
@@ -1675,8 +1795,11 @@ def mutate(state, work, args):
         event(state, "approved", nid, message_ref=args.message_ref, selection=chosen,
               delivery_id=args.delivery_id)
         ensure(state, work)
-        return {"approved": nid, "delivery_id": args.delivery_id, "selection": chosen, "next": route(state, work),
-                "note": "Record consistency only; actual human authorization must exist."}
+        out = {"approved": nid, "delivery_id": args.delivery_id, "selection": chosen, "next": route(state, work),
+               "note": "Record consistency only; actual human authorization must exist."}
+        if confirmed_prefs:
+            out["confirmed_preferences"] = confirmed_prefs
+        return out
     raise WorkflowError("unknown mutation")
 
 
@@ -1757,6 +1880,8 @@ def parser():
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
+            s.add_argument("--author-voice", choices=["bounded_ai_draft", "author_drafts", "expression_support"],
+                           help="default writing method for voice-sensitive units (abstract, intro, section leads)")
         if name == "start":
             s.add_argument("--max-chars", type=int, default=8000)
             s.add_argument("--edit-spec", type=Path)
@@ -1832,13 +1957,17 @@ def parser():
             s.add_argument("--decision", choices=["approve", "revise"], required=True)
             s.add_argument("--delivery-id", help="required identifier from the delivery shown to the author")
             s.add_argument("--selection-file", type=Path)
+            s.add_argument("--preferences-file", type=Path, help="optional author_preferences JSON to propose or confirm")
+            s.add_argument("--confirm-preferences", action="store_true", help="confirm pending/supplied author preferences")
         if name == "reopen":
             s.add_argument("--node", required=True)
             s.add_argument("--reason", required=True)
             s.add_argument("--adopt-value-focus", action="store_true")
         if name == "authorize":
             s.add_argument("--unit", required=True)
-            s.add_argument("--method", choices=["author_drafts", "expression_support", "bounded_ai_draft"], required=True)
+            s.add_argument("--method", choices=["author_drafts", "expression_support", "bounded_ai_draft"])
+            s.add_argument("--author-voice", choices=["bounded_ai_draft", "author_drafts", "expression_support"],
+                           help="update project author_voice setting for voice-sensitive units")
         if name == "bind":
             s.add_argument("--capability", required=True)
             s.add_argument("--entry", help="explicit path to the selected skill's SKILL.md")
@@ -1926,7 +2055,7 @@ def main():
                 raise WorkflowError(args.command + " requires a WORK directory (or --stateless for discover)")
             work = args.work.expanduser().resolve()
             if args.command == "init":
-                result = init(work, args.project_root.expanduser().resolve())
+                result = init(work, args.project_root.expanduser().resolve(), author_voice=args.author_voice)
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)
             elif args.command == "audit-rebuttal" and args.existing:
