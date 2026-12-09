@@ -20,7 +20,7 @@ PaperShaper 是一个面向跨学科研究者的 Agent Skill 与零依赖 Python
 | **忽视学科与期刊差异** | 不管学科和期刊档位，套用同一种通用写法。 | 按需正交加载 **5 大学科透镜 × 6 种贡献方法 × 6 类出版物评价范式**，对齐编辑初筛与硬核专家视角。 |
 | **越权乱改未授权段落** | 润色或改稿时顺手改坏已定公式、前提或未授权段落。 | 用 `check-edit` 锁定修改行范围与锚点标记，并在交付时核对 PDF 与源码快照字节一致。 |
 | **上下文膨胀失控** | 每轮塞进大段规范提示词，挤占正文与证据空间。 | 常驻入口 `SKILL.md` 严控在 **3 KB 以内**（≤ 3,200 字符），按需加载当前任务原则与选定片段（默认 8,000 字符上限）。 |
-| **AI 替作者做科学决定** | 自动选定“最炫卖点”直接开写全文。 | 默认规划模式，强制作者显式拍板（`value_focus`、`delivery_id`），写作须逐单元授权。 |
+| **AI 替作者做科学决定** | 自动选定“最炫卖点”直接开写全文。 | 默认规划模式，作者在四个决策点显式拍板（含 `value_focus`），写作须作者授权。 |
 
 ---
 
@@ -118,7 +118,7 @@ python3 tests/benchmark_draft_quality.py
 | **1 · 单项规划提问** | 零配置咨询单一问题（选刊、贡献、叙事、成果取舍、补强、写作、图表、审稿回复）。 | `plan-task --task TASK --goal 问题 [--domain ...] [--contribution ...] [--venue-type ...]` |
 | **2 · 无状态四步策展** | 把一批新成果快速理顺为成果分工、补强权衡、2 套叙事弧与投稿梯队，交作者决策。 | `plan-task --task shaping --goal 问题 [...]` |
 | **3 · 已有 LaTeX 审校与回复** | 核对主张/数值/运行记录/引用，扫多文件 `\input`/`.bib`/双盲/符号/编译日志，锁局部改动并核对 Rebuttal。 | `audit 目录 --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`、`check-edit`、`audit --previous`、`audit-rebuttal --existing` |
-| **4 · 完整 R01–R08 协同成稿** | 严肃投稿或多人协作：版本冻结、作者显式 `value_focus`、逐单元写作授权、`template` / `validate` / `render`、`reopen` 与跨机 `relocate`。 | `init`、`packet`、`start`、`form`、`template`、`validate`、`submit`、`render`、`review`、`authorize`、`discover`/`bind`/`request` |
+| **4 · 完整 R01–R08 协同成稿** | 版本冻结、作者在四个决策点拍板、授权后写作。agent 跟着 `next_steps` 走：`start --prepare` 填好已知哈希，`submit --render` 自检并返回作者视图。 | `init`、`status`、`start --prepare`、`submit --render`、`review`、`authorize`（其余见 `help --advanced`） |
 
 完整 R01–R08 操作步骤、外接专业 skill 绑定（`discover`/`bind`/`request`）、`--edit-spec` 与跨目录迁移 `relocate` 见[协同工作流指南](docs/workflow.zh-CN.md)；稿件审计与回复格式见[稿件审计契约](references/manuscript-audit.md)。
 

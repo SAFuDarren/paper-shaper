@@ -78,5 +78,21 @@ class InitDefaultsTest(unittest.TestCase):
         self.assertIn("existing file", missing["error"])
 
 
+class HelpTiersTest(unittest.TestCase):
+    def run_help(self, *args):
+        proc = subprocess.run([sys.executable, str(SCRIPT), "help", *args],
+                              text=True, encoding="utf-8", capture_output=True, check=True)
+        return json.loads(proc.stdout)
+
+    def test_help_shows_core_commands_and_advanced_lists_everything(self):
+        core = self.run_help()
+        self.assertEqual(set(core["core_commands"]), {"plan-task", "init", "status", "start", "submit", "review",
+                                                      "authorize", "revise-draft", "audit"})
+        self.assertNotIn("relocate", json.dumps(core))
+        advanced = self.run_help("--advanced")
+        for command in ("relocate", "retire-input", "detach", "bind", "discover", "selfcheck", "plan-task"):
+            self.assertIn(command, advanced["commands"])
+
+
 if __name__ == "__main__":
     unittest.main()

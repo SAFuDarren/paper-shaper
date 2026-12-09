@@ -105,21 +105,18 @@ python3 scripts/framework.py bind ./paper-work \
 ```sh
 python3 scripts/framework.py doctor
 python3 scripts/framework.py init ./paper-work --project-root .
-python3 scripts/framework.py status ./paper-work
-python3 scripts/framework.py packet ./paper-work
-python3 scripts/framework.py start ./paper-work
-python3 scripts/framework.py form ./paper-work
+python3 scripts/framework.py start ./paper-work --prepare
 ```
 
-可用 `template ./paper-work --role ROLE --out drafts/ROLE.json` 生成已预填当前冻结哈希与 `author_focus` 的 JSON 骨架；补全未知项后，依次做只读预检、冻结提交与 Markdown 复核表渲染：
+每次返回都带 `next_steps`：按顺序可直接运行的命令，只需替换列出的占位符（作者原话、消息引用或文件路径）。`start --prepare` 生成 `drafts/<节点>/`，其中的 `result.json` 和各 JSON 骨架已填好冻结哈希与 ID，`to_fill` 列出剩余内容。补完后运行：
 
 ```sh
-python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py render ./paper-work
+python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R01/result.json --render
 ```
 
-收到作者针对该版本的明确回复后，用 `review --delivery-id ... --decision approve|revise --message-ref ... --quote ...` 记录。多选项选择与 R02 `value_focus`（即使仅有一项推荐）均须传 `--selection-file`，如 `{"value_focus":{"selected":["V1"],"reason":"你的理由"}}`。完整参数见 `python3 scripts/framework.py help`。
+`submit` 先做与 `validate` 相同的预检，用同一交付中的草稿补全空的 `research_map_sha256`、`manuscript_sha256`，按契约生成并绑定自检报告，`--render` 直接返回作者视图。
+
+新工作目录默认用阶梯契约和**紧凑节奏**：作者只在四个决策点回复（立项与焦点；成稿方案与骨架；章节规划与写作授权；成稿终审）。在一个决策点内，若前一交付的每个选择只有一个选项或有一个标为 `"recommended": true` 的推荐项，agent 可以接着做下一项。把 `render` 的作者视图给作者看，再用 `review --delivery-id <决策点 ID> --decision approve|revise --message-ref ... --quote ...` 一次记录。选项用 `--select 决策=选项`（或 `节点.决策=选项`），R02 重点用 `--focus ID[,ID] [--focus-reason ...]`，作者规则用 `--prefer`，在章节规划决策点可加 `--authorize-writing` 一并记录写作授权。作者选了非推荐项时，据此做的后续交付会被标为过期重做。`init --cadence strict` 保留逐项审批，`--legacy-v1` 保留旧契约。`help` 列核心命令，`help --advanced` 列全部。
 
 ## 复杂项目理解与小上下文控制
 

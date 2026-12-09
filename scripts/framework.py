@@ -2446,10 +2446,12 @@ def render_checkpoint(state, work, pending):
     ids = [n["id"] for n in pending]
     index = cadence.group_index(ids[0])
     did = group_delivery_id(state, ids)
-    parts = [f"# Checkpoint {index + 1}: {cadence.title(index)}", "",
-             "One reply covers every delivery below.", "", f"Checkpoint delivery: {did}", ""]
+    parts = [f"# 决策点 {index + 1}/{len(cadence.GROUPS)}：{cadence.title(index)}", "",
+             "One reply covers every part below.", ""]
     for n in pending:
         parts.append(render_review(state, work, n["id"], delivery_id=did))
+    parts.extend(("---", "", f"<sub>{review_render.AGENT_FOOTER}: checkpoint delivery `{did}`, "
+                  f"members {', '.join('`' + i + '`' for i in ids)}</sub>", ""))
     return "\n".join(parts)
 
 
@@ -2485,7 +2487,10 @@ def render_review(state, work, wanted, delivery_id=None):
         if role in names and (role != "section_plan" or Path(record["path"]).suffix.lower() == ".json")
     }
     delivery_id = delivery_id or (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
-    return review_render.render(node, delivery_id, records)
+    stage = STAGES[node["round"]]
+    unit = next((u for u in state["units"] if u["id"] == node.get("unit")), None)
+    title = stage["title"] + (f"：{unit['title']}" if unit else "")
+    return review_render.render(node, delivery_id, records, title=title, decision=stage["human_review"])
 
 
 def workflow_next_steps(work, command, result, result_path=None):
@@ -2499,12 +2504,27 @@ def workflow_next_steps(work, command, result, result_path=None):
         return []
 
 
+CORE_COMMANDS = {
+    "plan-task": "focused principles or a light shaping discussion, without creating a workflow",
+    "init": "create a work directory for the full paper workflow (--seed carries an agreed discussion)",
+    "status": "where the workflow stands, with next_steps to run",
+    "start": "start the current task; --prepare writes its draft folder",
+    "submit": "self-check and freeze a delivery for the author; --render returns the author view",
+    "review": "record the author's reply to the delivery or checkpoint shown",
+    "authorize": "record the author's permission to write",
+    "revise-draft": "four-pass revision of an existing LaTeX draft",
+    "audit": "read-only checks of an existing draft (--existing --entry main.tex with --hygiene, --ladder, --wording)",
+}
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
+        if name == "help":
+            s.add_argument("--advanced", action="store_true", help="list every command and detailed contracts")
         if name == "init":
             s.add_argument("--project-root", type=Path, default=Path.cwd())
             s.add_argument("--author-voice", choices=["bounded_ai_draft", "author_drafts", "expression_support"],
@@ -2669,6 +2689,11 @@ def main():
             raise WorkflowError("Python 3.9 or newer is required; run doctor with the intended interpreter")
         if args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
+        elif args.command == "help" and not args.advanced:
+            result = {"core_commands": CORE_COMMANDS,
+                      "start_here": "Run status WORK (or init WORK --project-root PROJECT) and follow next_steps; "
+                                    "each step is a runnable command with only the author's reply or your file paths left to fill.",
+                      "more": "help --advanced lists every command and the detailed contracts"}
         elif args.command == "help":
             result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",

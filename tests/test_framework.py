@@ -1638,6 +1638,23 @@ class FrameworkCLI(unittest.TestCase):
                              text=True, encoding="utf-8", capture_output=True, check=True)
         return run.stdout
 
+    def test_author_view_keeps_internal_identifiers_in_the_agent_footer(self):
+        import re
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        delivered = self.deliver()
+        view = self.render()
+        author_part, footer = view.split("Agent reference (not for the author)")
+        # The fixture's own summary names its node; only the renderer's text is under test.
+        author_part = re.sub(r"Synthetic research fixture for R0\d", "", author_part)
+        self.assertTrue(author_part.startswith("# 成稿方案"))
+        self.assertIn("**Decision needed:**", author_part)
+        self.assertIsNone(re.search(r"\bR0[1-8]\b", author_part))
+        self.assertIsNone(re.search(r"[0-9a-f]{64}", author_part))
+        self.assertIn(delivered["delivery_id"], footer)
+        self.assertIn("`R04`", footer)
+
     def test_optional_multi_role_mock_review_is_validated_at_r03_and_r08(self):
         for _ in range(2):
             self.deliver()

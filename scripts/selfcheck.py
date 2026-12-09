@@ -386,13 +386,14 @@ def validate_delivery_selfcheck(report, *, expected_sha256=None):
     return True
 
 
-def render_summary(report):
+def render_summary(report, *, include_digest=True):
     """Render a compact one-screen Markdown summary of self-check status for author review."""
     status = "PASS" if report.get("passed") else "RESIDUALS RECORDED"
+    digest = f" (`{report.get('report_sha256', '')[:12]}`)" if include_digest else ""
     lines = [
         "## Self-check summary",
         "",
-        f"- **Status**: {status} (`{report.get('report_sha256', '')[:12]}`)",
+        f"- **Status**: {status}{digest}",
         f"- **Findings**: {report.get('total_findings', 0)} total, {report.get('blocking_count', 0)} blocking",
     ]
     if report.get("reopen_recommended"):
