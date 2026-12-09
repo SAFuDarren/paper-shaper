@@ -75,12 +75,13 @@
       "summary": "Reject attention budgets giving side or defensive units more share than central units."
     },
     "check:l1.section_share": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#58",
       "default": 1.5,
-      "summary": "Flag sections whose word/page share exceeds 1.5x their attention budget."
+      "summary": "Flag sections whose word/page share exceeds 1.5x their attention budget.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l1.carrier_assignment": {
       "status": "planned",
@@ -91,11 +92,12 @@
       "summary": "Refuse R06 blocks that route four or more numeric items to prose instead of a table."
     },
     "check:l1.duplicate_carrier": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L1",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Flag numbers repeated in prose that already appear in a table or caption."
+      "summary": "Flag numbers repeated in prose that already appear in a table or caption.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l1.drawer_honesty": {
       "status": "planned",
@@ -105,11 +107,12 @@
       "summary": "Refuse placements that move validity-essential premises out of main text."
     },
     "check:l2.informative_caption_lead": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Flag main-text float captions whose first sentence is not a short result statement."
+      "summary": "Flag main-text float captions whose first sentence is not a short result statement.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l2.cross_layer_consistency": {
       "status": "planned",
@@ -119,93 +122,105 @@
       "summary": "Check alignment across title, abstract, displays, theorems, and conclusion against L0."
     },
     "check:l2.early_skim_placement": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Check page positions of main claim, first main display, and main theorem against pages 1-2 and skim path."
+      "summary": "Check page positions of main claim, first main display, and main theorem against pages 1-2 and skim path.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l2.lead_chain": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Extract paragraph lead sentences per section for chain review."
+      "summary": "Extract paragraph lead sentences per section for chain review.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l2.result_para_lead": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Flag result paragraphs that open with a bare display reference instead of a conclusion."
+      "summary": "Flag result paragraphs that open with a bare display reference instead of a conclusion.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.paragraph_length": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 12,
-      "summary": "Flag paragraphs exceeding the configured rendered-line budget (EN/CJK)."
+      "summary": "Flag paragraphs exceeding the configured rendered-line budget (EN/CJK).",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.unanchored_prose_run": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Flag long prose runs with no visual anchor."
+      "summary": "Flag long prose runs with no visual anchor.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.numbers_in_prose": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 4,
-      "summary": "Flag prose paragraphs containing more than 4 non-label/non-year numbers."
+      "summary": "Flag prose paragraphs containing more than 4 non-label/non-year numbers.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.forward_refs": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Flag forward references to later sections outside roadmap contexts."
+      "summary": "Flag forward references to later sections outside roadmap contexts.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.distant_premise": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 2,
-      "summary": "Flag references to assumptions/definitions >2 pages (or >1 section without .aux) away."
+      "summary": "Flag references to assumptions/definitions >2 pages (or >1 section without .aux) away.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.new_symbols_per_section": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Measure new notation symbols introduced per section."
+      "summary": "Measure new notation symbols introduced per section.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.display_math_run": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 3,
-      "summary": "Flag runs of >3 consecutive display equations in main text with no intervening prose."
+      "summary": "Flag runs of >3 consecutive display equations in main text with no intervening prose.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.list_share": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 40,
-      "summary": "Flag main-text sections where >40% of words appear inside lists."
+      "summary": "Flag main-text sections where >40% of words appear inside lists.",
+      "resolver": "ladder_scan:scan"
     },
     "check:l3.list_causal": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Flag list items containing causal connectives that belong in prose."
+      "summary": "Flag list items containing causal connectives that belong in prose.",
+      "resolver": "ladder_scan:scan"
     },
     "check:lint.internal_ids": {
       "status": "planned",
@@ -269,7 +284,10 @@
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#59",
-      "default": {"en_words": 40, "cjk_chars": 80},
+      "default": {
+        "en_words": 40,
+        "cjk_chars": 80
+      },
       "summary": "Flag sentences exceeding configured EN word or CJK character limits."
     },
     "check:lint.old_before_new": {
@@ -302,55 +320,65 @@
       "summary": "Flag mixed Fig./Figure, Section casing, ref commands, and US/UK spelling."
     },
     "check:display.missing_caption": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Flag figure or table floats missing a caption."
+      "summary": "Flag figure or table floats missing a caption.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.numbering_order": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Flag floats whose numbering does not match first-reference order."
+      "summary": "Flag floats whose numbering does not match first-reference order.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.unreferenced_subfigures": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "layered_access",
       "owner_issue": "#58",
-      "summary": "Flag subfigure labels never referenced in the manuscript."
+      "summary": "Flag subfigure labels never referenced in the manuscript.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.sparse_single_panel": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#58",
-      "summary": "Flag single-panel figures with short captions as panel-merge candidates."
+      "summary": "Flag single-panel figures with short captions as panel-merge candidates.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.float_distance": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "summary": "Flag floats positioned far from their first text reference."
+      "summary": "Flag floats positioned far from their first text reference.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.caption_length": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 3,
-      "summary": "Flag main-text captions exceeding 3 sentences."
+      "summary": "Flag main-text captions exceeding 3 sentences.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.table_size": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
-      "default": {"rows": 8, "cols": 6},
-      "summary": "Flag main-text tables larger than 8 rows x 6 columns."
+      "default": {
+        "rows": 8,
+        "cols": 6
+      },
+      "summary": "Flag main-text tables larger than 8 rows x 6 columns.",
+      "resolver": "ladder_scan:scan"
     },
     "check:display.table_style": {
       "status": "planned",
@@ -403,28 +431,31 @@
       "summary": "Visual-check record verifying printed font legibility and colour-blind/greyscale-safe palettes."
     },
     "check:counter.short_para_run": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L3",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 3,
-      "summary": "Counter-check flagging runs of >=3 consecutive short (<=2 sentence) paragraphs."
+      "summary": "Counter-check flagging runs of >=3 consecutive short (<=2 sentence) paragraphs.",
+      "resolver": "ladder_scan:scan"
     },
     "check:counter.tiny_table": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "attention_and_trust",
       "owner_issue": "#58",
       "default": 4,
-      "summary": "Counter-check flagging tables holding fewer than 4 numeric values."
+      "summary": "Counter-check flagging tables holding fewer than 4 numeric values.",
+      "resolver": "ladder_scan:scan"
     },
     "check:counter.floats_per_page": {
-      "status": "planned",
+      "status": "implemented",
       "layer": "L2",
       "cost_quantity": "momentary_load",
       "owner_issue": "#58",
       "default": 3,
-      "summary": "Counter-check flagging pages with >3 floats (via .aux)."
+      "summary": "Counter-check flagging pages with >3 floats (via .aux).",
+      "resolver": "ladder_scan:scan"
     },
     "check:retelling.l0_chain": {
       "status": "planned",
