@@ -8,8 +8,9 @@ import edit_scope
 import planning_records
 import artifact_templates
 import selfcheck
+import venue_conventions
 import prepare as draft_prepare
-from workflow_base import WorkflowError, author_focus, choice_schema, frozen_artifacts, get_node, load, nodes, plans_from, required_outputs, value_choices, write
+from workflow_base import WorkflowError, author_focus, choice_schema, convention_values, frozen_artifacts, get_node, load, nodes, plans_from, required_outputs, value_choices, write
 from workflow_records import research_delivery
 from workflow_routing import ensure, next_id
 from workflow_packets import form, packet, selected_mainline_context
@@ -29,7 +30,7 @@ def _check_selfcheck_binding(state, node, check, by_role, *, bind=False):
 
 
 def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual_checks=None,
-                    retelling=None, severity="medium"):
+                    retelling=None, severity="medium", conventions=None):
     ladder_ctx = selected_mainline_context(state, work).get("selected_ladder") or {}
     comp_fail = None
     for art in node.get("artifacts", []):
@@ -48,6 +49,7 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         retelling=retelling,
         compression_failures=comp_fail,
         severity_threshold=severity,
+        conventions=convention_values(state, work, conventions),
     )
 
 
@@ -63,7 +65,8 @@ def run_selfcheck_cmd(state, work, args):
     retelling = load(args.retelling) if args.retelling else None
     report = build_selfcheck(state, work, node, Path(state["project_root"]),
                              [args.draft] if args.draft else [], aux=args.aux,
-                             visual_checks=visual_checks, retelling=retelling, severity=args.severity)
+                             visual_checks=visual_checks, retelling=retelling, severity=args.severity,
+                             conventions=load(args.conventions) if getattr(args, "conventions", None) else None)
     report["node"] = nid
     if args.out:
         dest = core.file_path(work, args.out)
@@ -323,3 +326,28 @@ def template_artifact(state, work, args):
             json.dump(content, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
     return content
+
+
+def needs_generated_conventions(state, node):
+    return node["round"] == "R03" and state.get("ladder_contract") == "2"
+
+
+def generate_conventions(state, work, node, result, manifest):
+    """Derive venue_conventions from this R03 delivery's observations and requirements (#90)."""
+    if any(a.get("role") == "venue_conventions" for a in result["artifacts"]):
+        raise WorkflowError("venue_conventions is derived by the controller at R03 submission; remove it from the "
+                            "result and record observations in exemplar_ladder or official `sets` in venue_review")
+    sources = {a["role"]: core.file_path(work, a["path"]) for a in result["artifacts"]
+               if a.get("role") in {"exemplar_ladder", "venue_review"}}
+    ladder = load(sources["exemplar_ladder"]) if "exemplar_ladder" in sources else None
+    review = load(sources["venue_review"]) if "venue_review" in sources else None
+    try:
+        record = venue_conventions.derive(ladder, review)
+    except ValueError as exc:
+        raise WorkflowError(str(exc)) from exc
+    rel = (draft_prepare.draft_dir(node["id"]) / "venue_conventions.json").as_posix()
+    write(core.file_path(work, rel), record)
+    result["artifacts"].append({"role": "venue_conventions", "path": rel})
+    write(manifest, result)
+    return {"path": rel, "values": venue_conventions.resolve(record),
+            "basis": {k: v["basis"] for k, v in record["conventions"].items()}}

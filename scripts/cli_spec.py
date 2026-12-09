@@ -69,6 +69,7 @@ def parser():
             s.add_argument("--wording", action="store_true", help="run read-only terminology, claim-wording, and style lint (advisory)")
             s.add_argument("--terms", type=Path, help="optional local terms JSON file for --wording")
             s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage or ladder Markdown view")
+            s.add_argument("--conventions", type=Path, help="venue_conventions JSON for drafts outside a workflow")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -86,6 +87,7 @@ def parser():
             s.add_argument("--passes", type=Path, help="optional JSON mapping skeleton/displays/paragraphs/sentences to pass files")
             s.add_argument("--out-dir", type=Path, help="optional directory to write revised draft and per-pass diffs")
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
+            s.add_argument("--conventions", type=Path, help="venue_conventions JSON (defaults apply otherwise)")
         if name == "request":
             s.add_argument("--capability", required=True)
             s.add_argument("--goal", required=True)
@@ -102,6 +104,7 @@ def parser():
             s.add_argument("--retelling", type=Path, help="JSON file of cold-reader retelling readings")
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--out", help="WORK-relative path to write the self-check report JSON")
+            s.add_argument("--conventions", type=Path, help="venue_conventions JSON overriding the frozen R03 record")
         if name == "attach":
             s.add_argument("--path", required=True)
             s.add_argument("--material-id", required=True)
@@ -176,6 +179,8 @@ def parser():
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help="repeatable for venue or shaping: " + ", ".join(planning_tasks.VENUE_TYPES))
+    scoped.add_argument("--conventions", type=Path,
+                        help="venue_conventions JSON to apply; with --venue-type only, archetype starting values")
     scoped.add_argument("--discover-skills", action="store_true",
                         help="attach lightweight pointers to installed specialist skills matching this task")
     scoped.add_argument("--skill-root", action="append", default=[],

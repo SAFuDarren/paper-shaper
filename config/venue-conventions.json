@@ -1,0 +1,166 @@
+{
+  "version": "1",
+  "resolution": [
+    "official",
+    "exemplars",
+    "archetype",
+    "default"
+  ],
+  "keys": {
+    "limitations": {
+      "label": "局限的写法",
+      "values": [
+        "section",
+        "discussion_paragraph",
+        "inline",
+        "checklist_item"
+      ],
+      "default": "discussion_paragraph",
+      "reason": "States claim-bounding limits once without a separate section when the venue sets no form."
+    },
+    "future_work": {
+      "label": "未来工作",
+      "values": [
+        "none",
+        "one_sentence",
+        "paragraph",
+        "list"
+      ],
+      "default": "one_sentence",
+      "reason": "Keeps extensions out of the main line; results already computed go to the reserve drawer."
+    },
+    "abstract_numbers": {
+      "label": "摘要中的数字",
+      "values": [
+        "none",
+        "one_or_two",
+        "several"
+      ],
+      "default": "one_or_two",
+      "reason": "Abstracts state results; one or two headline numbers keep them concrete without a number wall."
+    },
+    "abstract_shape": {
+      "label": "摘要结构",
+      "values": [
+        "context_first",
+        "results_first"
+      ],
+      "default": "context_first",
+      "reason": "Context, gap, contribution, evidence and implication suits most archival and conference abstracts."
+    },
+    "intro_shape": {
+      "label": "引言结构",
+      "values": [
+        "five_point_with_contributions",
+        "five_point",
+        "results_first"
+      ],
+      "default": "five_point_with_contributions",
+      "reason": "Problem, importance, difficulty, why unsolved, approach with limits, then a contribution list."
+    },
+    "related_work_position": {
+      "label": "相关工作位置",
+      "values": [
+        "early",
+        "late"
+      ],
+      "default": "late",
+      "reason": "Comparisons that depend on the technical content read better after it."
+    },
+    "section_titles": {
+      "label": "节标题",
+      "values": [
+        "informative",
+        "standard"
+      ],
+      "default": "informative",
+      "reason": "Titles that state the finding support skim reading where the venue allows them."
+    },
+    "citation_style": {
+      "label": "引用风格",
+      "values": [
+        "numeric",
+        "author_year"
+      ],
+      "default": "numeric",
+      "reason": "Decides whether a citation may serve as the subject of a sentence."
+    },
+    "paragraph_lines": {
+      "label": "段落长度",
+      "values": [
+        "short",
+        "medium",
+        "long"
+      ],
+      "default": "short",
+      "reason": "Rendered-line target and maximum per prose paragraph."
+    },
+    "informal_theorem_in_intro": {
+      "label": "引言中的非正式定理",
+      "values": [
+        "yes",
+        "no"
+      ],
+      "default": "yes",
+      "reason": "A labelled informal statement lets readers outside the subfield see the result early."
+    },
+    "figure1_teaser": {
+      "label": "首页图",
+      "values": [
+        "yes",
+        "no"
+      ],
+      "default": "yes",
+      "reason": "A first-page display carries the claim to skimming reviewers."
+    },
+    "voice": {
+      "label": "人称",
+      "values": [
+        "first_person_plural",
+        "impersonal"
+      ],
+      "default": "first_person_plural",
+      "reason": "Use the venue's prevailing voice consistently."
+    }
+  },
+  "effects": {
+    "citation_style": {
+      "author_year": {
+        "suppress": [
+          "check:lint.citation_subject"
+        ]
+      }
+    },
+    "paragraph_lines": {
+      "short": {
+        "thresholds": {
+          "lines_per_paragraph": 12
+        },
+        "targets": {
+          "paragraph_target_lines": 8
+        }
+      },
+      "medium": {
+        "thresholds": {
+          "lines_per_paragraph": 15
+        },
+        "targets": {
+          "paragraph_target_lines": 10
+        }
+      },
+      "long": {
+        "thresholds": {
+          "lines_per_paragraph": 20
+        },
+        "targets": {
+          "paragraph_target_lines": 14
+        }
+      }
+    }
+  },
+  "archetypes": {
+    "premier-conference": {
+      "limitations": "section"
+    }
+  }
+}

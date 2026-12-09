@@ -7,7 +7,8 @@ import latex_review
 import planning_records
 import ladder_scan
 import wording_lint
-from workflow_base import WorkflowError, get_node, load
+import venue_conventions
+from workflow_base import WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
 
 
@@ -70,6 +71,10 @@ def _workflow_notation_ledger(state, work):
 
 
 def audit_manuscript(state, work, args):
+    override = load(args.conventions) if getattr(args, "conventions", None) else None
+    if override is not None:
+        venue_conventions.validate(override)
+    values = convention_values(state, work, override) if state is not None else venue_conventions.resolve(override)
     if args.spec and args.entry:
         raise WorkflowError("use either --spec or --entry, not both")
     if args.max_pages is not None and not args.build_log:
@@ -112,12 +117,14 @@ def audit_manuscript(state, work, args):
             report["ladder"] = ladder_scan.scan(
                 work, [entry], aux_path=args.aux, build_log_path=args.build_log,
                 notation_ledger=ledger, all_findings=args.all_findings, files=files,
+                thresholds=venue_conventions.effects(values)["thresholds"] or None,
             )
         if args.wording:
             terms_data = load(args.terms) if args.terms else None
-            report["wording"] = wording_lint.lint(
+            report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
                 work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
-            )
+                thresholds=venue_conventions.effects(values)["thresholds"] or None,
+            ), values)
         return report
     spec = load(args.spec)
     roles = ("source_inventory", "research_map")
@@ -180,6 +187,7 @@ def audit_manuscript(state, work, args):
         report["ladder"] = ladder_scan.scan(
             scan_root, tex_paths, aux_path=args.aux, build_log_path=args.build_log,
             notation_ledger=ledger, all_findings=args.all_findings, files=files,
+            thresholds=venue_conventions.effects(values)["thresholds"] or None,
         )
     if args.wording:
         terms_data = load(args.terms) if args.terms else None
@@ -192,10 +200,11 @@ def audit_manuscript(state, work, args):
                 terms_data = _workflow_term_ledger(state, work)
             if ledger is None:
                 ledger = _workflow_notation_ledger(state, work)
-        report["wording"] = wording_lint.lint(
+        report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
             scan_root, tex_paths, terms=terms_data, notation_ledger=ledger,
             author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
-        )
+            thresholds=venue_conventions.effects(values)["thresholds"] or None,
+        ), values)
     if args.previous:
         manuscript_audit.compare(report, load(args.previous))
     return report

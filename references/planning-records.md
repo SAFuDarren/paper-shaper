@@ -54,6 +54,16 @@ Each profile has `id`, a `scope` object with `venue`, `year`, `track` and `submi
 
 A recommendation has `id`, `anchor` and a `claim_id` or `section`. Record the precise suggested `change`, `rationale` and `tradeoff` for readers or available space. `basis: "requirement"` needs a current official `source_id`. `basis: "exemplar"` needs a current exemplar. `basis: "reviewer"` names a `perspective`, such as significance, correctness, evidence quality or reader accessibility. Report the effect of a proposal on the argument, with the passage or result that would change. R04 can compare the venue profiles preserved in R03. Reopen R01 when a confirmed goal or constraint changes. Reopen R03 when venue requirements or principles change.
 
+### R03 venue conventions
+
+Some writing conventions differ by venue: how limitations are presented, how much future work is written, how many numbers the abstract carries, abstract and introduction shape, where related work goes, informative or standard section titles, citation style, paragraph length, an informal theorem in the introduction, a first-page figure and voice. Record what you see; the controller decides.
+
+- In `exemplar_ladder`, give each full-text exemplar optional `observations` with the values it uses (keys and values in `config/venue-conventions.json`). Abstract-only exemplars do not count.
+- In `venue_review`, a current official source may add `sets` with the values the venue requires.
+- Under the ladder contract, R03 submission derives `venue_conventions`: official requirement first, then the majority of observations, then an archetype starting value, then the default. Ties fall back to the default. Never write this record by hand; the render shows each value and its basis.
+
+Later packets carry the values that differ from the defaults and the writing targets. `audit`, `selfcheck`, `revise-draft` and `plan-task` accept `--conventions FILE` for drafts outside a workflow; `plan-task --venue-type` returns archetype starting values.
+
 ## R04 evidence-linked narratives
 
 用[叙事与成果取舍](evaluation-methods.md#2-把论证转成正文取舍)比较可行叙事弧。先在短名单写核心主张、承重证据、反驳性检查和旁支，按作用解释 `paper_plan.placements`，再核对标题到局限的读者路径。

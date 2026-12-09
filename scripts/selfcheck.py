@@ -9,6 +9,7 @@ import displays
 import ladder_scan as ls
 import wording_lint as wl
 import workflow_state as core
+import venue_conventions
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "config" / "reader-checks.json"
@@ -238,7 +239,7 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                notation_ledger=None, author_preferences=None, workflow_ids=None,
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
-               severity_threshold="medium", files=None):
+               severity_threshold="medium", files=None, conventions=None):
     """Run all applicable layer checks and produce a digest-bound self-check report."""
     all_findings = []
     ladder_rep = None
@@ -246,16 +247,19 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
     display_rep = None
     theorem_rep = None
 
+    effects = venue_conventions.effects(conventions) if conventions else {"thresholds": {}, "suppress": []}
     if tex_paths:
         ladder_rep = ls.scan(
             root, tex_paths, aux_path=aux_path, build_log_path=build_log_path,
             notation_ledger=notation_ledger, all_findings=True, files=files,
+            thresholds=effects["thresholds"] or None,
         )
         all_findings.extend(ladder_rep["findings"])
 
         wording_rep = wl.lint(
             root, tex_paths, terms=terms, notation_ledger=notation_ledger,
             author_preferences=author_preferences, workflow_ids=workflow_ids, files=files,
+            thresholds=effects["thresholds"] or None,
         )
         all_findings.extend(wording_rep["findings"])
 
@@ -274,6 +278,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
 
     if retelling is not None:
         all_findings.extend(retelling_findings(retelling, l0_claim=l0_claim))
+
+    all_findings = [f for f in all_findings if f.get("check_id") not in set(effects["suppress"])]
 
     # Protect author-approved passages from metric-only rewrites
     approved_set = set(approved_passages or [])

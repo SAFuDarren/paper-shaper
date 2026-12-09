@@ -7,6 +7,7 @@ from pathlib import Path
 import edit_scope
 import ladder_scan as ls
 import selfcheck
+import venue_conventions
 import workflow_state as core
 
 PASS_ORDER = ("skeleton", "displays", "paragraphs", "sentences")
@@ -79,17 +80,20 @@ def propose_candidates(ladder_report):
 
 
 def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_spec=None,
-                     out_dir=None, severity_threshold="medium"):
+                     out_dir=None, severity_threshold="medium", conventions=None):
     """Run existing-draft ladder extraction, candidate proposal, and four scoped revision passes."""
     root = Path(source_root).resolve()
     entry_path = core.file_path(root, entry)
     if not entry_path.is_file():
         raise ValueError("draft entry is missing: " + entry)
 
-    initial_ladder = ls.scan(root, [entry], aux_path=aux_path, all_findings=True)
+    values = venue_conventions.resolve(conventions)
+    initial_ladder = ls.scan(root, [entry], aux_path=aux_path, all_findings=True,
+                             thresholds=venue_conventions.effects(values)["thresholds"] or None)
     candidates = propose_candidates(initial_ladder)
     initial_sc = selfcheck.run_checks(
         root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
+        conventions=values,
     )
     repair_plan = {p: [] for p in PASS_ORDER}
     for f in initial_sc["findings"]:
@@ -152,6 +156,7 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
             work_entry.write_text(next_text, encoding="utf-8")
             sc_after = selfcheck.run_checks(
                 work_root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
+                conventions=values,
             )
             gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"])
             pass_ok = (not pass_check["failures"]) and (not gaming["gamed"])
