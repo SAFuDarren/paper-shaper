@@ -24,7 +24,7 @@ class NextStepsUnitTest(unittest.TestCase):
         cases = {
             ("work_current_node", "not_started"): ["start"],
             ("work_current_node", "stale"): ["start"],
-            ("work_current_node", "working"): ["form", "validate", "submit"],
+            ("work_current_node", "working"): ["start"],
             ("wait_for_human_review", "awaiting_review"): ["render", "review", "review"],
             ("needs_explicit_unit_writing_authority", "not_started"): ["authorize"],
             ("needs_author_value_focus", None): ["reopen"],
@@ -87,22 +87,23 @@ class FollowNextStepsTest(unittest.TestCase):
                              "--project-root", str(self.project)])
         self.assertEqual(out["next_steps"][0]["command"][2], "start")
         out = self.run_step(out["next_steps"][0]["command"])
-        self.assertEqual([s["command"][2] for s in out["next_steps"]], ["form", "validate", "submit"])
+        prepared = out["prepare"]
+        self.assertEqual(prepared["result"], "drafts/R01/result.json")
+        self.assertEqual([s["command"][2] for s in out["next_steps"]], ["validate", "submit"])
+        self.assertEqual(out["next_steps"][0]["placeholders"], [])
 
-        drafts = self.work / "drafts"
-        drafts.mkdir()
-        (drafts / "goal.md").write_text("Synthetic goal brief only.\n", encoding="utf-8")
-        result = drafts / "result.json"
-        result.write_text(json.dumps({
-            "node": "R01", "summary": "Synthetic goal brief",
-            "artifacts": [{"role": "goal_brief", "path": "drafts/goal.md"}],
-            "choices": [{"id": "goal", "prompt": "Synthetic goal", "options": [{"id": "A", "label": "Synthetic A"}]}],
-            "self_check": {"performed": True, "summary": "Synthetic check"},
-            "blocking_issues": [], "open_items": []}), encoding="utf-8")
-        values = {next_steps.RESULT: str(result), next_steps.MESSAGE_REF: FIXTURE_REF,
-                  next_steps.QUOTE: FIXTURE_QUOTE}
+        brief = next(i for i in prepared["to_fill"] if i["role"] == "goal_brief")
+        (self.work / brief["path"]).write_text("Synthetic goal brief only.\n", encoding="utf-8")
+        result = self.work / prepared["result"]
+        data = json.loads(result.read_text(encoding="utf-8"))
+        data.update(summary="Synthetic goal brief",
+                    choices=[{"id": "goal", "prompt": "Synthetic goal",
+                              "options": [{"id": "A", "label": "Synthetic A"}]}],
+                    self_check={"performed": True, "summary": "Synthetic check"})
+        result.write_text(json.dumps(data), encoding="utf-8")
+        values = {next_steps.MESSAGE_REF: FIXTURE_REF, next_steps.QUOTE: FIXTURE_QUOTE}
 
-        validate = self.run_step(self.fill(out["next_steps"][1], values))
+        validate = self.run_step(self.fill(out["next_steps"][0], values))
         self.assertTrue(validate["ready_to_submit"], validate)
         self.assertEqual(validate["next_steps"][0]["command"][2], "submit")
         submitted = self.run_step(self.fill(validate["next_steps"][0], values))

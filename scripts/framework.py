@@ -31,6 +31,7 @@ import wording_lint
 import selfcheck
 import revise_draft
 import next_steps
+import prepare as draft_prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -1643,6 +1644,8 @@ def mutate(state, work, args):
     node = get_node(state, nid, create=True)
     if nid.startswith("R07:") and node["unit"] not in (state.get("writing_authority") or {}):
         raise WorkflowError("this unit needs explicit writing authority")
+    if command == "start" and getattr(args, "prepare", False) and node["status"] == "working":
+        return {"started": nid, "already_started": True, "prepare": prepare_drafts(state, work, nid)}
     if command == "start":
         if node["status"] not in {"not_started", "stale", "revision_requested"}:
             raise WorkflowError("cannot start this status: " + node["status"])
@@ -1686,6 +1689,8 @@ def mutate(state, work, args):
             response["packet"] = task
         if getattr(args, "emit_form", False):
             response["form"] = form(state, work)
+        if getattr(args, "prepare", False):
+            response["prepare"] = prepare_drafts(state, work, nid)
         return response
     if command == "attach":
         if not core.nonempty(args.material_id):
@@ -1918,30 +1923,71 @@ def frozen_artifacts(state, node_id):
     return {row["role"]: row for row in node["artifacts"]}
 
 
+def template_content(state, work, role):
+    """JSON starter for ROLE with every frozen hash, focus and architecture ID filled in."""
+    ensure(state, work)
+    dependencies = {"R01": {"goal_brief"}, "R02": {"source_inventory", "research_map"},
+                        "R03": {"target_requirements", "exemplar_analysis"}, "R08": {"manuscript"}}
+    rows = {name: row for nid, owned_roles in dependencies.items()
+            for name, row in frozen_artifacts(state, nid).items() if name in owned_roles}
+    if role == "research_map" and "source_inventory" in rows:
+        from research_map import template
+        return template(core.file_path(work, rows["source_inventory"]["path"]))
+    hashes = {name: row["sha256"] for name, row in rows.items()}
+    if "manuscript" in rows and role == "rebuttal":
+        final = nodes(state)["R08"]
+        hashes["delivery_id"] = ((final.get("approval") or {}).get("delivery_id")
+                                 or core.snapshot(state, "R08"))
+    architecture = next((choice for choice in nodes(state)["R05"]["choices"]
+                         if choice["id"] == "architecture"), {})
+    ids = [option["id"] for option in architecture.get("options", [])]
+    return artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+
+
+# Roles produced by a generator the agent runs inside the stage, not by a JSON starter.
+GENERATED_ROLES = {"source_inventory", "research_map"}
+
+
+def prepare_drafts(state, work, nid):
+    """Write drafts/<node>/ for the current working node (#77)."""
+    result = form(state, work)
+    templates, hints = {}, {}
+    for artifact in result["artifacts"]:
+        role = artifact["role"]
+        if role in GENERATED_ROLES or role not in artifact_templates.ROLES:
+            templates[role] = None
+        else:
+            templates[role] = template_content(state, work, role)
+    report = draft_prepare.prepare(work, nid, result, templates)
+    tool = str(Path(__file__).resolve().with_name("research_map.py"))
+    folder = work / report["draft_folder"]
+    for item in report["to_fill"]:
+        if item["role"] == "source_inventory":
+            item["command"] = [sys.executable, tool, "index", "--root", state["project_root"],
+                               "--scope", "<project-relative scope>", "--out", str(folder / "source_inventory.json")]
+            item["action"] = "index the project sources, then write research_map from the inventory"
+        elif item["role"] == "research_map":
+            item["path"] = (Path(report["draft_folder"]) / "research_map.json").as_posix()
+            item["command"] = [sys.executable, tool, "template", str(folder / "source_inventory.json"),
+                               "--out", str(folder / "research_map.json")]
+            item["action"] = "create from the inventory, then fill claims and links"
+    if any(i["role"] == "research_map" for i in report["to_fill"]):
+        manifest = work / report["result"]
+        data = load(manifest)
+        for artifact in data["artifacts"]:
+            if artifact["role"] in GENERATED_ROLES:
+                artifact["path"] = (Path(report["draft_folder"]) / (artifact["role"] + ".json")).as_posix()
+        write(manifest, data)
+    return report
+
+
 def template_artifact(state, work, args):
     if state is None:
         if args.role not in {"audit_existing", "rebuttal_existing"} or not work.is_dir():
             raise WorkflowError("template needs an existing workflow directory for this role")
         content = artifact_templates.skeleton(args.role, {})
     else:
-        ensure(state, work)
-        dependencies = {"R01": {"goal_brief"}, "R02": {"source_inventory", "research_map"},
-                        "R03": {"target_requirements", "exemplar_analysis"}, "R08": {"manuscript"}}
-        rows = {role: row for nid, owned_roles in dependencies.items()
-                for role, row in frozen_artifacts(state, nid).items() if role in owned_roles}
-        if args.role == "research_map" and "source_inventory" in rows:
-            from research_map import template
-            content = template(core.file_path(work, rows["source_inventory"]["path"]))
-        else:
-            hashes = {role: row["sha256"] for role, row in rows.items()}
-            if "manuscript" in rows and args.role == "rebuttal":
-                final = nodes(state)["R08"]
-                hashes["delivery_id"] = ((final.get("approval") or {}).get("delivery_id")
-                                         or core.snapshot(state, "R08"))
-            architecture = next((choice for choice in nodes(state)["R05"]["choices"]
-                                 if choice["id"] == "architecture"), {})
-            ids = [option["id"] for option in architecture.get("options", [])]
-            content = artifact_templates.skeleton(args.role, hashes, author_focus(state, work), ids)
+        content = template_content(state, work, args.role)
     if args.out:
         destination = core.file_path(work, args.out)
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -1980,10 +2026,10 @@ def render_review(state, work, wanted):
     return review_render.render(node, delivery_id, records)
 
 
-def workflow_next_steps(work, command, result):
+def workflow_next_steps(work, command, result, result_path=None):
     """Attach runnable next commands to a workflow response (#76)."""
     if command == "validate":
-        return next_steps.for_validation(work, result)
+        return next_steps.for_validation(work, result, result_path)
     try:
         state = load(work / "workflow-state.json")
         return next_steps.for_route(work, route(state, work))
@@ -2009,6 +2055,8 @@ def parser():
             s.add_argument("--edit-spec", type=Path)
             s.add_argument("--emit-packet", action="store_true")
             s.add_argument("--emit-form", action="store_true")
+            s.add_argument("--prepare", action="store_true",
+                           help="write drafts/<node>/ with result.json and JSON starters; never overwrites files")
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
         if name == "audit-rebuttal":
@@ -2148,7 +2196,7 @@ def main():
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
                       "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
-                      "artifact_templates": "template WORK --role ROLE [--out PATH] binds available frozen hashes; fill unknowns before validating",
+                      "artifact_templates": "start WORK --prepare writes drafts/<node>/result.json and every JSON starter with frozen hashes filled; to_fill lists what remains. template WORK --role ROLE [--out PATH] writes one starter",
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file; --preferences-file/--confirm-preferences capture reusable author preferences",
                       "planning_scope": "init [--author-voice ...] [--ladder-v2] runs full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
@@ -2251,7 +2299,7 @@ def main():
         # A task packet is size-budgeted ("chars"), so its guidance comes from status instead.
         if (args.command in NEXT_STEP_COMMANDS and isinstance(result, dict) and "chars" not in result
                 and "next_steps" not in result and "error" not in result):
-            result["next_steps"] = workflow_next_steps(work, args.command, result)
+            result["next_steps"] = workflow_next_steps(work, args.command, result, getattr(args, "result", None))
         if args.command == "audit" and args.render_md:
             if args.spec:
                 print(review_render.render_audit(result), end="")
