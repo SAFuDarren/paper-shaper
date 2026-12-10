@@ -326,7 +326,7 @@
     }
   },
   "cadence": {
-    "default": "strict",
+    "default": "compact",
     "compact": {
       "checkpoints": [
         {

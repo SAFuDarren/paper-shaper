@@ -71,7 +71,8 @@ class CompactCadenceTest(unittest.TestCase):
         self.assertEqual(set(out["writing_authority"]["authorized_units"]), set(UNITS))
 
         delivered, status = self.deliver_until_review()
-        self.assertEqual(delivered, ["R07:" + u for u in UNITS] + ["R08"])
+        body_first = [u for u in UNITS if u != "intro"] + ["intro"]
+        self.assertEqual(delivered, ["R07:" + u for u in body_first] + ["R08"])
         self.review()
         return self.cli("status")
 

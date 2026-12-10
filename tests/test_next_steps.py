@@ -84,9 +84,26 @@ class FollowNextStepsTest(unittest.TestCase):
     def fill(self, s, values):
         return [values.get(arg, arg) for arg in s["command"]]
 
-    def test_follow_first_step_to_recorded_review(self):
+    def test_default_compact_cadence_continues_inside_the_first_checkpoint(self):
         out = self.run_step([sys.executable, str(SCRIPT), "init", str(self.work),
                              "--project-root", str(self.project)])
+        self.assertEqual(out["cadence"], "compact")
+        self.assertEqual(out["ladder_contract"], "2")
+        out = self.run_step(out["next_steps"][0]["command"])
+        prepared = out["prepare"]
+        (self.work / "drafts/R01/goal_brief.md").write_text("Synthetic goal brief only.\n", encoding="utf-8")
+        result = self.work / prepared["result"]
+        data = json.loads(result.read_text(encoding="utf-8"))
+        data.update(summary="Synthetic goal brief", self_check={"performed": True, "summary": "Synthetic check"},
+                    choices=[{"id": "goal", "prompt": "Synthetic goal", "options": [{"id": "A", "label": "Synthetic A"}]}])
+        result.write_text(json.dumps(data), encoding="utf-8")
+        submitted = self.run_step(out["next_steps"][1]["command"])
+        self.assertEqual(submitted["next_steps"][0]["command"][2:], ["start", str(self.work), "--prepare"])
+        self.assertEqual(self.run_step([sys.executable, str(SCRIPT), "status", str(self.work)])["current"], "R02")
+
+    def test_follow_first_step_to_recorded_review(self):
+        out = self.run_step([sys.executable, str(SCRIPT), "init", str(self.work),
+                             "--project-root", str(self.project), "--cadence", "strict"])
         self.assertEqual(out["next_steps"][0]["command"][2], "start")
         out = self.run_step(out["next_steps"][0]["command"])
         prepared = out["prepare"]
