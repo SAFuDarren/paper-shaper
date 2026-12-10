@@ -92,6 +92,21 @@
    - Derivation: 消除加工摩擦与低投入印象（Attention & Trust）。Default: 单处引文簇 ≤4 个键；概念同义词组全稿只用 1 个首选名；风格混用即标警。Exceptions: 综述性总览句确实需要列举一类工作时可放宽引文簇上限。Check: `check:lint.concept_drift`, `check:lint.citation_subject`, `check:lint.citation_bundle`, `check:lint.style_consistency`.
 <!-- /principle -->
 
+## L3 · 主张诚实性（Claim Integrity）
+
+<!-- principle: craft-claim-integrity -->
+1. **机制解释要么有证据，要么标明推测（Explanation vs speculation）**：结果与讨论中的“因为 / 由于 / 源于 / because / due to”式机制解释，要么指向检验它的图、表、定理或引文，要么明确写成假设或直觉。自问：你会依靠这条解释去预测或构建吗？
+   - Derivation: 区分已检验的机制与事后推测（Fidelity / Attention & Trust）。Default: 只列出、不阻塞；每个检查族列一次。Exceptions: 方法节中的设计动机不在此列。Check: `check:integrity.mechanism_unsupported`.
+2. **定理服务于主张（Theorem relevance）**：每条正文定理或命题在记录中写明它支撑的主张；不支撑任何主张的移入附录或删除；非正式陈述加 `[Informal]` 标注。
+   - Derivation: 正文只承载主张所需的形式结果（Layered Access）。Default: 有 `theorem_support` 记录时按记录判断，否则把正文中从未被引用的定理列为候选。Exceptions: 读者必须先接受的定义性命题可留在正文，但仍需写明所支撑的主张。Check: `check:integrity.theorem_support`, `check:integrity.orphan_theorem`, `check:integrity.informal_label`.
+3. **增益归因到组件（Sources of gains）**：论文声称某组件重要时，用消融、隔离测试或记录的理由支撑，并给基线同等的调参预算。
+   - Derivation: 未隔离的增益无法归因（Fidelity）。Default: `craft_contract: "2"` 下缺 `isolation` 的组件主张被拒；正文中的未归因增益只列出。Exceptions: 组件无法拆除时记录 `reason`。Check: `check:integrity.component_isolation`, `check:integrity.unattributed_gain`.
+4. **说明样例如何选出、实验何时设定（Selection and timing）**：展示的样例写明选取方式，能随机就随机；实验标明事先设定还是事后分析，事后结果在正文中标注。
+   - Derivation: 防止挑选样例与事后合理化（Fidelity）。Default: 图注出现样例而未说明选取方式时列出。Exceptions: 全部案例都展示时写明“全部”。Check: `check:integrity.example_selection`, `check:integrity.selection_timing`.
+5. **红队找最强反例（Red team）**：R08 模拟审稿增加红队角色，在项目自己的记录中寻找最强的相反结果，并说明它推翻、收窄还是已被解释。
+   - Derivation: 作者最了解自己的反例（Attention & Trust）。Default: `craft_contract: "2"` 的 R08 模拟审稿必须包含 `red_team`。Exceptions: 确实没有相反结果时记录 `none_found` 与检索范围。Check: `check:integrity.red_team`.
+<!-- /principle -->
+
 ## L3 · 语气与措辞雷达（Tone Radar）
 
 <!-- principle: craft-l3-tone -->

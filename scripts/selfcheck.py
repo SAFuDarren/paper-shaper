@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+import claim_integrity
 import displays
 import template_checks
 import ladder_scan as ls
@@ -247,11 +248,11 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
                severity_threshold="medium", files=None, conventions=None, craft_contract=None,
-               residual_reasons=None):
+               residual_reasons=None, theorem_support=None):
     """Run all applicable layer checks and produce a digest-bound self-check report.
 
-    Template checks (#93) and radar families (#92) apply under craft_contract "2"; advisory findings never
-    block, and residual_reasons maps a radar family to one reason.
+    Template checks (#93) and radar families (#92) apply under craft_contract "2"; claim-integrity families
+    (#94) and other advisory findings never block; residual_reasons maps a radar family to one reason.
     """
     reasons = wording_radar.check_residual_reasons(residual_reasons)
     all_findings = []
@@ -286,6 +287,9 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
         theorem_rep = displays.check_theorem_displays(root, tex_paths, files=files)
         all_findings.extend(theorem_rep["findings"])
 
+        # Claim-integrity families are advisory: listed once each, never blocking (#94).
+        all_findings.extend(claim_integrity.scan(root, tex_paths, files=files,
+                                                 theorem_support=theorem_support)["findings"])
         if craft_contract == "2":
             all_findings.extend(template_checks.check(root, tex_paths, files=files)["findings"])
 

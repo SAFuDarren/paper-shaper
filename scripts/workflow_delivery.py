@@ -7,6 +7,7 @@ import workflow_state as core
 import edit_scope
 import planning_records
 import artifact_templates
+import claim_integrity
 import selfcheck
 import venue_conventions
 import prepare as draft_prepare
@@ -51,6 +52,7 @@ def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual
         compression_failures=comp_fail,
         severity_threshold=severity,
         conventions=convention_values(state, work, conventions),
+        theorem_support=claim_integrity.approved_theorem_support(state, work),
         craft_contract=state.get("craft_contract"),
         residual_reasons=residual_reasons,
     )
@@ -281,6 +283,8 @@ def template_content(state, work, role):
                          if choice["id"] == "architecture"), {})
     ids = [option["id"] for option in architecture.get("options", [])]
     content = artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    if role == "mock_review" and state.get("craft_contract") == "2" and next_id(state) == "R08":
+        content["roles"]["red_team"] = claim_integrity.red_team_skeleton()
     if role == "mainline_options" and state.get("craft_contract") == "2" and "research_map" in rows:
         research = load(core.file_path(work, rows["research_map"]["path"]))
         content = decision_cards.prepare_mainlines(content, research, author_focus(state, work))
