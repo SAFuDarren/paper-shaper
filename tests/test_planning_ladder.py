@@ -272,8 +272,8 @@ class PlanningLadderUnitTest(unittest.TestCase):
             })
 
     def test_end_to_end_workflow_validates_renders_and_inherits_ladder_records(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             # R01, R02

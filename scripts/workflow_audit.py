@@ -1,0 +1,201 @@
+"""Manuscript audit dispatch with workflow-derived ledgers."""
+import json
+from pathlib import Path
+import workflow_state as core
+import manuscript_audit
+import latex_review
+import planning_records
+import ladder_scan
+import wording_lint
+from workflow_base import WorkflowError, get_node, load
+from workflow_records import research_audit_records
+
+
+def _workflow_internal_ids(state, work):
+    ids = []
+    for n in state.get("nodes", []):
+        if n.get("id"):
+            ids.append(n["id"])
+        for art in n.get("artifacts", []):
+            if art.get("role") == "research_map":
+                try:
+                    rm = load(core.file_path(work, art["path"]))
+                    ids.extend(c["id"] for c in rm.get("claims", []) if isinstance(c, dict) and c.get("id"))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return ids
+
+
+def _workflow_author_preferences(state, work):
+    rules = []
+    for n in state.get("nodes", []):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "author_preferences":
+                try:
+                    data = load(core.file_path(work, art["path"]))
+                    rules.extend(data.get("rules", []))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    if isinstance(state.get("author_preferences"), list):
+        rules.extend(state["author_preferences"])
+    return {"version": "1", "rules": rules} if rules else None
+
+
+def _workflow_term_ledger(state, work):
+    for n in reversed(state.get("nodes", [])):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "term_ledger":
+                try:
+                    return load(core.file_path(work, art["path"]))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return None
+
+
+def _workflow_notation_ledger(state, work):
+    for n in reversed(state.get("nodes", [])):
+        if n.get("status") != "approved":
+            continue
+        for art in n.get("artifacts", []):
+            if art.get("role") == "notation_ledger":
+                try:
+                    return load(core.file_path(work, art["path"]))
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
+    return None
+
+
+def audit_manuscript(state, work, args):
+    if args.spec and args.entry:
+        raise WorkflowError("use either --spec or --entry, not both")
+    if args.max_pages is not None and not args.build_log:
+        raise WorkflowError("--max-pages requires --build-log")
+    if not args.spec:
+        if not args.existing or not args.entry:
+            raise WorkflowError("audit requires --spec, or --existing with --entry for mechanical checks")
+        if args.previous or (args.render_md and not args.ladder):
+            raise WorkflowError("--previous requires --spec; --render-md requires --spec or --ladder")
+        if not (args.hygiene or args.double_blind or args.notation or args.build_log or args.ladder or args.wording):
+            raise WorkflowError("--entry requires at least one check flag (--hygiene, --double-blind, --notation, --build-log, --ladder, or --wording)")
+        if not work.is_dir():
+            raise WorkflowError("draft needs an existing source directory")
+        entry = args.entry
+        if Path(entry).suffix.lower() != ".tex":
+            raise WorkflowError("draft entry must be a LaTeX file")
+        files = manuscript_audit.Files(work)
+        entry_sha = files.fingerprint(entry)
+        if entry_sha is None:
+            raise WorkflowError("draft entry is missing: " + entry)
+        report = {
+            "version": "1",
+            "mode": "mechanical_only",
+            "draft": {"entry": entry, "files": {entry: entry_sha}},
+            "record_versions": {},
+        }
+        ledger = None
+        if args.hygiene or args.double_blind or args.notation:
+            report["hygiene"] = manuscript_audit.hygiene(work, [entry], (), double_blind=args.double_blind, files=files)
+            if args.notation:
+                ledger = json.loads(files.read(args.notation))
+                expected = ledger.get("research_map_sha256")
+                if not core.nonempty(expected):
+                    raise WorkflowError("notation ledger needs a research_map_sha256")
+                planning_records.notation_ledger(ledger, expected)
+                report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+        if args.build_log:
+            report["build_log"] = latex_review.build_log(work, args.build_log, args.max_pages)
+        if args.ladder:
+            report["ladder"] = ladder_scan.scan(
+                work, [entry], aux_path=args.aux, build_log_path=args.build_log,
+                notation_ledger=ledger, all_findings=args.all_findings, files=files,
+            )
+        if args.wording:
+            terms_data = load(args.terms) if args.terms else None
+            report["wording"] = wording_lint.lint(
+                work, [entry], terms=terms_data, notation_ledger=ledger, files=files,
+            )
+        return report
+    spec = load(args.spec)
+    roles = ("source_inventory", "research_map")
+    if args.existing:
+        records = spec.get("records")
+        if records is None:
+            inventory, mapped, versions = {"files": []}, {"claims": []}, {}
+        else:
+            paths = {role: core.file_path(work, records[role]) for role in roles}
+            inventory, mapped, versions = research_audit_records(paths)
+        report = manuscript_audit.existing(work, spec, inventory, mapped)
+    else:
+        # Use the registered inventory even when a changed source made normal status fail.
+        node = get_node(state, "R02")
+        if node["status"] not in {"approved", "awaiting_review"}:
+            raise WorkflowError("audit needs an existing versioned R02 research delivery")
+        artifacts = {a["role"]: a for a in node["artifacts"]}
+        paths = {role: core.file_path(work, artifacts[role]["path"]) for role in roles}
+        inventory, mapped, versions = research_audit_records(paths, {role: artifacts[role]["sha256"] for role in roles})
+        report = manuscript_audit.audit(state["project_root"], inventory, mapped, spec)
+    report["record_versions"] = versions
+    if mapped["claims"]:
+        report["claim_decisions"] = manuscript_audit.decision_summary(mapped, report)
+    scan_root = work if args.existing else state["project_root"]
+    files = None
+    ledger = None
+    tex_paths = []
+    if args.hygiene or args.double_blind or args.notation or args.ladder or args.wording:
+        files = manuscript_audit.Files(scan_root)
+        all_paths = []
+        draft_entry = spec.get("draft", {}).get("entry") if isinstance(spec.get("draft"), dict) else None
+        if isinstance(draft_entry, str) and draft_entry:
+            all_paths.append(draft_entry)
+        if args.existing:
+            all_paths.extend(report.get("draft", {}).get("files", {}).keys())
+        else:
+            all_paths.extend(row["path"] for row in inventory.get("files", []))
+            for use in spec.get("uses", []):
+                all_paths.append(use["anchor"]["path"])
+                all_paths.extend(item["path"] for item in use.get("context", []))
+        seen_paths = []
+        for p in all_paths:
+            if p not in seen_paths:
+                seen_paths.append(p)
+        tex_paths = [p for p in seen_paths if Path(p).suffix.lower() == ".tex"]
+        bib_paths = [p for p in seen_paths if Path(p).suffix.lower() == ".bib"]
+        if args.hygiene or args.double_blind or args.notation:
+            report["hygiene"] = manuscript_audit.hygiene(scan_root, tex_paths, bib_paths,
+                                                         double_blind=args.double_blind, files=files)
+            if args.notation:
+                ledger = json.loads(files.read(args.notation))
+                expected = versions.get("research_map", ledger.get("research_map_sha256"))
+                if not core.nonempty(expected):
+                    raise WorkflowError("notation ledger needs a research_map_sha256")
+                planning_records.notation_ledger(ledger, expected)
+                report["notation"] = latex_review.notation(files, report["hygiene"]["checked_tex_files"], ledger)
+    if args.build_log:
+        report["build_log"] = latex_review.build_log(scan_root, args.build_log, args.max_pages)
+    if args.ladder:
+        report["ladder"] = ladder_scan.scan(
+            scan_root, tex_paths, aux_path=args.aux, build_log_path=args.build_log,
+            notation_ledger=ledger, all_findings=args.all_findings, files=files,
+        )
+    if args.wording:
+        terms_data = load(args.terms) if args.terms else None
+        prefs_data = None
+        wf_ids = None
+        if not args.existing and state is not None:
+            wf_ids = _workflow_internal_ids(state, work)
+            prefs_data = _workflow_author_preferences(state, work)
+            if terms_data is None:
+                terms_data = _workflow_term_ledger(state, work)
+            if ledger is None:
+                ledger = _workflow_notation_ledger(state, work)
+        report["wording"] = wording_lint.lint(
+            scan_root, tex_paths, terms=terms_data, notation_ledger=ledger,
+            author_preferences=prefs_data, workflow_ids=wf_ids, files=files,
+        )
+    if args.previous:
+        manuscript_audit.compare(report, load(args.previous))
+    return report

@@ -28,8 +28,8 @@ class LadderFlowEndToEndTest(unittest.TestCase):
         return json.loads(proc.stdout if proc.stdout.strip() else proc.stderr)
 
     def test_synthetic_new_project_one_authorization_body_before_intro_and_displays_gate(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             # Enable ladder_contract=2 + author_voice=author_drafts
@@ -192,8 +192,8 @@ class LadderFlowEndToEndTest(unittest.TestCase):
             self.assertIn("Pass 4 (sentences)", json.dumps(bad_pass4["failures"]))
 
     def test_planted_compression_failure_routes_reopen_instead_of_more_prose(self):
-        from test_framework import FrameworkCLI
-        harness = FrameworkCLI("test_legacy_workflow_keeps_its_old_contract_without_rewriting_approvals")
+        from workflow_fixtures import WorkflowHarness
+        harness = WorkflowHarness()
         harness.setUp()
         try:
             for _ in range(4):

@@ -71,7 +71,7 @@
       "cost_quantity": "layered_access",
       "owner_issue": "#61",
       "summary": "Gate R06/R07 prose planning until R05 displays are produced and checked.",
-      "resolver": "framework:check_displays_before_prose"
+      "resolver": "workflow_routing:check_displays_before_prose"
     },
     "check:l1.attention_budget": {
       "status": "implemented",
@@ -517,7 +517,7 @@
       "cost_quantity": "layered_access",
       "owner_issue": "#61",
       "summary": "Enforce top-down L0->L1->displays->L2->L3 progression in workflow gates.",
-      "resolver": "framework:check_ladder_order"
+      "resolver": "workflow_base:check_ladder_order"
     },
     "check:proc.four_pass_revision": {
       "status": "implemented",
@@ -533,7 +533,7 @@
       "cost_quantity": "fidelity",
       "owner_issue": "#61",
       "summary": "Route recorded compression_failures to upstream reopen recommendations.",
-      "resolver": "framework:active_compression_failures"
+      "resolver": "workflow_routing:active_compression_failures"
     },
     "check:human.math_punctuation": {
       "status": "human",
