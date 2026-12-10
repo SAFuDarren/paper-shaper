@@ -10,6 +10,7 @@ import tempfile
 import workflow_state as core
 import planning_records
 import cadence
+import venue_conventions
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -306,3 +307,14 @@ def frozen_artifacts(state, node_id):
     if not node or node["status"] not in {"approved", "awaiting_review"}:
         return {}
     return {row["role"]: row for row in node["artifacts"]}
+
+
+def workflow_conventions(state, work):
+    """The frozen R03 venue_conventions record, or None for directories that have none (#90)."""
+    row = frozen_artifacts(state, "R03").get("venue_conventions")
+    return load(core.file_path(work, row["path"])) if row else None
+
+
+def convention_values(state, work, override=None):
+    """Resolved convention values: an explicit record wins, then the frozen R03 record, then defaults."""
+    return venue_conventions.resolve(override if override is not None else workflow_conventions(state, work))

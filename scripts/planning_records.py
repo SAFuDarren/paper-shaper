@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 import workflow_state as core
 from manuscript_audit import Files
 from research_map import keyed, require
+import venue_conventions
 
 
 def text(row, fields, label):
@@ -156,6 +157,10 @@ def venue_review(data, versions, research, files):
                 require(files.evidence(source["passage"])["status"] == "current", label + ": source bytes changed")
                 if source.get("valid_until"):
                     require(date.fromisoformat(source["valid_until"]) >= as_of, label + ": source is outdated")
+            if source.get("sets") is not None:
+                require(source["kind"] == "official" and source["status"] == "current",
+                        label + ": only a current official source can set a venue convention")
+                venue_conventions.check_values(source["sets"], label + "/sets")
         for aid, item in advice.items():
             label = pid + "/" + aid
             text(item, "anchor change rationale tradeoff", label)
@@ -248,6 +253,8 @@ def exemplar_ladder(data, sha256):
         access = row.get("access")
         require(access in EXEMPLAR_ACCESS, eid + ": access must be full_text, abstract, or inaccessible")
         whole_fields = ("lead_sentences", "carrier_division", "restraint_counts", "skim_path", "practices_to_borrow")
+        if row.get("observations") is not None:
+            venue_conventions.check_values(row["observations"], eid + "/observations")
         if access != "full_text":
             for field in whole_fields:
                 val = row.get(field)

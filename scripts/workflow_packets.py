@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import workflow_state as core
 import planning_records
-from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs
+import venue_conventions
+from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs, workflow_conventions
 from workflow_routing import ensure, next_id, route
 from workflow_providers import active_caps, providers_for
 
@@ -311,6 +312,9 @@ def packet(state, work, max_chars=None, request=None):
             if ladder_ctx:
                 result["selected_ladder"] = ladder_ctx
         result.update(approved_writing_guides(state, work, node))
+        record = workflow_conventions(state, work)
+        if record and stage in {"R04", "R05", "R06", "R07", "R08"}:
+            result["venue_conventions"] = venue_conventions.packet_view(record)
         prefs = approved_author_preferences(state, work)
         if prefs:
             result["author_preferences"] = prefs

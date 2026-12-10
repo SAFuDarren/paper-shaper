@@ -6,7 +6,13 @@ import json
 from pathlib import Path, PureWindowsPath
 import sys
 
-import cadence
+try:
+    import cadence
+except ModuleNotFoundError:  # loaded by file path without the scripts directory on sys.path
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("cadence", Path(__file__).with_name("cadence.py"))
+    cadence = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(cadence)
 
 
 STATES = {"not_started", "working", "awaiting_input", "awaiting_review",

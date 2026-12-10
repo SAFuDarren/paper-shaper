@@ -37,12 +37,13 @@ class InitDefaultsTest(unittest.TestCase):
         state = self.state(work)
         self.assertEqual((state.get("ladder_contract"), state.get("selfcheck_contract"), state.get("cadence")),
                          ("2", "2", "compact"))
+        self.assertEqual(state.get("craft_contract"), "2")
         self.assertEqual((out["ladder_contract"], out["cadence"]), ("2", "compact"))
 
     def test_legacy_flag_restores_the_previous_default_state(self):
         work, _ = self.init("legacy", "--legacy-v1")
         state = self.state(work)
-        for key in ("ladder_contract", "selfcheck_contract", "cadence"):
+        for key in ("ladder_contract", "selfcheck_contract", "cadence", "craft_contract"):
             self.assertNotIn(key, state)
         strict, _ = self.init("strict", "--cadence", "strict")
         state = self.state(strict)

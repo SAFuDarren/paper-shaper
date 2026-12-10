@@ -10,6 +10,7 @@ import review_render
 import ladder_scan
 import revise_draft
 import next_steps
+import venue_conventions
 from workflow_base import CAPS, CONFIG_ERROR, ROOT, WorkflowError, get_node, load, locked, write
 from workflow_routing import doctor, ensure, next_id, route
 from workflow_providers import active_caps, discover, discover_for_task, relocation
@@ -67,6 +68,7 @@ def main():
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
                       "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
                       "cadence": "init --cadence compact groups author reviews into four checkpoints (R01-R02, R03-R05, every R06, every R07 with R08). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked recommended:true; review --delivery-id <checkpoint id> records one reply for all, with --select NODE.DECISION=OPTION, --node to revise one member, and --authorize-writing at the section-plan checkpoint. A choice that differs from the recommendation makes later deliveries stale. strict keeps one review per delivery",
+                      "venue_conventions": "Contested conventions (limitations form, future work, abstract numbers and shape, intro shape, related-work position, section titles, citation style, paragraph length, informal theorem, figure 1, voice) are decided per target: current official sources that `sets` a value, then the majority of full-text exemplar `observations`, then an archetype value, then the default in config/venue-conventions.json. The controller derives and freezes venue_conventions at R03 under the ladder contract; never write it by hand. audit, selfcheck, revise-draft and plan-task accept --conventions FILE",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
@@ -82,6 +84,11 @@ def main():
             result = planning_tasks.packet(
                 ROOT / "references", args.task, args.goal, args.contribution,
                 domains=args.domain, venue_types=args.venue_type)
+            if args.conventions or args.venue_type:
+                record = load(args.conventions) if args.conventions else venue_conventions.derive(
+                    archetypes=args.venue_type)
+                venue_conventions.validate(record)
+                result["venue_conventions"] = venue_conventions.packet_view(record)
             if args.discover_skills:
                 if CONFIG_ERROR:
                     raise WorkflowError(CONFIG_ERROR)
@@ -114,6 +121,7 @@ def main():
                 result = revise_draft.run_revise_draft(
                     work, args.entry, aux_path=args.aux, terms=terms_data,
                     passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
+                    conventions=load(args.conventions) if args.conventions else None,
                 )
             elif args.command == "audit" and args.existing:
                 result = audit_manuscript(None, work, args)

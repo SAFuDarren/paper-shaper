@@ -6,6 +6,7 @@ from pathlib import Path
 import workflow_state as core
 import planning_records
 import review_render
+import venue_conventions
 import cadence
 from workflow_base import STAGES, VOICE_SENSITIVE_UNITS, WorkflowError, author_focus, effective_author_voice, event, frozen_artifacts, get_node, load, nodes, plans_from, propose_preferences_from_quote, select, unit_default_method
 from workflow_records import research_delivery
@@ -384,4 +385,22 @@ def render_review(state, work, wanted, delivery_id=None):
     stage = STAGES[node["round"]]
     unit = next((u for u in state["units"] if u["id"] == node.get("unit")), None)
     title = stage["title"] + (f"：{unit['title']}" if unit else "")
-    return review_render.render(node, delivery_id, records, title=title, decision=stage["human_review"])
+    view = review_render.render(node, delivery_id, records, title=title, decision=stage["human_review"])
+    conventions = rows.get("venue_conventions")
+    if conventions:
+        head, _, rest = view.partition("\n\n")
+        view = head + "\n\n" + conventions_table(load(core.file_path(work, conventions["path"]))) + rest
+    return view
+
+
+def conventions_table(record):
+    """Plain-language table of the derived writing conventions, shown above the R03 view."""
+    lines = ["## 写作惯例（按目标期刊或会议推出）", "", "| 惯例 | 取值 | 依据 |", "| --- | --- | --- |"]
+    labels = {"official": "官方要求", "exemplars": "范文多数", "archetype": "同类型起点值", "default": "默认"}
+    names = {k: v.get("label", k) for k, v in venue_conventions.load_config()["keys"].items()}
+    for key, row in record["conventions"].items():
+        basis = labels.get(row["basis"], row["basis"])
+        if row.get("counts"):
+            basis += "（" + ", ".join(f"{k} {v}" for k, v in row["counts"].items()) + "）"
+        lines.append(f"| {names.get(key, key)} | {row['value']} | {basis} |")
+    return "\n".join(lines) + "\n\n"
