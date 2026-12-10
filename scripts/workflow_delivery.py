@@ -10,6 +10,7 @@ import artifact_templates
 import selfcheck
 import venue_conventions
 import prepare as draft_prepare
+import decision_cards
 from workflow_base import WorkflowError, author_focus, choice_schema, convention_values, frozen_artifacts, get_node, load, nodes, plans_from, required_outputs, value_choices, write
 from workflow_records import research_delivery
 from workflow_routing import ensure, next_id
@@ -272,7 +273,27 @@ def template_content(state, work, role):
     architecture = next((choice for choice in nodes(state)["R05"]["choices"]
                          if choice["id"] == "architecture"), {})
     ids = [option["id"] for option in architecture.get("options", [])]
-    return artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    content = artifact_templates.skeleton(role, hashes, author_focus(state, work), ids)
+    if role == "mainline_options" and state.get("craft_contract") == "2" and "research_map" in rows:
+        research = load(core.file_path(work, rows["research_map"]["path"]))
+        content = decision_cards.prepare_mainlines(content, research, author_focus(state, work))
+    return content
+
+
+def attach_card_choices(state, work, node, result, manifest):
+    """Derive the author choices for R04 decision cards into the result manifest (#91)."""
+    if node["round"] != "R04" or state.get("craft_contract") != "2" or not isinstance(result.get("choices"), list):
+        return
+    path = next((a.get("path") for a in result["artifacts"] if a.get("role") == "mainline_options"), None)
+    try:
+        data = load(core.file_path(work, path))
+        decision_cards.validate_mainlines(data, convention_values(state, work))
+    except (OSError, ValueError, KeyError, TypeError):
+        return  # preflight reports the unreadable record or the card error with its fix
+    before = result.get("choices")
+    decision_cards.attach_choices(result, data)
+    if result["choices"] != before:
+        write(manifest, result)
 
 
 # Roles produced by a generator the agent runs inside the stage, not by a JSON starter.
