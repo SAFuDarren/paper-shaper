@@ -165,6 +165,46 @@ class FrameworkCLI(unittest.TestCase):
             self.deliver()
             self.approve()
 
+    def test_start_prepare_fills_frozen_hashes_and_keeps_existing_files(self):
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        out = self.cli("start", "--prepare")
+        prepared = out["prepare"]
+        self.assertEqual(prepared["result"], "drafts/R04/result.json")
+        frozen = {a["role"]: a["sha256"] for n in self.state()["nodes"] if n["id"] == "R02" for a in n["artifacts"]}
+        focus = self.cli("packet")["author_focus"]["sha256"]
+        for role in ("mainline_options", "strengthening_plan"):
+            data = json.loads((self.work / "drafts/R04" / (role + ".json")).read_text(encoding="utf-8"))
+            self.assertEqual(data["research_map_sha256"], frozen["research_map"])
+            self.assertEqual(data["author_focus_sha256"], focus)
+        manifest = json.loads((self.work / prepared["result"]).read_text(encoding="utf-8"))
+        self.assertEqual({a["role"]: a["path"] for a in manifest["artifacts"]},
+                         {"mainline_options": "drafts/R04/mainline_options.json",
+                          "strengthening_plan": "drafts/R04/strengthening_plan.json"})
+        edited = self.work / "drafts/R04/mainline_options.json"
+        edited.write_text('{"edited": true}', encoding="utf-8")
+        again = self.cli("start", "--prepare")
+        self.assertTrue(again["already_started"])
+        self.assertIn("drafts/R04/mainline_options.json", again["prepare"]["existing"])
+        self.assertEqual(again["prepare"]["created"], [])
+        self.assertEqual(edited.read_text(encoding="utf-8"), '{"edited": true}')
+        self.assertEqual([s["command"][2] for s in again["next_steps"]], ["validate", "submit"])
+        self.assertEqual([s["command"][2] for s in self.cli("status")["next_steps"]], ["validate", "submit"])
+
+    def test_start_prepare_lists_free_text_without_stubs(self):
+        out = self.cli("start", "--prepare")
+        brief = next(i for i in out["prepare"]["to_fill"] if i["role"] == "goal_brief")
+        self.assertEqual(brief["path"], "drafts/R01/goal_brief.md")
+        self.assertFalse((self.work / brief["path"]).exists())
+        result = self.work / out["prepare"]["result"]
+        data = json.loads(result.read_text(encoding="utf-8"))
+        data.update(summary="Synthetic", self_check={"performed": True, "summary": "Synthetic"},
+                    choices=[{"id": "goal", "prompt": "Synthetic", "options": [{"id": "A", "label": "Synthetic"}]}])
+        result.write_text(json.dumps(data), encoding="utf-8")
+        failed = self.cli("submit", "--result", str(result), ok=False)
+        self.assertIn("all artifacts must exist", failed["error"])
+
     def test_relocation_preserves_approved_records_and_resumes_at_the_new_root(self):
         self.deliver()
         self.approve()

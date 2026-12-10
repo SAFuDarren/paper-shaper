@@ -9,6 +9,8 @@ and every placeholder is listed in ``placeholders``.
 from pathlib import Path
 import sys
 
+import prepare
+
 SCRIPT = Path(__file__).resolve().with_name("framework.py")
 
 MESSAGE_REF = "<author message reference>"
@@ -63,12 +65,17 @@ def for_route(work, route):
     current = route.get("current")
     if action == "work_current_node":
         if route.get("status") in START_STATUSES:
-            return [step(["start", work], f"Start {current} and receive its task packet.")]
+            return [step(["start", work, "--prepare"],
+                         f"Start {current}, receive its task packet and a prepared draft folder.")]
+        drafted = Path(work) / prepare.result_path(current)
+        if not drafted.is_file():
+            return [step(["start", work, "--prepare"],
+                         "Write the draft folder for the current task; existing files are kept.")]
+        result = str(drafted)
+        fill = ["every file and field listed in to_fill (rerun start --prepare to list them again)"]
         return [
-            step(["form", work], "Get the result manifest schema for the current task."),
-            step(["validate", work, "--result", RESULT], "Check the candidate delivery without changing state.",
-                 ["a result JSON listing every required artifact"]),
-            step(["submit", work, "--result", RESULT], "Freeze the delivery for author review.",
+            step(["validate", work, "--result", result], "Check the prepared delivery without changing state.", fill),
+            step(["submit", work, "--result", result], "Freeze the delivery for author review.",
                  ["a result JSON that passes validate"]),
         ]
     if action == "wait_for_human_review":
@@ -91,10 +98,11 @@ def for_route(work, route):
     return []
 
 
-def for_validation(work, result):
-    """Next steps after a read-only preflight."""
+def for_validation(work, result, result_path=None):
+    """Next steps after a read-only preflight of RESULT_PATH."""
     work = str(work)
+    path = str(result_path) if result_path else RESULT
     if result.get("ready_to_submit"):
-        return [step(["submit", work, "--result", RESULT], "The candidate delivery passed preflight; freeze it.")]
-    return [step(["validate", work, "--result", RESULT], "Fix the listed errors, then validate again.",
+        return [step(["submit", work, "--result", path], "The candidate delivery passed preflight; freeze it.")]
+    return [step(["validate", work, "--result", path], "Fix the listed errors, then validate again.",
                  ["corrections for every listed error"])]
