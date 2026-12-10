@@ -110,8 +110,11 @@ def attach(result, view, max_chars, measure, config=None):
     while kept and size() > max_chars:
         omitted.insert(0, kept.popitem()[0])
     if not kept:
-        del result["writing_templates"]
-        measure()
+        # Keep the pointer to the full templates when it fits; drop the block only when even that overflows.
+        del block["templates"]
+        if size() > max_chars:
+            del result["writing_templates"]
+            measure()
         return
     block["checks"] = view["checks"]
     if measure() > max_chars:

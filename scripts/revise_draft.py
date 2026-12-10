@@ -7,6 +7,7 @@ from pathlib import Path
 import edit_scope
 import ladder_scan as ls
 import selfcheck
+import craft_checklists
 import venue_conventions
 import decision_cards
 import workflow_state as core
@@ -97,6 +98,7 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
         conventions=values,
     )
     repair_plan = {p: [] for p in PASS_ORDER}
+    checklists = craft_checklists.for_passes(values)
     if decisions is not None:
         repair_plan["skeleton"].extend(decision_cards.plan_items(decisions, values))
     for f in initial_sc["findings"]:
@@ -115,6 +117,7 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
             "ladder": initial_ladder,
             "candidates": candidates,
             "repair_plan": repair_plan,
+            "pass_checklists": checklists,
             "initial_selfcheck": initial_sc,
             "passes": [],
             "final_selfcheck": initial_sc,
@@ -167,6 +170,7 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
             pass_rec = {
                 "pass_index": idx,
                 "pass": pname,
+                "craft_checklist": checklists[pname],
                 "ok": pass_ok,
                 "check_edit": pass_check,
                 "metric_gaming": gaming,

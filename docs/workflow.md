@@ -114,6 +114,8 @@ python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R0
 
 `submit` runs the same preflight as `validate`, fills null `research_map_sha256` and `manuscript_sha256` fields from sibling draft artifacts, generates and binds the self-check report when the contract requires one, and `--render` returns the author view.
 
+Each packet from R03 on also carries `craft_checklist`: at most 12 "write it this way" lines for that stage's layer, led by the resolved venue conventions. `revise-draft` returns one checklist per pass. The full rules stay in `references/writing-craft.md`.
+
 New work directories use the ladder contract and the **compact cadence**: the author answers at four checkpoints (goal and focus; paper plan and skeleton; section plans and writing permission; the finished manuscript). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked `"recommended": true`. Show `render` to the author and record the reply once with `review --delivery-id <checkpoint id> --decision approve|revise --message-ref ... --quote ...`. Name choices with `--select DECISION=OPTION` (or `NODE.DECISION=OPTION`), the R02 value focus with `--focus ID[,ID] [--focus-reason ...]`, author rules with `--prefer`, and writing permission at the section-plan checkpoint with `--authorize-writing`. A choice other than the recommended one marks the deliveries built on it stale for redoing. `init --cadence strict` keeps one review per delivery; `--legacy-v1` keeps the previous contract. `help` lists the core commands and `help --advanced` everything else.
 
 ## Understand complex projects & keep context focused

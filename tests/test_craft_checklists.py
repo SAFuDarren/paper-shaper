@@ -1,0 +1,97 @@
+"""Layer and revision-pass checklists inside packets (#95)."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+TESTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TESTS.parent / "scripts"))
+sys.path.insert(0, str(TESTS))
+import craft_checklists as cc  # noqa: E402
+import revise_draft  # noqa: E402
+import venue_conventions as vc  # noqa: E402
+from workflow_fixtures import WorkflowFixtures  # noqa: E402
+
+
+class GenerationTest(unittest.TestCase):
+    def test_every_configured_principle_yields_imperative_lines_within_the_cap(self):
+        config = cc.load_config()
+        blocks = cc.principles()
+        specs = list(config["stages"].values()) + list(config["passes"].values())
+        for spec in specs:
+            for pid in spec["principles"]:
+                lines = cc.rule_lines(pid, blocks)
+                self.assertTrue(lines, pid)
+                for line in lines:
+                    self.assertIn("：", line, pid)
+                    self.assertLessEqual(len(line), cc.MAX_LINE, line)
+                    self.assertNotIn("{", line, line)
+        for stage in config["stages"]:
+            self.assertLessEqual(len(cc.for_stage(stage)["items"]), config["cap"], stage)
+        for name, view in cc.for_passes().items():
+            self.assertLessEqual(len(view["items"]), config["cap"], name)
+
+    def test_unknown_or_ruleless_principles_fail_loudly(self):
+        with self.assertRaisesRegex(ValueError, "unknown principle"):
+            cc.rule_lines("no-such-principle")
+        with self.assertRaisesRegex(ValueError, "no numbered rule"):
+            cc.rule_lines("plain", {"plain": "Prose without a bold rule."})
+
+    def test_every_principle_of_a_layer_is_represented(self):
+        view = cc.for_stage("R07")
+        blocks = cc.principles()
+        for pid in view["principles"]:
+            first = cc.rule_lines(pid, blocks)[0]
+            self.assertIn(first, view["items"], pid)
+
+    def test_checklists_show_the_resolved_convention_values(self):
+        record = {"version": "1", "conventions": {
+            "future_work": {"value": "list", "basis": "exemplars"},
+            "paragraph_lines": {"value": "long", "basis": "exemplars"}}}
+        values = vc.resolve(record)
+        r04 = cc.for_stage("R04", values)["items"][0]
+        self.assertIn("list", r04)
+        passes = cc.for_passes(values)
+        self.assertIn("段落目标 14 行", passes["paragraphs"]["items"][0])
+        self.assertTrue(any("记号启发式：表达式出现 3 次" in line for line in passes["sentences"]["items"]))
+
+    def test_revise_draft_carries_a_checklist_per_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "main.tex").write_text("\\documentclass{article}\n\\begin{document}\n\\section{Results}\n"
+                                           "Synthetic result paragraph.\n\\end{document}\n", encoding="utf-8")
+            report = revise_draft.run_revise_draft(root, "main.tex")
+        self.assertEqual(set(report["pass_checklists"]), {"skeleton", "displays", "paragraphs", "sentences"})
+        self.assertTrue(any("必需" in line for line in report["pass_checklists"]["skeleton"]["items"]))
+
+
+class PacketChecklistTest(WorkflowFixtures, unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name).resolve()
+        self.work = self.root / "paper"
+
+    def to_r04_packet(self, *flags):
+        self.cli("init", "--project-root", str(self.root), "--cadence", "strict", *flags)
+        for _ in range(3):
+            self.deliver()
+            self.approve()
+        self.cli("start")
+        return self.cli("packet")
+
+    def test_new_contract_packets_carry_the_layer_checklist_within_budget(self):
+        packet = self.to_r04_packet()
+        block = packet["craft_checklist"]
+        self.assertTrue(block["items"][0].startswith("本稿惯例"))
+        self.assertIn("craft-l0", block["principles"])
+        self.assertLessEqual(packet["chars"], packet["budget_chars"])
+
+    def test_legacy_packets_are_unchanged(self):
+        packet = self.to_r04_packet("--legacy-v1")
+        self.assertNotIn("craft_checklist", packet)
+
+
+if __name__ == "__main__":
+    unittest.main()

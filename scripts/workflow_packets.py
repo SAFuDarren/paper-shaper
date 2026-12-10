@@ -7,6 +7,7 @@ import planning_records
 import venue_conventions
 import decision_cards
 import writing_templates
+import craft_checklists
 from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs, workflow_conventions
 from workflow_routing import ensure, next_id, route
 from workflow_providers import active_caps, providers_for
@@ -258,6 +259,7 @@ def packet(state, work, max_chars=None, request=None):
     stage = node["round"]
     contract = stage_contract(state, node, stage)
     templates = None
+    checklist = None
     inherited = []
     refs = contract.pop("inherit")
     capabilities = active_caps(state, stage)
@@ -327,6 +329,7 @@ def packet(state, work, max_chars=None, request=None):
             result["venue_conventions"] = venue_conventions.packet_view(record)
         if state.get("craft_contract") == "2" and not request:
             templates = writing_templates.packet_view(stage, result["unit"], venue_conventions.resolve(record))
+            checklist = craft_checklists.for_stage(stage, venue_conventions.resolve(record))
         prefs = approved_author_preferences(state, work)
         if prefs:
             result["author_preferences"] = prefs
@@ -345,8 +348,11 @@ def packet(state, work, max_chars=None, request=None):
                 auth["return_to_author"] = auth.get("method") == "author_drafts"
             result["writing_authority"] = auth
     result = fit_materials(state, node, request, result, max_chars)
+    # Unit-specific templates first; the layer checklist then fills what budget remains and degrades to a pointer.
     if templates:
         writing_templates.attach(result, templates, max_chars, lambda: packet_size(result))
+    if checklist:
+        craft_checklists.attach(result, checklist, max_chars, lambda: packet_size(result))
     return result
 
 
