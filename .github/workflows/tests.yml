@@ -1,7 +1,9 @@
 name: Tests
 
 on:
+  # Feature branches are tested through their pull request; pushes test the default branch.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -12,7 +14,8 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    # PyPy runs the full suite in well over 10 minutes; keep headroom so no job is cut short.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
