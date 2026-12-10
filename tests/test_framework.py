@@ -107,7 +107,7 @@ class FrameworkCLI(unittest.TestCase):
             research_map.save(drafts / (role + ".json"), data)
         return {role: drafts / (role + ".json") for role in records}
 
-    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None, extra_artifacts=None, render=False):
+    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None, extra_artifacts=None, render=False, recommended=None):
         self.cli("start")
         value = self.cli("form")
         value["summary"] = "Synthetic research fixture for " + value["node"]
@@ -118,6 +118,9 @@ class FrameworkCLI(unittest.TestCase):
             choice["options"] = [{"id": "A", "label": "Synthetic option A"}]
             if multiple:
                 choice["options"].append({"id": "B", "label": "Synthetic option B"})
+            for option in choice["options"]:
+                if option["id"] == recommended:
+                    option["recommended"] = True
         drafts = self.work / "drafts"
         drafts.mkdir(exist_ok=True)
         research_files = self.research_fixture(drafts) if value["node"] == "R02" and self.state().get("research_contract") else {}

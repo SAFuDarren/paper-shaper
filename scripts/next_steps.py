@@ -36,7 +36,11 @@ def step(args, why, needs=()):
 
 def needs_selection(choices):
     """True when the author must name an option for at least one decision."""
-    return any(c.get("id") == "value_focus" or len(c.get("options") or []) > 1 for c in choices or [])
+    return any(is_focus(c) or len(c.get("options") or []) > 1 for c in choices or [])
+
+
+def is_focus(choice):
+    return choice.get("id", "").rpartition(".")[2] == "value_focus"
 
 
 def review_steps(work, route):
@@ -46,19 +50,26 @@ def review_steps(work, route):
                "--message-ref", MESSAGE_REF, "--quote", QUOTE]
     needs = ["the author's reply to this exact delivery"]
     for choice in choices:
-        if choice.get("id") == "value_focus":
+        if is_focus(choice):
             approve += ["--focus", FOCUS]
         elif len(choice.get("options") or []) > 1:
             approve += ["--select", f"{choice['id']}=<option the author chose>"]
     if needs_selection(choices):
         needs.append("the option the author chose for each listed decision")
-    return [
+    members = (route.get("checkpoint") or {}).get("members") or []
+    steps = [
         step(["render", work], "Show the author the decision view for this delivery."),
         step(approve, "Record the author's approval and chosen options.", needs),
         step(["review", work, "--delivery-id", did, "--decision", "revise",
               "--message-ref", MESSAGE_REF, "--quote", QUOTE],
-             "Record a revision request when the author asks for changes instead.", needs[:1]),
+             "Record a revision request when the author asks for changes instead"
+             + (" (add --node to name the delivery to redo)." if len(members) > 1 else "."), needs[:1]),
     ]
+    if members and all(m.startswith("R06:") for m in members):
+        steps.insert(2, step(approve + ["--authorize-writing"],
+                             "Approve the section plans and record writing permission from the same reply.",
+                             needs + ["the author's explicit permission to write"]))
+    return steps
 
 
 def for_route(work, route):

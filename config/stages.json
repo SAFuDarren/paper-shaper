@@ -324,5 +324,40 @@
         "compression-failure"
       ]
     }
+  },
+  "cadence": {
+    "default": "strict",
+    "compact": {
+      "checkpoints": [
+        {
+          "rounds": [
+            "R01",
+            "R02"
+          ],
+          "title": "立项与焦点"
+        },
+        {
+          "rounds": [
+            "R03",
+            "R04",
+            "R05"
+          ],
+          "title": "成稿方案与骨架"
+        },
+        {
+          "rounds": [
+            "R06"
+          ],
+          "title": "章节规划与写作授权"
+        },
+        {
+          "rounds": [
+            "R07",
+            "R08"
+          ],
+          "title": "成稿终审"
+        }
+      ]
+    }
   }
 }

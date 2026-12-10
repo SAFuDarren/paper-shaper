@@ -32,6 +32,7 @@ import selfcheck
 import revise_draft
 import next_steps
 import prepare as draft_prepare
+import cadence
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_ERROR = None
@@ -145,7 +146,7 @@ def propose_preferences_from_quote(quote, message_ref):
     return rules
 
 
-def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_reason=None):
+def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_reason=None, review_cadence=None):
     if not Path(project_root).is_dir():
         raise WorkflowError("project root must be an existing directory")
     work.mkdir(parents=True, exist_ok=True)
@@ -165,12 +166,18 @@ def init(work, project_root, author_voice=None, ladder_v2=False, intro_order_rea
             if not core.nonempty(intro_order_reason):
                 raise WorkflowError("intro_order_reason must be non-empty")
             state["intro_order_reason"] = intro_order_reason
+        review_cadence = review_cadence or STAGES.get("cadence", {}).get("default", "strict")
+        if review_cadence not in cadence.CADENCES:
+            raise WorkflowError("cadence must be strict or compact")
+        if review_cadence == "compact":
+            state["cadence"] = "compact"
         write(work / "workflow-state.json", state)
     out = {"created": str(work / "workflow-state.json"), "mode": "plan_only"}
     if author_voice:
         out["author_voice"] = author_voice
     if ladder_v2:
         out["ladder_contract"] = "2"
+    out["cadence"] = review_cadence
     return out
 
 
@@ -240,7 +247,90 @@ def active_compression_failures(state, work):
     return recs
 
 
+def compact_next_id(state):
+    """Next node to work on under compact cadence, skipping deliveries that await checkpoint review."""
+    by_id = nodes(state)
+    for nid in core.REQUIRED:
+        if by_id[nid]["status"] not in {"approved", "awaiting_review"}:
+            return nid
+    if any(by_id[nid]["status"] != "approved" for nid in core.REQUIRED):
+        return None
+    ids = [u["id"] for u in state["units"]]
+    if not ids:
+        raise WorkflowError("R05 has no approved unit list")
+    order = ["R06:" + u for u in ids]
+    if state["mode"] == "guided_writing":
+        order += ["R07:" + u for u in check_ladder_order(state, state["units"])] + ["R08"]
+    for nid in order:
+        if nid not in by_id or by_id[nid]["status"] not in {"approved", "awaiting_review"}:
+            return nid
+    return None
+
+
+def review_position(state, nid):
+    units = [u["id"] for u in state["units"]]
+    r, _, unit = nid.partition(":")
+    return (cadence.group_index(nid), int(r[1:]), units.index(unit) if unit in units else -1)
+
+
+def pending_reviews(state):
+    """Deliveries awaiting the author, in checkpoint order."""
+    return sorted((n for n in state["nodes"] if n["status"] == "awaiting_review"),
+                  key=lambda n: review_position(state, n["id"]))
+
+
+def provisional_basis_for(state, node):
+    """Decisions this node assumes from same-checkpoint deliveries that still await review."""
+    basis = {}
+    by_id = nodes(state)
+    for dep in node["depends_on"]:
+        other = by_id.get(dep)
+        if other is not None and other["status"] == "approved":
+            continue
+        if (other is not None and other["status"] == "awaiting_review"
+                and cadence.same_group(state, dep, node["id"])):
+            assumed = cadence.basis_choice(other)
+            if assumed is None:
+                raise WorkflowError(dep + " has a decision with several options and no single recommendation; "
+                                    "record the checkpoint review before starting " + node["id"])
+            basis[dep] = assumed
+            continue
+        raise WorkflowError("prerequisites must be human-approved")
+    return basis
+
+
+def can_proceed(state, nid):
+    node = get_node(state, nid)
+    if node["status"] == "working":
+        return True
+    try:
+        provisional_basis_for(state, node)
+    except WorkflowError:
+        return False
+    return True
+
+
+def group_delivery_id(state, ids):
+    if len(ids) == 1:
+        return core.snapshot(state, ids[0])
+    return core.packed({nid: core.snapshot(state, nid) for nid in ids})
+
+
+def node_decision(state, nid):
+    """The author's recorded choices, or the assumed basis while the node awaits checkpoint review."""
+    node = nodes(state).get(nid)
+    if not node:
+        return None
+    if node["status"] == "approved" and node.get("decision_summary"):
+        return json.loads(node["decision_summary"])
+    if cadence.compact(state) and node["status"] == "awaiting_review":
+        return cadence.basis_choice(node)
+    return None
+
+
 def next_id(state):
+    if cadence.compact(state):
+        return compact_next_id(state)
     by_id = nodes(state)
     for nid in core.REQUIRED:
         if by_id[nid]["status"] != "approved":
@@ -347,13 +437,14 @@ def readiness_summary(paths):
 
 def _selected_central_claim(state, work):
     r04 = nodes(state).get("R04")
-    if not r04 or r04["status"] != "approved":
+    decision = node_decision(state, "R04")
+    if not r04 or not decision:
         return None
     art = next((a for a in r04["artifacts"] if a["role"] == "mainline_options"), None)
-    if not art or not r04.get("decision_summary"):
+    if not art:
         return None
     try:
-        chosen = json.loads(r04["decision_summary"]).get("mainline")
+        chosen = decision.get("mainline")
         data = load(core.file_path(work, art["path"]))
         opt = next((o for o in data["options"] if o["id"] == chosen), None)
         return opt.get("central_claim") if opt else None
@@ -555,11 +646,34 @@ def review_delivery(state, node, work):
             "choices": node["choices"], "human_review": STAGES[node["round"]]["human_review"]}
 
 
+def checkpoint_route(state, work, pending):
+    ids = [n["id"] for n in pending]
+    index = cadence.group_index(ids[0])
+    rounds = list(dict.fromkeys(n["round"] for n in pending))
+    result = {"record_check": "PASS", "mode": state["mode"], "current": ids[0], "status": "awaiting_review",
+              "action": "wait_for_human_review",
+              "checkpoint": {"index": index + 1, "title": cadence.title(index), "members": ids},
+              "human_review": " ".join(STAGES[r]["human_review"] for r in rounds)}
+    if len(pending) == 1:
+        result.update(review_delivery(state, pending[0], work))
+        return result
+    result["delivery_id"] = group_delivery_id(state, ids)
+    result["choices"] = [{**choice, "id": n["id"] + "." + choice["id"]} for n in pending for choice in n["choices"]]
+    result["members"] = [{"node": n["id"], "summary": n["result_summary"], "artifacts": n["artifacts"],
+                          "blocking_issues": n["blocking_issues"], "open_items": n["open_items"],
+                          "provisional_basis": n.get("provisional_basis") or {}} for n in pending]
+    return result
+
+
 def route(state, work):
     errors = checks(state, work)
     if errors:
         return {"record_check": "FAIL", "errors": errors, "action": "reopen affected nodes; never refresh old approval hashes"}
     nid = next_id(state)
+    if cadence.compact(state):
+        pending = pending_reviews(state)
+        if pending and (nid is None or not can_proceed(state, nid)):
+            return checkpoint_route(state, work, pending)
     if nid is None:
         return {"record_check": "PASS", "mode": state["mode"], "current": None,
                 "action": "planning_complete_stop" if state["mode"] == "plan_only" else "manuscript_review_complete_no_submission"}
@@ -739,10 +853,11 @@ def related_texts(state, node):
 
 def selected_mainline_context(state, work):
     node = nodes(state)["R04"]
-    if node["status"] != "approved" or state.get("research_contract") != "1":
+    decision = node_decision(state, "R04")
+    if not decision or "mainline" not in decision or state.get("research_contract") != "1":
         return {}
     artifact = next(a for a in node["artifacts"] if a["role"] == "mainline_options")
-    chosen = json.loads(node["decision_summary"])["mainline"]
+    chosen = decision["mainline"]
     option = next(o for o in load(core.file_path(work, artifact["path"]))["options"] if o["id"] == chosen)
     result = {}
     narrative = option.get("narrative")
@@ -951,6 +1066,10 @@ def packet(state, work, max_chars=None, request=None):
             if n and n["status"] == "approved":
                 inherited.append({"node": ref, "summary": n["result_summary"],
                                   "human_decisions": n["decision_summary"],
+                                  "artifact_refs": delivery_refs(n)})
+            elif n and ref in (node.get("provisional_basis") or {}):
+                inherited.append({"node": ref, "summary": n["result_summary"], "provisional": True,
+                                  "assumed_decisions": node["provisional_basis"][ref],
                                   "artifact_refs": delivery_refs(n)})
         focus = author_focus(state, work)
         result = {"node": node["id"], "unit": next((u for u in state["units"] if u["id"] == node["unit"]), None),
@@ -1641,6 +1760,8 @@ def mutate(state, work, args):
     ensure(state, work)
     if command in {"review", "authorize"} and any(not core.nonempty(v) for v in [args.message_ref, args.quote]):
         raise WorkflowError("human review/authority needs a nonblank message reference and quotation")
+    if command == "review" and cadence.compact(state) and pending_reviews(state):
+        return review_checkpoint(state, work, args)
     if command == "bind":
         if any(n["status"] in {"working", "awaiting_review"} for n in state["nodes"]):
             raise WorkflowError("finish revision/reopen the current task before changing its provider; old approved results keep their frozen provenance")
@@ -1715,8 +1836,11 @@ def mutate(state, work, args):
     if command == "start":
         if node["status"] not in {"not_started", "stale", "revision_requested"}:
             raise WorkflowError("cannot start this status: " + node["status"])
-        if any(nodes(state)[d]["status"] != "approved" for d in node["depends_on"]):
-            raise WorkflowError("prerequisites must be human-approved")
+        basis = provisional_basis_for(state, node)
+        if basis:
+            node["provisional_basis"] = basis
+        else:
+            node.pop("provisional_basis", None)
         comp_recs = active_compression_failures(state, work)
         if comp_recs:
             earliest = min(comp_recs, key=lambda r: int(r["reopen_stage"][1:]))
@@ -1899,99 +2023,20 @@ def mutate(state, work, args):
             response["review_markdown"] = render_review(state, work, nid)
         return response
     if command == "review":
-        inline_prefs = inline_preferences(args)
         if node["status"] != "awaiting_review":
             raise WorkflowError("human review must refer to a concrete awaiting-review delivery")
         if not core.nonempty(args.delivery_id):
             raise WorkflowError("review needs --delivery-id from the delivery shown to the author")
         if args.delivery_id != core.snapshot(state, nid):
             raise WorkflowError("delivery ID does not match the awaiting-review delivery; confirm the intended version")
+        inline_prefs = inline_preferences(args)
         if args.decision == "revise":
-            proposed = []
-            if getattr(args, "preferences_file", None):
-                pref_doc = load(args.preferences_file)
-                planning_records.author_preferences(pref_doc)
-                proposed.extend(pref_doc["rules"])
-            else:
-                proposed.extend(propose_preferences_from_quote(args.quote, args.message_ref))
-            confirmed_now = []
-            if proposed:
-                if getattr(args, "confirm_preferences", False):
-                    existing = state.setdefault("author_preferences", [])
-                    existing_ids = {r["id"] for r in existing}
-                    for r in proposed:
-                        r_conf = {**r, "confirmed": True}
-                        if r_conf["id"] not in existing_ids:
-                            existing.append(r_conf)
-                            existing_ids.add(r_conf["id"])
-                            confirmed_now.append(r_conf)
-                else:
-                    pending = state.setdefault("pending_preferences", [])
-                    pending_ids = {r["id"] for r in pending}
-                    for r in proposed:
-                        if r["id"] not in pending_ids:
-                            pending.append(r)
-                            pending_ids.add(r["id"])
-            confirmed_now.extend(confirm_preferences(state, inline_prefs))
-            node["history"].append({"event": "revision_requested", "message_ref": args.message_ref,
-                                    "user_quote": args.quote, "delivery_id": args.delivery_id,
-                                    "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
-            node["status"] = "revision_requested"
-            event(state, "revise", nid, message_ref=args.message_ref, delivery_id=args.delivery_id)
-            out = {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
-            if proposed and not confirmed_now:
-                out["proposed_preferences"] = proposed
-            if confirmed_now:
-                out["confirmed_preferences"] = confirmed_now
-            return out
+            return revise_node(state, node, args, inline_prefs)
         if node["blocking_issues"]:
             raise WorkflowError("resolve blockers or explicitly revise the delivery scope before approval")
-        if node["round"] == "R04":
-            try:
-                research_delivery(state, work, node["round"], node["artifacts"], require_plan=True)
-            except ValueError as exc:
-                raise WorkflowError("R04 needs complete assessment before approval; revise and resubmit: " + str(exc)) from exc
         chosen = select(node["choices"], review_selection(args, nid))
-        if node["round"] == "R05":
-            plan_path = next(core.file_path(work, a["path"]) for a in node["artifacts"] if a["role"] == "unit_plan")
-            selected = plans_from(plan_path, node["choices"])[chosen["architecture"]]
-            state["units"], state["order"] = selected["units"], selected["order"]
-            valid_units = {u["id"] for u in state["units"]}
-            retired = [n for n in state["nodes"] if n["round"] == "R08" or
-                       (n["round"] in {"R06", "R07"} and n["unit"] not in valid_units)]
-            state.setdefault("retired_nodes", []).extend(copy.deepcopy(retired))
-            retired_ids = {n["id"] for n in retired}
-            state["nodes"] = [n for n in state["nodes"] if n["id"] not in retired_ids]
-            if state["writing_authority"]:
-                state["writing_authority"] = {u: a for u, a in state["writing_authority"].items() if u in valid_units}
-                if not state["writing_authority"]:
-                    state["mode"], state["writing_authority"] = "plan_only", None
-            for unit in state["units"]:
-                get_node(state, "R06:" + unit["id"], create=True)
-        confirmed_prefs = []
-        if getattr(args, "confirm_preferences", False) or getattr(args, "preferences_file", None):
-            to_confirm = list(state.pop("pending_preferences", [])) if getattr(args, "confirm_preferences", False) else []
-            if getattr(args, "preferences_file", None):
-                pref_doc = load(args.preferences_file)
-                planning_records.author_preferences(pref_doc)
-                to_confirm.extend(pref_doc["rules"])
-            if to_confirm:
-                existing = state.setdefault("author_preferences", [])
-                existing_ids = {r["id"] for r in existing}
-                for r in to_confirm:
-                    r_conf = {**r, "confirmed": True}
-                    if r_conf["id"] not in existing_ids:
-                        existing.append(r_conf)
-                        existing_ids.add(r_conf["id"])
-                        confirmed_prefs.append(r_conf)
-        confirmed_prefs.extend(confirm_preferences(state, inline_prefs))
-        node["decision_summary"] = json.dumps(chosen, ensure_ascii=False, sort_keys=True)
-        node["status"] = "approved"
-        node["approval"] = {"actor": "user", "message_ref": args.message_ref, "user_quote": args.quote,
-                             "scope": nid, "delivery_id": args.delivery_id,
-                             "snapshot_sha256": core.snapshot(state, nid)}
-        event(state, "approved", nid, message_ref=args.message_ref, selection=chosen,
-              delivery_id=args.delivery_id)
+        confirmed_prefs = confirm_review_preferences(state, args, inline_prefs)
+        approve_node(state, work, node, chosen, args)
         ensure(state, work)
         out = {"approved": nid, "delivery_id": args.delivery_id, "selection": chosen, "next": route(state, work),
                "note": "Record consistency only; actual human authorization must exist."}
@@ -2053,6 +2098,236 @@ def confirm_preferences(state, rules):
             known.add(rule["id"])
             added.append(rule)
     return added
+
+
+def revise_node(state, node, args, inline_prefs):
+    """Record a revision request on NODE from the author's reply."""
+    nid = node["id"]
+    proposed = []
+    if getattr(args, "preferences_file", None):
+        pref_doc = load(args.preferences_file)
+        planning_records.author_preferences(pref_doc)
+        proposed.extend(pref_doc["rules"])
+    else:
+        proposed.extend(propose_preferences_from_quote(args.quote, args.message_ref))
+    confirmed_now = []
+    if proposed:
+        if getattr(args, "confirm_preferences", False):
+            existing = state.setdefault("author_preferences", [])
+            existing_ids = {r["id"] for r in existing}
+            for r in proposed:
+                r_conf = {**r, "confirmed": True}
+                if r_conf["id"] not in existing_ids:
+                    existing.append(r_conf)
+                    existing_ids.add(r_conf["id"])
+                    confirmed_now.append(r_conf)
+        else:
+            pending = state.setdefault("pending_preferences", [])
+            pending_ids = {r["id"] for r in pending}
+            for r in proposed:
+                if r["id"] not in pending_ids:
+                    pending.append(r)
+                    pending_ids.add(r["id"])
+    confirmed_now.extend(confirm_preferences(state, inline_prefs))
+    node["history"].append({"event": "revision_requested", "message_ref": args.message_ref,
+                            "user_quote": args.quote, "delivery_id": args.delivery_id,
+                            "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
+    node["status"] = "revision_requested"
+    event(state, "revise", nid, message_ref=args.message_ref, delivery_id=args.delivery_id)
+    out = {"node": nid, "status": "revision_requested", "delivery_id": args.delivery_id}
+    if proposed and not confirmed_now:
+        out["proposed_preferences"] = proposed
+    if confirmed_now:
+        out["confirmed_preferences"] = confirmed_now
+    return out
+
+
+def confirm_review_preferences(state, args, inline_prefs):
+    confirmed_prefs = []
+    if getattr(args, "confirm_preferences", False) or getattr(args, "preferences_file", None):
+        to_confirm = list(state.pop("pending_preferences", [])) if getattr(args, "confirm_preferences", False) else []
+        if getattr(args, "preferences_file", None):
+            pref_doc = load(args.preferences_file)
+            planning_records.author_preferences(pref_doc)
+            to_confirm.extend(pref_doc["rules"])
+        if to_confirm:
+            existing = state.setdefault("author_preferences", [])
+            existing_ids = {r["id"] for r in existing}
+            for r in to_confirm:
+                r_conf = {**r, "confirmed": True}
+                if r_conf["id"] not in existing_ids:
+                    existing.append(r_conf)
+                    existing_ids.add(r_conf["id"])
+                    confirmed_prefs.append(r_conf)
+    confirmed_prefs.extend(confirm_preferences(state, inline_prefs))
+    return confirmed_prefs
+
+
+def approve_node(state, work, node, chosen, args, checkpoint=None):
+    """Record the author's approval of NODE with CHOSEN options."""
+    nid = node["id"]
+    if node["round"] == "R04":
+        try:
+            research_delivery(state, work, node["round"], node["artifacts"], require_plan=True)
+        except ValueError as exc:
+            raise WorkflowError("R04 needs complete assessment before approval; revise and resubmit: " + str(exc)) from exc
+    if node["round"] == "R05":
+        plan_path = next(core.file_path(work, a["path"]) for a in node["artifacts"] if a["role"] == "unit_plan")
+        selected = plans_from(plan_path, node["choices"])[chosen["architecture"]]
+        state["units"], state["order"] = selected["units"], selected["order"]
+        valid_units = {u["id"] for u in state["units"]}
+        retired = [n for n in state["nodes"] if n["round"] == "R08" or
+                   (n["round"] in {"R06", "R07"} and n["unit"] not in valid_units)]
+        state.setdefault("retired_nodes", []).extend(copy.deepcopy(retired))
+        retired_ids = {n["id"] for n in retired}
+        state["nodes"] = [n for n in state["nodes"] if n["id"] not in retired_ids]
+        if state["writing_authority"]:
+            state["writing_authority"] = {u: a for u, a in state["writing_authority"].items() if u in valid_units}
+            if not state["writing_authority"]:
+                state["mode"], state["writing_authority"] = "plan_only", None
+        for unit in state["units"]:
+            get_node(state, "R06:" + unit["id"], create=True)
+    node["decision_summary"] = json.dumps(chosen, ensure_ascii=False, sort_keys=True)
+    node["status"] = "approved"
+    node["approval"] = {"actor": "user", "message_ref": args.message_ref, "user_quote": args.quote,
+                        "scope": nid, "delivery_id": args.delivery_id,
+                        "snapshot_sha256": core.snapshot(state, nid)}
+    if checkpoint:
+        node["approval"]["checkpoint"] = checkpoint
+    event(state, "approved", nid, message_ref=args.message_ref, selection=chosen,
+          delivery_id=args.delivery_id)
+
+
+def checkpoint_selection(args, pending):
+    """Assign inline and file selections to the checkpoint member that owns each decision."""
+    ids = [n["id"] for n in pending]
+    owners = {}
+    for n in pending:
+        for choice in n["choices"]:
+            owners.setdefault(choice["id"], []).append(n["id"])
+
+    def owner(key):
+        node_part, dot, decision = key.rpartition(".")
+        if dot and node_part:
+            if node_part not in ids:
+                raise WorkflowError(f"{node_part} is not part of the checkpoint under review ({', '.join(ids)})")
+            return node_part, decision
+        found = owners.get(key, [])
+        if len(found) != 1:
+            raise WorkflowError(f"decision {key} is {'ambiguous' if found else 'unknown'} in this checkpoint; "
+                                "qualify it as NODE.DECISION")
+        return found[0], key
+
+    given = {nid: {} for nid in ids}
+    sources = {}
+    file_data = load(args.selection_file) if getattr(args, "selection_file", None) else {}
+    if not isinstance(file_data, dict):
+        raise WorkflowError("selection-file must contain a decision-to-option object")
+    for key, value in file_data.items():
+        nid, decision = owner(key)
+        given[nid][decision] = value
+        sources[(nid, decision)] = "file"
+    inline = {}
+    for item in getattr(args, "select", None) or []:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip() or not value.strip():
+            raise WorkflowError("--select needs DECISION=OPTION[,OPTION]")
+        values = [v.strip() for v in value.split(",") if v.strip()]
+        inline[owner(key.strip())] = values if len(values) > 1 else values[0]
+    if getattr(args, "focus", None):
+        selected = [v.strip() for v in args.focus.split(",") if v.strip()]
+        inline[owner("value_focus")] = {"selected": selected, "reason": getattr(args, "focus_reason", None)}
+    elif getattr(args, "focus_reason", None):
+        raise WorkflowError("--focus-reason needs --focus")
+    for (nid, decision), value in inline.items():
+        if sources.get((nid, decision)) == "file":
+            raise WorkflowError("decision given both inline and in the selection file: " + decision)
+        given[nid][decision] = value
+    return given
+
+
+def invalidate_provisional(state, pending, starts, reason):
+    """Mark awaiting deliveries built on STARTS (directly or transitively) stale."""
+    affected = set(starts)
+    for n in pending:
+        if set(n.get("provisional_basis") or {}) & affected:
+            affected.add(n["id"])
+    stale = []
+    for n in pending:
+        if n["id"] in affected and n["status"] == "awaiting_review" and n["id"] not in starts:
+            n["history"].append({"event": "provisional_basis_changed", "reason": reason,
+                                 "previous": {k: copy.deepcopy(v) for k, v in n.items() if k != "history"}})
+            n.update(status="stale", approval=None, decision_summary="")
+            stale.append(n["id"])
+    for nid in starts:
+        node = nodes(state)[nid]
+        if node["status"] == "awaiting_review":
+            node["history"].append({"event": "provisional_basis_changed", "reason": reason,
+                                    "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
+            node.update(status="stale", approval=None, decision_summary="")
+            stale.append(nid)
+    if stale:
+        event(state, "provisional_invalidated", None, nodes=sorted(stale), reason=reason)
+    return sorted(stale)
+
+
+def review_checkpoint(state, work, args):
+    """Record one author reply for every delivery in the open checkpoint (#79)."""
+    pending = pending_reviews(state)
+    ids = [n["id"] for n in pending]
+    if not core.nonempty(args.delivery_id):
+        raise WorkflowError("review needs --delivery-id from the checkpoint shown to the author")
+    if args.delivery_id != group_delivery_id(state, ids):
+        raise WorkflowError("delivery ID does not match the checkpoint awaiting review; show the current checkpoint and confirm")
+    inline_prefs = inline_preferences(args)
+    if args.decision == "revise":
+        target = getattr(args, "node", None) or ids[-1]
+        if target not in ids:
+            raise WorkflowError(f"--node must name a delivery in this checkpoint: {', '.join(ids)}")
+        out = revise_node(state, nodes(state)[target], args, inline_prefs)
+        dependents = [n["id"] for n in pending if target in (n.get("provisional_basis") or {})]
+        out["stale"] = invalidate_provisional(state, pending, dependents,
+                                              f"revision requested on {target}") if dependents else []
+        out["checkpoint"] = ids
+        return out
+    blocked = [n["id"] for n in pending if n["blocking_issues"]]
+    if blocked:
+        raise WorkflowError("resolve blockers or explicitly revise before approval: " + ", ".join(blocked))
+    given = checkpoint_selection(args, pending)
+    chosen_all = {n["id"]: select(n["choices"], given[n["id"]]) for n in pending}
+    confirmed_prefs = confirm_review_preferences(state, args, inline_prefs)
+    approved, stale = [], []
+    for index, node in enumerate(pending):
+        if node["status"] != "awaiting_review":
+            continue
+        chosen = chosen_all[node["id"]]
+        approve_node(state, work, node, chosen, args, checkpoint=ids if len(ids) > 1 else None)
+        approved.append({"node": node["id"], "selection": chosen})
+        later = [n for n in pending[index + 1:] if n["status"] == "awaiting_review"
+                 and cadence.diverges((n.get("provisional_basis") or {}).get(node["id"]), chosen)]
+        if later:
+            stale += invalidate_provisional(state, pending, [n["id"] for n in later],
+                                            f"author chose differently at {node['id']}")
+    out = {"approved": [row["node"] for row in approved], "selections": {r["node"]: r["selection"] for r in approved},
+           "delivery_id": args.delivery_id, "checkpoint": ids,
+           "note": "Record consistency only; actual human authorization must exist."}
+    if len(approved) == 1 and len(ids) == 1:
+        out["approved"], out["selection"] = approved[0]["node"], approved[0]["selection"]
+    if stale:
+        out["stale"] = sorted(set(stale))
+        out["redo"] = "Redo the stale deliveries; they were built on an option the author did not choose."
+    if confirmed_prefs:
+        out["confirmed_preferences"] = confirmed_prefs
+    if getattr(args, "authorize_writing", False):
+        if stale or any(not nid.startswith("R06:") for nid in ids):
+            raise WorkflowError("--authorize-writing applies to the section-plan checkpoint once every plan is approved")
+        ensure(state, work)
+        grant = argparse.Namespace(command="authorize", unit="all", method=None, author_voice=None,
+                                   message_ref=args.message_ref, quote=args.quote)
+        out["writing_authority"] = mutate(state, work, grant)
+    ensure(state, work)
+    out["next"] = route(state, work)
+    return out
 
 
 def frozen_artifacts(state, node_id):
@@ -2136,8 +2411,25 @@ def template_artifact(state, work, args):
     return content
 
 
-def render_review(state, work, wanted):
+def render_checkpoint(state, work, pending):
+    ids = [n["id"] for n in pending]
+    index = cadence.group_index(ids[0])
+    did = group_delivery_id(state, ids)
+    parts = [f"# Checkpoint {index + 1}: {cadence.title(index)}", "",
+             "One reply covers every delivery below.", "", f"Checkpoint delivery: {did}", ""]
+    for n in pending:
+        parts.append(render_review(state, work, n["id"], delivery_id=did))
+    return "\n".join(parts)
+
+
+def render_review(state, work, wanted, delivery_id=None):
     ensure(state, work)
+    if not wanted and cadence.compact(state):
+        pending = pending_reviews(state)
+        if len(pending) > 1:
+            return render_checkpoint(state, work, pending)
+        if pending:
+            wanted = pending[0]["id"]
     nid = wanted or next_id(state)
     node = nodes(state).get(nid)
     if (not node or node["status"] not in {"approved", "awaiting_review"}
@@ -2161,7 +2453,7 @@ def render_review(state, work, wanted):
         for role, record in rows.items()
         if role in names and (role != "section_plan" or Path(record["path"]).suffix.lower() == ".json")
     }
-    delivery_id = (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
+    delivery_id = delivery_id or (node.get("approval") or {}).get("delivery_id") or core.snapshot(state, nid)
     return review_render.render(node, delivery_id, records)
 
 
@@ -2189,6 +2481,8 @@ def parser():
             s.add_argument("--ladder-v2", action="store_true",
                            help="enable top-down ladder gates (displays-before-prose, body-before-intro, selfcheck binding)")
             s.add_argument("--intro-order-reason", help="explicit author reason to write intro/abstract before body units")
+            s.add_argument("--cadence", choices=list(cadence.CADENCES),
+                           help="strict: one review per delivery; compact: four author checkpoints")
         if name == "start":
             s.add_argument("--max-chars", type=int, default=8000)
             s.add_argument("--edit-spec", type=Path)
@@ -2286,6 +2580,9 @@ def parser():
             s.add_argument("--focus-reason", help="the author's stated reason for the value focus")
             s.add_argument("--prefer", action="append", default=[], metavar="RULE",
                            help="record a confirmed author preference from this reply; repeatable")
+            s.add_argument("--node", help="checkpoint member to revise (default: the last one)")
+            s.add_argument("--authorize-writing", action="store_true",
+                           help="at the section-plan checkpoint, also record writing permission for all units")
         if name == "reopen":
             s.add_argument("--node", required=True)
             s.add_argument("--reason", required=True)
@@ -2347,6 +2644,7 @@ def main():
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
                       "planning_scope": "init [--author-voice ...] [--ladder-v2] runs full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
+                      "cadence": "init --cadence compact groups author reviews into four checkpoints (R01-R02, R03-R05, every R06, every R07 with R08). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked recommended:true; review --delivery-id <checkpoint id> records one reply for all, with --select NODE.DECISION=OPTION, --node to revise one member, and --authorize-writing at the section-plan checkpoint. A choice that differs from the recommendation makes later deliveries stale. strict keeps one review per delivery",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
@@ -2386,7 +2684,7 @@ def main():
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve(),
                               author_voice=args.author_voice, ladder_v2=args.ladder_v2,
-                              intro_order_reason=args.intro_order_reason)
+                              intro_order_reason=args.intro_order_reason, review_cadence=args.cadence)
             elif args.command == "revise-draft":
                 terms_data = load(args.terms) if args.terms else None
                 passes_spec = load(args.passes) if args.passes else None
