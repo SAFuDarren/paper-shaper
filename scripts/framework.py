@@ -7,7 +7,6 @@ import edit_scope
 import rebuttal_audit
 import planning_tasks
 import review_render
-import ladder_scan
 import revise_draft
 import next_steps
 import venue_conventions
@@ -68,14 +67,14 @@ def main():
                       "artifact_templates": "start WORK --prepare writes drafts/<node>/result.json and every JSON starter with frozen hashes filled; to_fill lists what remains. template WORK --role ROLE [--out PATH] writes one starter",
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
-                      "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
+                      "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract, and review provides a manuscript review brief. These calls do not create workflow state.",
                       "cadence": "init --cadence compact groups author reviews into four checkpoints (R01-R02, R03-R05, every R06, every R07 with R08). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked recommended:true; review --delivery-id <checkpoint id> records one reply for all, with --select NODE.DECISION=OPTION, --node to revise one member, and --authorize-writing at the section-plan checkpoint. A choice that differs from the recommendation makes later deliveries stale. strict keeps one review per delivery",
                       "venue_conventions": "Contested conventions (limitations form, future work, abstract numbers and shape, intro shape, related-work position, section titles, citation style, paragraph length, informal theorem, figure 1, voice) are decided per target: current official sources that `sets` a value, then the majority of full-text exemplar `observations`, then an archetype value, then the default in config/venue-conventions.json. The controller derives and freezes venue_conventions at R03 under the ladder contract; never write it by hand. audit, selfcheck, revise-draft and plan-task accept --conventions FILE",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
-                      "manuscript_audit": "audit --existing WORK --entry main.tex [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
+                      "manuscript_audit": "audit --existing WORK --entry main.tex [--review] [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
                       "decision_cards": "Under craft_contract 2, an R04 placement outside main or with change add|remove answers boundary.required/extension/self_defeating (yes|no|n/a with a one-line reason) and carries card {recommendation, rule, tradeoff{benefit,risk,wording}, options[{where,label}]}; adding to main needs required=yes. submit derives the card choices; an unanswered card keeps its recommendation. revise-draft --decisions FILE puts cards in the pass-1 plan",
                       "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--passes FILE] runs the four-pass revision flow verified by check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
@@ -130,7 +129,7 @@ def main():
                     conventions=load(args.conventions) if args.conventions else None,
                     decisions=load(args.decisions) if args.decisions else None,
                 )
-            elif args.command == "audit" and args.existing:
+            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution):
                 result = audit_manuscript(None, work, args)
             elif args.command == "audit-rebuttal" and args.existing:
                 result = rebuttal_audit.audit_existing(work, load(args.spec))
@@ -184,12 +183,7 @@ def main():
                 and "next_steps" not in result and "error" not in result):
             result["next_steps"] = workflow_next_steps(work, args.command, result, getattr(args, "result", None))
         if args.command == "audit" and args.render_md:
-            if args.spec:
-                print(review_render.render_audit(result), end="")
-                if "ladder" in result:
-                    print("\n" + ladder_scan.render_markdown(result["ladder"]), end="")
-            else:
-                print(ladder_scan.render_markdown(result["ladder"]), end="")
+            print(review_render.render_audit_response(result), end="")
             return 0
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1 if result.get("record_check") == "FAIL" or result.get("ok") is False else 0
