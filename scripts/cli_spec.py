@@ -17,8 +17,15 @@ CORE_COMMANDS = {
     "review": "record the author's reply to the delivery or checkpoint shown",
     "authorize": "record the author's permission to write",
     "revise-draft": "four-pass revision of an existing LaTeX draft",
-    "audit": "read-only checks of an existing draft (--existing --entry main.tex with --hygiene, --ladder, --wording)",
+    "audit": "review an existing draft with --existing --review --entry main.tex, or choose individual checks",
 }
+
+
+
+def add_evidence_scope(parser):
+    parser.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
+    parser.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
+                        help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
 
 
 def parser():
@@ -58,6 +65,9 @@ def parser():
             s.add_argument("--entry", help="root-relative .tex entry for mechanical-only --existing checks without --spec")
             s.add_argument("--previous", type=Path)
             s.add_argument("--existing", action="store_true", help="treat WORK as a draft source root; no workflow state")
+            s.add_argument("--review", action="store_true",
+                           help="with --existing, run standard scans and attach a scoped review brief")
+            add_evidence_scope(s)
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
             s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
             s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
@@ -177,9 +187,7 @@ def parser():
     scoped = sub.add_parser("plan-task", help="select focused principles or a stateless shaping contract")
     scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
     scoped.add_argument("--goal", required=True)
-    scoped.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
-    scoped.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
-                        help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
+    add_evidence_scope(scoped)
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help="repeatable for venue or shaping: " + ", ".join(planning_tasks.VENUE_TYPES))
     scoped.add_argument("--conventions", type=Path,

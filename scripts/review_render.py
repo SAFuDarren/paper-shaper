@@ -2,6 +2,7 @@
 
 from html import escape
 
+import ladder_scan
 from planning_records import assessment_readiness
 import selfcheck
 
@@ -256,4 +257,24 @@ def render_audit(report):
                      locator.get("text"), finding.get("diagnostic") or finding["status"]))
     table(lines, "Audited uses", ["Use", "Location", "Claim", "Registered status", "Scope", "Caveats",
                                  "Manuscript passage", "Audit finding"], rows)
+    return "\n".join(lines) + "\n"
+
+
+
+def render_audit_response(report):
+    sections = []
+    if "findings" in report:
+        sections.append(render_audit(report))
+    if "ladder" in report:
+        sections.append(ladder_scan.render_markdown(report["ladder"]))
+    if "review_brief" in report:
+        sections.append(_render_review_brief(report["review_brief"]))
+    return "\n".join(sections)
+
+
+def _render_review_brief(brief):
+    lines = ["## Review brief", ""]
+    lines.extend(f"- {step}" for step in brief["review_steps"])
+    for principle in brief["principles"]:
+        lines.extend(("", f"### {principle['id']}", "", principle["text"]))
     return "\n".join(lines) + "\n"

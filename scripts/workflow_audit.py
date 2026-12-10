@@ -1,4 +1,5 @@
 """Manuscript audit dispatch with workflow-derived ledgers."""
+from copy import copy
 import json
 from pathlib import Path
 import workflow_state as core
@@ -10,7 +11,8 @@ import wording_lint
 import template_checks
 import venue_conventions
 import claim_integrity
-from workflow_base import WorkflowError, convention_values, get_node, load
+import planning_tasks
+from workflow_base import ROOT, WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
 
 
@@ -73,6 +75,24 @@ def _workflow_notation_ledger(state, work):
 
 
 def audit_manuscript(state, work, args):
+    if not args.review:
+        if args.domain or args.contribution:
+            raise WorkflowError("--domain and --contribution require --review for audit")
+        return _audit_manuscript(state, work, args)
+    if not args.existing:
+        raise WorkflowError("--review requires --existing")
+    brief = planning_tasks.packet(ROOT / "references", "review", "Review the existing manuscript",
+                                  args.contribution, domains=args.domain)
+    scan = copy(args)
+    scan.hygiene = scan.ladder = scan.wording = True
+    profiles = {"theory", "empirical"}.intersection(args.contribution)
+    skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
+    report = _audit_manuscript(state, work, scan, skim_path=skim_path)
+    report["review_brief"] = brief
+    return report
+
+
+def _audit_manuscript(state, work, args, *, skim_path="auto"):
     override = load(args.conventions) if getattr(args, "conventions", None) else None
     if override is not None:
         venue_conventions.validate(override)
@@ -118,7 +138,7 @@ def audit_manuscript(state, work, args):
         if args.ladder:
             report["ladder"] = ladder_scan.scan(
                 work, [entry], aux_path=args.aux, build_log_path=args.build_log,
-                notation_ledger=ledger, all_findings=args.all_findings, files=files,
+                notation_ledger=ledger, all_findings=args.all_findings, files=files, skim_path=skim_path,
                 thresholds=venue_conventions.effects(values)["thresholds"] or None,
             )
             report["templates"] = template_checks.check(work, [entry], files=files)
@@ -190,7 +210,7 @@ def audit_manuscript(state, work, args):
     if args.ladder:
         report["ladder"] = ladder_scan.scan(
             scan_root, tex_paths, aux_path=args.aux, build_log_path=args.build_log,
-            notation_ledger=ledger, all_findings=args.all_findings, files=files,
+            notation_ledger=ledger, all_findings=args.all_findings, files=files, skim_path=skim_path,
             thresholds=venue_conventions.effects(values)["thresholds"] or None,
         )
         report["templates"] = template_checks.check(scan_root, tex_paths, files=files)

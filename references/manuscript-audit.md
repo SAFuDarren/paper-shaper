@@ -6,6 +6,18 @@ The JSON input has `"version": "1"` and a `uses` list. Each use has a unique `id
 
 With `--previous report.json`, the audit prioritizes selected text and recorded dependencies that have changed. Original file hashes and current line numbers remain visible. A moved passage or an unrelated edit in the same TeX file leaves an unchanged review scope intact. An exact v1 author review still applies to its original locator. Review stored and rejected support decisions using the current report.
 
+## Read-only manuscript review
+
+Use this route when asked what is wrong with an existing manuscript. Read the manuscript to identify the central claim, the type of contribution and the applicable discipline. Select only the supported lenses. If the request asks about only one decision, use the corresponding focused task in the skill entry.
+
+```sh
+python3 scripts/framework.py audit DRAFT --existing --review --entry main.tex --domain physics-math --contribution theory
+```
+
+The JSON response includes the usual LaTeX hygiene, reading structure and wording checks, plus `review_brief`. Explicit theory or empirical contributions also choose the corresponding reading path in the structure scan. Apply the brief's steps and selected principles to the manuscript itself. Check the opening and main displays against the result they are meant to convey, and trace material claims to the available proof, data or cited passages. When a necessary source is unavailable, state what remains unverified. Use manuscript locations, applied criteria and priorities in the report to the author. The controller returns checks and guidance for the agent to apply.
+
+If an audit specification already exists, use `--spec audit.json` in place of `--entry main.tex` to include the registered evidence. For other readable formats, obtain the manuscript text through the host and use `plan-task --task review --goal "Review the draft"` with the applicable scope options. This provides the same review principles. LaTeX scans apply to LaTeX source. Report only the coverage made possible by the supplied material. Draft review is read-only.
+
 ## Existing draft and delivery records
 
 Existing draft mode adds `draft` with `entry` (the actual project-relative TeX entry point) and `role` (`working` or `frozen`, as established by the project). Supply `files` for any additional build inputs, such as bibliography, included sections and figures. The report hashes the entry, declared build inputs and selected TeX files to identify this source snapshot.

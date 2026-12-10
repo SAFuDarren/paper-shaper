@@ -16,6 +16,8 @@ TASKS = {
     "figures": ("figures", "results", "craft-displays", "craft-counter-rules"),
     "rebuttal": ("rebuttal",),
     "shaping": ("results", "strengthening", "narrative", "venue"),
+    "review": ("contribution", "argument", "narrative", "results", "strengthening",
+               "frontmatter", "figures", "reader-model", "craft-counter-rules"),
     "revise": ("reader-model", "revision-passes", "compression-failure", "craft-counter-rules"),
     "xray": ("reader-model", "xray"),
 }
@@ -30,6 +32,7 @@ TASK_CAPABILITIES = {
     "rebuttal": ("rebuttal-drafting", "citation-verification", "paper-review"),
     "shaping": ("literature-search", "paper-reading", "venue-research", "paper-review",
                 "statistics-review", "scientific-figure"),
+    "review": ("paper-review", "citation-verification", "statistics-review"),
     "revise": ("paper-review", "academic-writing", "statistics-review"),
     "xray": ("paper-reading", "literature-search"),
 }
@@ -38,7 +41,15 @@ DOMAINS = ("physics-math", "cs-ai-systems", "bio-med", "chem-materials-eng", "so
 VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-disciplinary",
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
-CRAFT_TASKS = ("writing", "figures", "revise", "xray")
+CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
+REVIEW_STEPS = (
+    "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
+    "contribution, claim scope, evidence, narrative and placement of results.",
+    "Verify machine findings against the manuscript. Compare substantive claims with their supporting proof, "
+    "data or source passages. Mark an assessment unverified when the evidence needed to make it is unavailable.",
+    "For each material issue, give its priority, manuscript location, applicable criterion and why it matters. "
+    "Give the smallest useful correction or additional check. State the parts you could review.",
+)
 PRINCIPLE = re.compile(r"^<!-- principle: ([a-z][a-z0-9]*(?:-[a-z0-9]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
 
 SHAPING_STEPS = (
@@ -95,7 +106,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         raise ValueError("--venue-type is available for venue and shaping tasks")
 
     paths = [base / "evaluation-methods.md"]
-    if task in ("writing", "figures", "rebuttal"):
+    if task in ("writing", "figures", "rebuttal", "review"):
         paths.append(base / "writing-and-review-standards.md")
     if task in CRAFT_TASKS:
         paths.append(base / "reader-model.md")
@@ -116,6 +127,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["domains"] = domains
     if venue_types:
         result["venue_types"] = venue_types
+    if task == "review":
+        result["review_steps"] = list(REVIEW_STEPS)
     if task == "shaping":
         result["scope"] = "stateless_shaping"
         result["shaping_steps"] = SHAPING_STEPS

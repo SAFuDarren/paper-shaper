@@ -1,6 +1,6 @@
 ---
 name: paper-shaper
-description: Turn research results into an author-led manuscript plan, audit LaTeX claims against evidence, or verify reviewer rebuttals. Use to choose venues, shape narrative, place results in main text or appendix, prioritize minimal evidence gaps, support authorized section writing/scoped edits, or audit drafts and rebuttals. Do not use for standalone literature searches or grammar-only copyediting without manuscript planning or evidence auditing. 用于选刊、叙事、成果取舍、补强、稿件证据审计与审稿回复核对。默认只规划，作者在四个决策点拍板。
+description: Plan, review or revise a research manuscript with PaperShaper criteria. Use for “what is wrong with this draft?”, “review my paper”, “看看这篇文章有什么问题” or “帮我审稿”, and for venue fit, contribution, narrative, results, strengthening, figures, authorized writing and rebuttal audits. The agent selects and applies relevant criteria without waiting for the user to name them. Standalone literature search and grammar-only copyediting are separate tasks. 默认只规划，已有稿可只读审查。
 metadata:
   runtime: "Python 3.9+; Windows, macOS, Linux; standard library only. Run doctor with the intended interpreter."
 ---
@@ -16,14 +16,17 @@ metadata:
 | 用户想要 | 入口 |
 | --- | --- |
 | 先聊聊这些成果能写成什么 | `plan-task --task shaping --goal 问题`；单个问题用 `--task venue`、`narrative`、`results`、`strengthening`、`writing` 或 `figures`。不建工作目录。谈定后用 `init --seed 笔记` 带入正式流程。 |
-| 把成果写成论文 | `init <工作目录> --project-root <项目>`，之后只跟着每次返回的 `next_steps` 走。 |
-| 修改已有 LaTeX 草稿 | `revise-draft <稿件目录> --entry main.tex` 按四遍由粗到细修改，`check-edit --pass` 核对每遍范围。只做检查用 `audit <稿件目录> --existing --entry main.tex --hygiene --ladder --wording`，证据核对见[稿件审计](references/manuscript-audit.md)。 |
+| 看已有稿有什么问题（只读） | 先从稿件判断贡献类型和学科。LaTeX 用 `audit <稿件目录> --existing --review --entry main.tex`，应用 `review_brief` 和程序发现。其他可读稿件用 `plan-task --task review --goal 问题`。两者均按需传 `--contribution`、`--domain`。详见[审稿步骤](references/manuscript-audit.md#read-only-manuscript-review)。 |
+| 把成果写成论文 | `init <工作目录> --project-root <项目>`，之后跟随每次返回的 `next_steps`。 |
+| 修改已有 LaTeX 草稿 | `revise-draft <稿件目录> --entry main.tex` 给出四遍修改方案。获授权后按当前遍的 `pass_checklists` 执行，用 `check-edit --pass` 核对范围。 |
 | 拆解一篇范文 | `plan-task --task xray --goal 范文与关注点` |
 | 核对审稿回复 | 先取 `plan-task --task rebuttal` 的原则，再用 `audit-rebuttal`（既有稿加 `--existing`）。 |
 
+用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。
+
 ## 完整流程
 
-1. **跟着 `next_steps`。** 每条都是可直接运行的命令，只替换列出的占位符：作者原话、消息引用或文件路径。`start --prepare` 生成草稿夹并填好已知哈希与 ID，`to_fill` 列出剩余内容；`submit --render` 预检、自检（也可单独运行 `selfcheck`）、冻结并返回作者视图。
+1. **执行当前任务。** 用任务包提供的原则、模板和 `craft_checklist` 准备交付，再跟随 `next_steps`。每条都是可直接运行的命令，只替换列出的占位符：作者原话、消息引用或文件路径。`start --prepare` 生成草稿夹并填好已知哈希与 ID，`to_fill` 列出剩余内容；`submit --render` 预检、自检（也可单独运行 `selfcheck`）、冻结并返回作者视图。
 2. **作者只在四个决策点回复**：立项与焦点、成稿方案与骨架、章节规划与写作授权、成稿终审。把 `render` 的作者视图给作者看，再用作者原话记录 `review`；选项用 `--select 决策=选项`，R02 重点用 `--focus`，不代选。作者没选推荐项时，据此做的后续交付会被标为过期并重做。
 3. **结构化记录**：R02/R04 读[研究记录契约](references/research-records.md)并用 `research_map.py`；只加载当前任务、已定决定和选定材料。返修、重开、迁移、外接能力绑定和逐轮审批（`init --cadence strict`）见 `help --advanced`。
 

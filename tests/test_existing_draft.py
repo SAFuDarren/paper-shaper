@@ -51,6 +51,17 @@ class ExistingDraftTest(unittest.TestCase):
         self.put("spec.json", json.dumps(self.spec))
         return self.command("audit", "--existing", "--spec", str(self.root / "spec.json"), *args)
 
+    def test_review_profile_can_reuse_a_declared_evidence_spec(self):
+        baseline = self.audit("--hygiene", "--ladder", "--wording")
+        review = self.audit("--review", "--contribution", "theory")
+        brief = review.pop("review_brief")
+        self.assertIn("theory", {item["id"] for item in brief["principles"]})
+        self.assertEqual(review["ladder"]["metrics"]["skim_positions"]["skim_path_profile"], "theory")
+        self.assertEqual(review["findings"], baseline["findings"])
+        self.assertEqual(review["record_versions"], baseline["record_versions"])
+        self.assertEqual(review["draft"], baseline["draft"])
+        self.assertFalse((self.root / "workflow-state.json").exists())
+
     def test_incremental_review_tracks_changes_to_selected_text_and_context(self):
         report = self.audit()
         self.assertEqual(report["draft"]["role"], "frozen")

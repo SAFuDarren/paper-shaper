@@ -71,6 +71,10 @@ The R05 `unit_plan` names the units and their order. A unit can be a section or 
 
 The default `plan_only` mode delivers all section plans. When ready to write together, the author chooses units and support modes and records explicit authorization with `authorize`. The controller advances through that agreed scope and keeps the remaining units available for a later decision.
 
+## Review an existing manuscript
+
+For a request to find problems in a draft, start with [the read-only review](../references/manuscript-audit.md#read-only-manuscript-review). Use the returned review principles to assess the draft. The following loop applies when the author also requests a bounded revision.
+
 ## Lightweight loop for an existing LaTeX draft
 
 When a project already has a working LaTeX manuscript and needs focused shaping or pre-submission revision without initializing the full R01–R08 workflow state, run the 3-step stateless loop:
