@@ -85,6 +85,20 @@ class CompactCadenceTest(unittest.TestCase):
         r02 = next(n for n in self.state()["nodes"] if n["id"] == "R02")
         self.assertEqual(r02["approval"]["checkpoint"], ["R01", "R02"])
 
+    def test_checkpoint_view_names_the_decision_without_internal_ids(self):
+        import re
+        import subprocess
+        self.start("compact")
+        self.deliver_until_review()
+        run = subprocess.run([sys.executable, str(tf.SCRIPT), "render", str(self.work)],
+                             text=True, encoding="utf-8", capture_output=True, check=True)
+        author_part, footer = run.stdout.rsplit("Agent reference (not for the author)", 1)
+        self.assertTrue(author_part.startswith("# 决策点 1/4：立项与焦点"))
+        author_part = re.sub(r"Synthetic research fixture for R0\d", "", author_part)
+        self.assertIsNone(re.search(r"\bR0[1-8]\b", author_part.replace("Agent reference", "")
+                                    .split("<sub>")[0]))
+        self.assertIn(self.cli("status")["delivery_id"], footer)
+
     def test_strict_keeps_one_review_per_delivery(self):
         self.start("strict")
         for number in range(1, 6):

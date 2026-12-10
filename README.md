@@ -20,7 +20,7 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 | **Field & venue blindness** | Gives one generic outline regardless of discipline or journal tier. | Combines **5 domain lenses × 6 contribution types × 6 venue archetypes** on demand so framing matches editorial triage vs. specialist review. |
 | **Unapproved rewrites** | Quietly edits untouched paragraphs or drops caveats during revision. | Enforces line-range and marker edit locks (`check-edit`) and pins PDF delivery bytes to the declared source snapshot. |
 | **Prompt & context bloat** | Pastes huge checklists into every turn. | Keeps `SKILL.md` under **3 KB** (`<= 3,200` chars); loads only the current task's principles, excerpts, and decisions (default 8,000-char packet cap). |
-| **Author ownership** | Picks the "best" sell and jumps straight to prose. | Defaults to planning, requires explicit author decisions (`value_focus`, `delivery_id`), and authorizes writing one unit at a time. |
+| **Author ownership** | Picks the "best" sell and jumps straight to prose. | Defaults to planning, asks the author at four checkpoints with explicit choices (including `value_focus`), and writes only with the author's permission. |
 
 ---
 
@@ -118,7 +118,7 @@ python3 tests/benchmark_draft_quality.py
 | **1 · Focused question** | Check one decision (venue, contribution, narrative, results, strengthening, writing, figures, rebuttal) with zero setup. | `plan-task --task TASK --goal TEXT [--domain ...] [--contribution ...] [--venue-type ...]` |
 | **2 · Stateless shaping** | Organize a batch of results into packaging, strengthening trade-offs, 2 narrative arcs, and a venue ladder before committing to prose. | `plan-task --task shaping --goal TEXT [...]` |
 | **3 · Existing LaTeX audit & rebuttal** | Audit claims, numbers, runs, citations, multi-file `\input`/`.bib` hygiene, double-blind leaks, notation drift, and build logs; lock bounded edits and verify rebuttals. | `audit DIR --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`, `check-edit`, `audit --previous`, `audit-rebuttal --existing` |
-| **4 · Full R01–R08 workflow** | High-stakes collaborative planning and unit-by-unit authorized writing with frozen receipts, `value_focus`, `template`, `validate`, `render`, `reopen`, and `relocate`. | `init`, `packet`, `start`, `form`, `template`, `validate`, `submit`, `render`, `review`, `authorize`, `discover`/`bind`/`request` |
+| **4 · Full R01–R08 workflow** | Collaborative planning and authorized writing with frozen receipts and four author checkpoints. The agent follows `next_steps`; `start --prepare` fills known hashes; `submit --render` self-checks and returns the author view. | `init`, `status`, `start --prepare`, `submit --render`, `review`, `authorize` (`help --advanced` for the rest) |
 
 Operational walkthroughs for R01–R08, optional specialist skill bindings (`discover`/`bind`/`request`), `--edit-spec`, and cross-machine `relocate` live in [the workflow guide](docs/workflow.md). Audit and rebuttal schemas live in [references/manuscript-audit.md](references/manuscript-audit.md).
 

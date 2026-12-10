@@ -103,21 +103,18 @@ These commands work from the repository root as a smoke check. For real work, pa
 ```sh
 python3 scripts/framework.py doctor
 python3 scripts/framework.py init ./paper-work --project-root .
-python3 scripts/framework.py status ./paper-work
-python3 scripts/framework.py packet ./paper-work
-python3 scripts/framework.py start ./paper-work
-python3 scripts/framework.py form ./paper-work
+python3 scripts/framework.py start ./paper-work --prepare
 ```
 
-Use `template ./paper-work --role ROLE --out drafts/ROLE.json` to generate a version-bound JSON starter populated with current frozen hashes and approved focus IDs. Fill the unknowns, run read-only preflight validation, freeze the delivery, and render a readable author review table:
+Every workflow response carries `next_steps`: runnable commands in order, with only the author's reply or your file paths left as listed placeholders. `start --prepare` writes `drafts/<node>/` with `result.json` and each JSON starter, frozen hashes and IDs already filled; `to_fill` lists what remains. Fill those, then:
 
 ```sh
-python3 scripts/framework.py validate ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py submit ./paper-work --result ./paper-work/result.json
-python3 scripts/framework.py render ./paper-work
+python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R01/result.json --render
 ```
 
-Record an actual, unambiguous author decision with `review --delivery-id ... --decision approve|revise --message-ref ... --quote ...`. Multi-option choices and R02 `value_focus` (even with a single recommended option) require `--selection-file`, for example `{"value_focus":{"selected":["V1"],"reason":"Your reason, if supplied"}}`. Run `python3 scripts/framework.py review --help` and `python3 scripts/framework.py help` for exact arguments.
+`submit` runs the same preflight as `validate`, fills null `research_map_sha256` and `manuscript_sha256` fields from sibling draft artifacts, generates and binds the self-check report when the contract requires one, and `--render` returns the author view.
+
+New work directories use the ladder contract and the **compact cadence**: the author answers at four checkpoints (goal and focus; paper plan and skeleton; section plans and writing permission; the finished manuscript). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked `"recommended": true`. Show `render` to the author and record the reply once with `review --delivery-id <checkpoint id> --decision approve|revise --message-ref ... --quote ...`. Name choices with `--select DECISION=OPTION` (or `NODE.DECISION=OPTION`), the R02 value focus with `--focus ID[,ID] [--focus-reason ...]`, author rules with `--prefer`, and writing permission at the section-plan checkpoint with `--authorize-writing`. A choice other than the recommended one marks the deliveries built on it stale for redoing. `init --cadence strict` keeps one review per delivery; `--legacy-v1` keeps the previous contract. `help` lists the core commands and `help --advanced` everything else.
 
 ## Understand complex projects & keep context focused
 

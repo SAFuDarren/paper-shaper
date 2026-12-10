@@ -47,10 +47,15 @@ def _compact_r05_carrier_map(unit_plan, budget, figures):
     return rows
 
 
-def render(node, delivery_id, records):
-    # 1. Header + Decision needed
-    lines = [f"# {node['id']} author review", "", f"Delivery: {delivery_id}", "",
-             cell(node["result_summary"])]
+AGENT_FOOTER = "Agent reference (not for the author)"
+
+
+def render(node, delivery_id, records, *, title=None, decision=None):
+    """Author view: plain-language title and decision first; internal identifiers in the agent footer (#81)."""
+    lines = [f"# {title or 'Author review'}", ""]
+    if decision:
+        lines.extend((f"**Decision needed:** {cell(decision)}", ""))
+    lines.append(cell(node["result_summary"]))
     if node["choices"]:
         table(lines, "Author choices", ["Decision", "Prompt", "Option ID", "Label"],
               [(choice["id"], choice["prompt"], option["id"], option["label"])
@@ -108,7 +113,7 @@ def render(node, delivery_id, records):
     # 3. Self-check summary (#63)
     sc = records.get("selfcheck_report")
     if sc:
-        lines.extend(("", selfcheck.render_summary(sc).rstrip()))
+        lines.extend(("", selfcheck.render_summary(sc, include_digest=False).rstrip()))
 
     # 4. Supporting details folded below
     details = []
@@ -228,6 +233,10 @@ def render(node, delivery_id, records):
         lines.extend(("", "<details>", "<summary>Detailed supporting records</summary>"))
         lines.extend(details)
         lines.extend(("", "</details>"))
+    reference = [f"node `{node['id']}`", f"delivery `{delivery_id}`"]
+    if sc and sc.get("report_sha256"):
+        reference.append(f"self-check `{sc['report_sha256'][:12]}`")
+    lines.extend(("", "---", "", f"<sub>{AGENT_FOOTER}: {', '.join(reference)}</sub>"))
     return "\n".join(lines) + "\n"
 
 
