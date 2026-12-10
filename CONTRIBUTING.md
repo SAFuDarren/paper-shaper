@@ -21,7 +21,7 @@ The smoke test exercises the installed CLI from a separate, pip-free environment
 
 Use a GitHub public noreply address for commit identities and attribution, and sign off new contributions with `git commit -s`. Keep commit subjects and messages portable.
 
-Link the original issue from the PR. Use `Closes` when the change satisfies its acceptance criteria and `Refs` when work remains. Record the tested commit, commands and results, and any pending acceptance item. Before merging, verify that the exact reviewed revision passed the required checks, including the cross-platform CI matrix. Verify the default-branch checks after merge. Record the handoff on the original issue if work pauses, with the branch, last verified result and remaining work.
+Link the original issue from the PR. Use `Closes` when the change satisfies its acceptance criteria and `Refs` when work remains. Record the tested commit, commands and results, and any pending acceptance item. Before merging, verify that the exact reviewed revision passed the required checks, including the cross-platform CI matrix. Pull request runs are the gate for feature branches, which are not tested again on push, and every run completes the full matrix. Re-run any job that GitHub cancels for lack of runner capacity; do not merge on a partial matrix. Verify the default-branch checks after merge. Record the handoff on the original issue if work pauses, with the branch, last verified result and remaining work.
 
 ## Public content
 
