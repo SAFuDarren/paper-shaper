@@ -1043,26 +1043,16 @@ def _check_selfcheck_binding(state, node, check, by_role, *, bind=False):
         raise WorkflowError("selfcheck_report artifact is required before submitting " + node["id"])
 
 
-def run_selfcheck_cmd(state, work, args):
-    ensure(state, work)
-    nid = args.node or next_id(state)
-    node = nodes(state).get(nid) if nid else None
-    if node is None:
-        raise WorkflowError("selfcheck needs an active or specified workflow node")
-    scan_root = Path(state["project_root"])
-    tex_paths = [args.draft] if args.draft else []
-    visual_checks = load(args.visual_checks) if args.visual_checks else None
-    if isinstance(visual_checks, dict):
-        visual_checks = [visual_checks]
-    retelling = load(args.retelling) if args.retelling else None
+def build_selfcheck(state, work, node, scan_root, tex_paths, *, aux=None, visual_checks=None,
+                    retelling=None, severity="medium"):
     ladder_ctx = selected_mainline_context(state, work).get("selected_ladder") or {}
     comp_fail = None
     for art in node.get("artifacts", []):
         if art.get("role") == "compression_failures":
             comp_fail = load(core.file_path(work, art["path"]))
-    report = selfcheck.run_checks(
+    return selfcheck.run_checks(
         scan_root, tex_paths,
-        aux_path=args.aux,
+        aux_path=aux,
         notation_ledger=_workflow_notation_ledger(state, work),
         terms=_workflow_term_ledger(state, work),
         author_preferences=_workflow_author_preferences(state, work),
@@ -1072,14 +1062,84 @@ def run_selfcheck_cmd(state, work, args):
         visual_checks=visual_checks,
         retelling=retelling,
         compression_failures=comp_fail,
-        severity_threshold=args.severity,
+        severity_threshold=severity,
     )
+
+
+def run_selfcheck_cmd(state, work, args):
+    ensure(state, work)
+    nid = args.node or next_id(state)
+    node = nodes(state).get(nid) if nid else None
+    if node is None:
+        raise WorkflowError("selfcheck needs an active or specified workflow node")
+    visual_checks = load(args.visual_checks) if args.visual_checks else None
+    if isinstance(visual_checks, dict):
+        visual_checks = [visual_checks]
+    retelling = load(args.retelling) if args.retelling else None
+    report = build_selfcheck(state, work, node, Path(state["project_root"]),
+                             [args.draft] if args.draft else [], aux=args.aux,
+                             visual_checks=visual_checks, retelling=retelling, severity=args.severity)
     report["node"] = nid
     if args.out:
         dest = core.file_path(work, args.out)
         dest.parent.mkdir(parents=True, exist_ok=True)
         write(dest, report)
     return report
+
+
+# Hash fields that point at another artifact of the same delivery; the controller fills them (#78).
+SAME_DELIVERY_HASHES = {"research_map_sha256": "research_map", "manuscript_sha256": "manuscript"}
+SELFCHECK_STAGES = {"R04", "R05", "R06", "R07", "R08"}
+
+
+def needs_generated_selfcheck(state, node, artifacts):
+    return (state.get("selfcheck_contract") == "2" and node["round"] in SELFCHECK_STAGES
+            and not any(isinstance(a, dict) and a.get("role") == "selfcheck_report" for a in artifacts or []))
+
+
+def fill_same_delivery_hashes(work, result):
+    """Fill null top-level hash fields from sibling artifacts of this delivery; rewrites only draft files."""
+    rows = [a for a in result.get("artifacts") or [] if isinstance(a, dict) and isinstance(a.get("path"), str)]
+    paths = {}
+    for row in rows:
+        try:
+            paths[row.get("role")] = core.file_path(work, row["path"])
+        except ValueError:
+            continue
+    filled = []
+    for row in rows:
+        path = paths.get(row.get("role"))
+        if path is None or path.suffix.lower() != ".json" or not path.is_file():
+            continue
+        try:
+            data = load(path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        changed = False
+        for field, role in SAME_DELIVERY_HASHES.items():
+            source = paths.get(role)
+            if field in data and data[field] is None and source is not None and source.is_file() and source != path:
+                data[field] = core.digest(source)
+                filled.append({"path": row["path"], "field": field, "from_role": role})
+                changed = True
+        if changed:
+            write(path, data)
+    return filled
+
+
+def generate_selfcheck(state, work, node, result, manifest):
+    """Run the deliverable self-check and add its report to the result manifest (#78)."""
+    tex = [a["path"] for a in result["artifacts"]
+           if a.get("role") in {"text_or_feedback", "manuscript"} and str(a.get("path", "")).lower().endswith(".tex")]
+    report = build_selfcheck(state, work, node, work, tex)
+    report["node"] = node["id"]
+    rel = (draft_prepare.draft_dir(node["id"]) / "selfcheck_report.json").as_posix()
+    write(core.file_path(work, rel), report)
+    result["artifacts"].append({"role": "selfcheck_report", "path": rel})
+    write(manifest, result)
+    return {"path": rel, "passed": report["passed"], "blocking_count": report["blocking_count"]}
 
 
 def validate_result(state, work, result_path):
@@ -1094,6 +1154,8 @@ def validate_result(state, work, result_path):
     if not isinstance(result, dict):
         return {"ok": False, "node": nid, "ready_to_submit": False,
                 "errors": ["result manifest must be a JSON object"]}
+    filled = fill_same_delivery_hashes(work, result)
+    generated_selfcheck = needs_generated_selfcheck(state, node, result.get("artifacts"))
     if result.get("node") != nid or not core.nonempty(result.get("summary")) or len(result["summary"]) > 600:
         errors.append("result needs matching node and a 1..600 character factual summary")
     check = result.get("self_check")
@@ -1183,7 +1245,7 @@ def validate_result(state, work, result_path):
                 plans_from(by_role["unit_plan"], result["choices"])
             except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
                 errors.append(str(exc))
-        if isinstance(check, dict):
+        if isinstance(check, dict) and not generated_selfcheck:
             try:
                 _check_selfcheck_binding(state, node, check, by_role)
             except (WorkflowError, OSError, ValueError, KeyError, TypeError) as exc:
@@ -1191,6 +1253,10 @@ def validate_result(state, work, result_path):
     output = {"ok": not errors, "node": nid, "status": node["status"],
               "ready_to_submit": node["status"] == "working" and not errors,
               "errors": list(dict.fromkeys(errors))}
+    if filled:
+        output["filled_hashes"] = filled
+    if generated_selfcheck:
+        output["selfcheck"] = "submit generates and binds selfcheck_report"
     if comparison_hashes:
         output["comparison_review_hashes"] = comparison_hashes
     if "readiness_summary" in record_checks:
@@ -1745,6 +1811,16 @@ def mutate(state, work, args):
     if command == "submit":
         if node["status"] != "working":
             raise WorkflowError("only the current working node can submit")
+        draft = load(args.result)
+        if not isinstance(draft, dict) or not isinstance(draft.get("artifacts"), list):
+            raise WorkflowError("result manifest must be a JSON object with an artifacts list")
+        filled = fill_same_delivery_hashes(work, draft)
+        generated = None
+        if needs_generated_selfcheck(state, node, draft["artifacts"]):
+            generated = generate_selfcheck(state, work, node, draft, args.result)
+        preflight = validate_result(state, work, args.result)
+        if not preflight["ok"]:
+            raise WorkflowError("; ".join(preflight["errors"]))
         packet(state, work, node["packet_budget"])
         if any(core.digest(core.file_path(state["project_root"], i["path"])) != i["sha256"] for i in node["inputs"]):
             raise WorkflowError("registered input changed during task; reopen before submission")
@@ -1812,10 +1888,18 @@ def mutate(state, work, args):
         ensure(state, work)
         delivery = review_delivery(state, node, work)
         event(state, "submitted", nid, revision=node["revision"], delivery_id=delivery["delivery_id"])
-        return {"node": nid, "status": "awaiting_review", **delivery,
-                "blocking_issues": node["blocking_issues"], "open_items": node["open_items"],
-                "next": "wait_for_human_review"}
+        response = {"node": nid, "status": "awaiting_review", **delivery,
+                    "blocking_issues": node["blocking_issues"], "open_items": node["open_items"],
+                    "next": "wait_for_human_review"}
+        if filled:
+            response["filled_hashes"] = filled
+        if generated:
+            response["generated_selfcheck"] = generated
+        if getattr(args, "render", False):
+            response["review_markdown"] = render_review(state, work, nid)
+        return response
     if command == "review":
+        inline_prefs = inline_preferences(args)
         if node["status"] != "awaiting_review":
             raise WorkflowError("human review must refer to a concrete awaiting-review delivery")
         if not core.nonempty(args.delivery_id):
@@ -1848,6 +1932,7 @@ def mutate(state, work, args):
                         if r["id"] not in pending_ids:
                             pending.append(r)
                             pending_ids.add(r["id"])
+            confirmed_now.extend(confirm_preferences(state, inline_prefs))
             node["history"].append({"event": "revision_requested", "message_ref": args.message_ref,
                                     "user_quote": args.quote, "delivery_id": args.delivery_id,
                                     "previous": {k: copy.deepcopy(v) for k, v in node.items() if k != "history"}})
@@ -1866,8 +1951,7 @@ def mutate(state, work, args):
                 research_delivery(state, work, node["round"], node["artifacts"], require_plan=True)
             except ValueError as exc:
                 raise WorkflowError("R04 needs complete assessment before approval; revise and resubmit: " + str(exc)) from exc
-        given = load(args.selection_file) if args.selection_file else {}
-        chosen = select(node["choices"], given)
+        chosen = select(node["choices"], review_selection(args, nid))
         if node["round"] == "R05":
             plan_path = next(core.file_path(work, a["path"]) for a in node["artifacts"] if a["role"] == "unit_plan")
             selected = plans_from(plan_path, node["choices"])[chosen["architecture"]]
@@ -1900,6 +1984,7 @@ def mutate(state, work, args):
                         existing.append(r_conf)
                         existing_ids.add(r_conf["id"])
                         confirmed_prefs.append(r_conf)
+        confirmed_prefs.extend(confirm_preferences(state, inline_prefs))
         node["decision_summary"] = json.dumps(chosen, ensure_ascii=False, sort_keys=True)
         node["status"] = "approved"
         node["approval"] = {"actor": "user", "message_ref": args.message_ref, "user_quote": args.quote,
@@ -1914,6 +1999,60 @@ def mutate(state, work, args):
             out["confirmed_preferences"] = confirmed_prefs
         return out
     raise WorkflowError("unknown mutation")
+
+
+def review_selection(args, nid):
+    """Merge --selection-file with inline --select/--focus values (#78)."""
+    given = load(args.selection_file) if getattr(args, "selection_file", None) else {}
+    if not isinstance(given, dict):
+        raise WorkflowError("selection-file must contain a decision-to-option object")
+    inline = {}
+    for item in getattr(args, "select", None) or []:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip() or not value.strip():
+            raise WorkflowError("--select needs DECISION=OPTION[,OPTION]")
+        key = key.strip()
+        node_part, dot, decision = key.rpartition(".")
+        if dot and node_part:
+            if node_part != nid:
+                raise WorkflowError(f"--select names node {node_part}, but the delivery under review is {nid}")
+            key = decision
+        values = [v.strip() for v in value.split(",") if v.strip()]
+        inline[key] = values if len(values) > 1 else values[0]
+    if getattr(args, "focus", None):
+        selected = [v.strip() for v in args.focus.split(",") if v.strip()]
+        inline["value_focus"] = {"selected": selected, "reason": getattr(args, "focus_reason", None)}
+    elif getattr(args, "focus_reason", None):
+        raise WorkflowError("--focus-reason needs --focus")
+    clash = set(inline) & set(given)
+    if clash:
+        raise WorkflowError("decision given both inline and in the selection file: " + ", ".join(sorted(clash)))
+    return {**given, **inline}
+
+
+def inline_preferences(args):
+    rules = []
+    for text in getattr(args, "prefer", None) or []:
+        if not core.nonempty(text):
+            raise WorkflowError("--prefer needs the author's rule text")
+        digest_src = (args.message_ref + "\n" + text).encode("utf-8")
+        rules.append({"id": "pref_" + hashlib.sha256(digest_src).hexdigest()[:8], "category": "wording",
+                      "rule": text.strip(), "message_ref": args.message_ref, "confirmed": True})
+    if rules:
+        planning_records.author_preferences({"version": "1", "rules": rules})
+    return rules
+
+
+def confirm_preferences(state, rules):
+    existing = state.setdefault("author_preferences", []) if rules else []
+    known = {r.get("id") for r in existing}
+    added = []
+    for rule in rules:
+        if rule["id"] not in known:
+            existing.append(rule)
+            known.add(rule["id"])
+            added.append(rule)
+    return added
 
 
 def frozen_artifacts(state, node_id):
@@ -2125,6 +2264,8 @@ def parser():
             s.add_argument("--reason", required=True)
         if name in {"submit", "validate"}:
             s.add_argument("--result", type=Path, required=True)
+        if name == "submit":
+            s.add_argument("--render", action="store_true", help="include the author review Markdown in the response")
         if name == "template":
             s.add_argument("--role", choices=artifact_templates.ROLES, required=True)
             s.add_argument("--out", help="create a new WORK-relative JSON file")
@@ -2139,6 +2280,12 @@ def parser():
             s.add_argument("--selection-file", type=Path)
             s.add_argument("--preferences-file", type=Path, help="optional author_preferences JSON to propose or confirm")
             s.add_argument("--confirm-preferences", action="store_true", help="confirm pending/supplied author preferences")
+            s.add_argument("--select", action="append", default=[], metavar="DECISION=OPTION[,OPTION]",
+                           help="record the author's choice inline; repeatable")
+            s.add_argument("--focus", metavar="ID[,ID]", help="R02 value focus the author explicitly chose")
+            s.add_argument("--focus-reason", help="the author's stated reason for the value focus")
+            s.add_argument("--prefer", action="append", default=[], metavar="RULE",
+                           help="record a confirmed author preference from this reply; repeatable")
         if name == "reopen":
             s.add_argument("--node", required=True)
             s.add_argument("--reason", required=True)
@@ -2195,10 +2342,10 @@ def main():
             result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
-                      "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery read-only, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons",
+                      "preflight_validation": "validate WORK --result RESULT_JSON checks a candidate delivery without changing workflow state, fills null research_map_sha256/manuscript_sha256 from sibling draft artifacts, aggregates errors, and emits comparison_review_hashes for R02 prior_comparisons. submit runs the same preflight, generates and binds selfcheck_report when required, and --render adds the author view",
                       "artifact_templates": "start WORK --prepare writes drafts/<node>/result.json and every JSON starter with frozen hashes filled; to_fill lists what remains. template WORK --role ROLE [--out PATH] writes one starter",
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
-                      "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; ambiguous choices and R02 value_focus need selection-file; --preferences-file/--confirm-preferences capture reusable author preferences",
+                      "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
                       "planning_scope": "init [--author-voice ...] [--ladder-v2] runs full planning. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including xray and revise). Task shaping returns a four-step contract. These calls do not create workflow state.",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",

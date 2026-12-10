@@ -107,7 +107,7 @@ class FrameworkCLI(unittest.TestCase):
             research_map.save(drafts / (role + ".json"), data)
         return {role: drafts / (role + ".json") for role in records}
 
-    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None, extra_artifacts=None):
+    def deliver(self, multiple=False, plans=None, blockers=None, plan_encoding="utf-8", manuscript=None, narrative=None, extra_artifacts=None, render=False):
         self.cli("start")
         value = self.cli("form")
         value["summary"] = "Synthetic research fixture for " + value["node"]
@@ -151,7 +151,7 @@ class FrameworkCLI(unittest.TestCase):
             value["artifacts"].extend(extra_artifacts)
         manifest = self.work / "test-result.json"
         manifest.write_text(json.dumps(value))
-        return self.cli("submit", "--result", str(manifest))
+        return self.cli("submit", "--result", str(manifest), *(["--render"] if render else []))
 
     def baseline(self, plans=None):
         for number in range(1, 6):
@@ -164,6 +164,61 @@ class FrameworkCLI(unittest.TestCase):
             self.assertEqual(self.cli("status")["current"], "R06:" + unit)
             self.deliver()
             self.approve()
+
+    def review_inline(self, *args, ok=True):
+        current = self.cli("status")
+        return self.cli("review", "--decision", "approve", "--message-ref", "test-fixture-only", "--quote", QUOTE,
+                        "--delivery-id", current["delivery_id"], *args, ok=ok)
+
+    def test_submit_render_and_inline_review_decisions(self):
+        out = self.deliver(multiple=True, render=True)
+        self.assertIn("review_markdown", out)
+        self.assertIn("Synthetic option B", out["review_markdown"])
+        selection = self.work / "clash.json"
+        selection.write_text(json.dumps({"goal": "A"}), encoding="utf-8")
+        clash = self.review_inline("--select", "goal=B", "--selection-file", str(selection), ok=False)
+        self.assertIn("both inline and in the selection file", clash["error"])
+        wrong_node = self.review_inline("--select", "R04.goal=B", ok=False)
+        self.assertIn("delivery under review is R01", wrong_node["error"])
+        approved = self.review_inline("--select", "R01.goal=B", "--prefer", "Use plain section titles")
+        self.assertEqual(approved["selection"], {"goal": "B"})
+        self.assertEqual(approved["confirmed_preferences"][0]["rule"], "Use plain section titles")
+        self.assertEqual(self.state()["author_preferences"][0]["category"], "wording")
+
+        self.deliver()
+        missing = self.review_inline(ok=False)
+        self.assertIn("explicit author value_focus selection required", missing["error"])
+        approved = self.review_inline("--focus", "A", "--focus-reason", "Synthetic fixture priority only")
+        self.assertEqual(approved["selection"]["value_focus"], {"selected": ["A"], "reason": "Synthetic fixture priority only"})
+        self.assertEqual(json.loads(self.state()["nodes"][1]["decision_summary"])["value_focus"]["selected"], ["A"])
+
+    def test_submit_generates_and_binds_selfcheck_on_ladder_contract(self):
+        self.work = self.root / "ladder-paper"
+        self.cli("init", "--project-root", str(self.root), "--ladder-v2")
+        for number in range(1, 5):
+            self.assertEqual(self.cli("status")["current"], f"R{number:02d}")
+            out = self.deliver()
+            self.approve()
+        self.assertEqual(out["generated_selfcheck"]["path"], "drafts/R04/selfcheck_report.json")
+        r04 = next(n for n in self.state()["nodes"] if n["id"] == "R04")
+        self.assertIn("selfcheck_report", {a["role"] for a in r04["artifacts"]})
+        self.assertEqual(len(r04["self_check"]["report_sha256"]), 64)
+
+    def test_same_delivery_hash_fields_are_filled_from_sibling_drafts(self):
+        sys.path.insert(0, str(SCRIPT.parent))
+        import framework
+        drafts = self.work / "drafts" / "R02"
+        drafts.mkdir(parents=True)
+        (drafts / "research_map.json").write_text('{"version": "1"}', encoding="utf-8")
+        (drafts / "value_analysis.json").write_text('{"version": "1", "research_map_sha256": null}', encoding="utf-8")
+        result = {"artifacts": [{"role": "research_map", "path": "drafts/R02/research_map.json"},
+                                {"role": "value_analysis", "path": "drafts/R02/value_analysis.json"}]}
+        filled = framework.fill_same_delivery_hashes(self.work, result)
+        self.assertEqual(filled, [{"path": "drafts/R02/value_analysis.json", "field": "research_map_sha256",
+                                   "from_role": "research_map"}])
+        data = json.loads((drafts / "value_analysis.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["research_map_sha256"], research_map.core.digest(drafts / "research_map.json"))
+        self.assertEqual(framework.fill_same_delivery_hashes(self.work, result), [])
 
     def test_start_prepare_fills_frozen_hashes_and_keeps_existing_files(self):
         for _ in range(3):
@@ -203,7 +258,7 @@ class FrameworkCLI(unittest.TestCase):
                     choices=[{"id": "goal", "prompt": "Synthetic", "options": [{"id": "A", "label": "Synthetic"}]}])
         result.write_text(json.dumps(data), encoding="utf-8")
         failed = self.cli("submit", "--result", str(result), ok=False)
-        self.assertIn("all artifacts must exist", failed["error"])
+        self.assertIn("artifact does not exist: drafts/R01/goal_brief.md", failed["error"])
 
     def test_relocation_preserves_approved_records_and_resumes_at_the_new_root(self):
         self.deliver()

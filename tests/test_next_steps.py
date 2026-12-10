@@ -46,7 +46,7 @@ class NextStepsUnitTest(unittest.TestCase):
         approve = steps[1]
         self.assertIn("a" * 64, approve["command"])
         self.assertEqual(set(approve["placeholders"]),
-                         {next_steps.MESSAGE_REF, next_steps.QUOTE, next_steps.SELECTION})
+                         {next_steps.MESSAGE_REF, next_steps.QUOTE, next_steps.FOCUS})
         for s in steps:
             self.assertEqual(s["command"][:2], [sys.executable, str(SCRIPT)])
             self.assertTrue(all(p in s["command"] for p in s["placeholders"]))
@@ -54,7 +54,9 @@ class NextStepsUnitTest(unittest.TestCase):
     def test_single_option_choices_need_no_selection_file(self):
         route = {"record_check": "PASS", "action": "wait_for_human_review", "status": "awaiting_review",
                  "current": "R01", "delivery_id": "b" * 64, "choices": [{"id": "goal", "options": [{"id": "A"}]}]}
-        self.assertNotIn("--selection-file", next_steps.for_route("/w", route)[1]["command"])
+        command = next_steps.for_route("/w", route)[1]["command"]
+        self.assertNotIn("--select", command)
+        self.assertNotIn("--focus", command)
 
     def test_validation_steps(self):
         self.assertEqual(next_steps.for_validation("/w", {"ready_to_submit": True})[0]["command"][2], "submit")
