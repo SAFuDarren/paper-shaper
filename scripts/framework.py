@@ -11,6 +11,7 @@ import ladder_scan
 import revise_draft
 import next_steps
 import venue_conventions
+import writing_templates
 from workflow_base import CAPS, CONFIG_ERROR, ROOT, WorkflowError, get_node, load, locked, write
 from workflow_routing import doctor, ensure, next_id, route
 from workflow_providers import active_caps, discover, discover_for_task, relocation
@@ -85,11 +86,14 @@ def main():
             result = planning_tasks.packet(
                 ROOT / "references", args.task, args.goal, args.contribution,
                 domains=args.domain, venue_types=args.venue_type)
+            record = None
             if args.conventions or args.venue_type:
                 record = load(args.conventions) if args.conventions else venue_conventions.derive(
                     archetypes=args.venue_type)
                 venue_conventions.validate(record)
                 result["venue_conventions"] = venue_conventions.packet_view(record)
+            if args.task in writing_templates.load_config()["plan_tasks"]:
+                result["templates"] = writing_templates.plan_view(venue_conventions.resolve(record))
             if args.discover_skills:
                 if CONFIG_ERROR:
                     raise WorkflowError(CONFIG_ERROR)

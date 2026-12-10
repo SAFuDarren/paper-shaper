@@ -577,6 +577,35 @@
       "owner_issue": "#57",
       "summary": "Author/review verification that expected trend, parameter, and standard baseline precede results."
     },
+    "check:template.contribution_refs": {
+      "status": "implemented",
+      "layer": "L2",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#93",
+      "severity": "medium",
+      "summary": "Every item of the introduction's contribution list carries a \\ref to the section, theorem or experiment that establishes it; exact, so it blocks the self-check under craft_contract 2.",
+      "resolver": "template_checks:contribution_refs"
+    },
+    "check:template.theorem_intuition": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#93",
+      "severity": "low",
+      "advisory": true,
+      "summary": "Heuristic: a main-text theorem has no plain-language paragraph just before it or just after its proof. Advisory, one finding per family.",
+      "resolver": "template_checks:theorem_intuition"
+    },
+    "check:template.section_purpose": {
+      "status": "implemented",
+      "layer": "L2",
+      "cost_quantity": "layered_access",
+      "owner_issue": "#93",
+      "severity": "low",
+      "advisory": true,
+      "summary": "Heuristic: a main-text section opens with a subsection, display or environment instead of a purpose sentence. Advisory, one finding per family.",
+      "resolver": "template_checks:section_purpose"
+    },
     "check:radar.grand_opening": {
       "status": "implemented",
       "layer": "L3",

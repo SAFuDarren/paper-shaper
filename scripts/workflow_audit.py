@@ -7,6 +7,7 @@ import latex_review
 import planning_records
 import ladder_scan
 import wording_lint
+import template_checks
 import venue_conventions
 from workflow_base import WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
@@ -119,6 +120,7 @@ def audit_manuscript(state, work, args):
                 notation_ledger=ledger, all_findings=args.all_findings, files=files,
                 thresholds=venue_conventions.effects(values)["thresholds"] or None,
             )
+            report["templates"] = template_checks.check(work, [entry], files=files)
         if args.wording:
             terms_data = load(args.terms) if args.terms else None
             report["wording"] = venue_conventions.apply_to_report(wording_lint.lint(
@@ -189,6 +191,7 @@ def audit_manuscript(state, work, args):
             notation_ledger=ledger, all_findings=args.all_findings, files=files,
             thresholds=venue_conventions.effects(values)["thresholds"] or None,
         )
+        report["templates"] = template_checks.check(scan_root, tex_paths, files=files)
     if args.wording:
         terms_data = load(args.terms) if args.terms else None
         prefs_data = None
