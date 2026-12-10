@@ -92,6 +92,19 @@
    - Derivation: 消除加工摩擦与低投入印象（Attention & Trust）。Default: 单处引文簇 ≤4 个键；概念同义词组全稿只用 1 个首选名；风格混用即标警。Exceptions: 综述性总览句确实需要列举一类工作时可放宽引文簇上限。Check: `check:lint.concept_drift`, `check:lint.citation_subject`, `check:lint.citation_bundle`, `check:lint.style_consistency`.
 <!-- /principle -->
 
+## L3 · 语气与措辞雷达（Tone Radar）
+
+<!-- principle: craft-l3-tone -->
+1. **进攻式减法（Offensive subtraction）**：刻意选的最小设定是探针，不是缺陷。点名它是什么探针、隔离了什么变量、为什么更大的设定会混入干扰；不为它道歉，不写宏大开场，不写“显然”“remarkable”之类的自我评价，删掉“It can be seen that”“本节将介绍”这类空框架。
+   - Derivation: 道歉、宏大开场和自夸都是低投入信号，消耗审稿人的信任，却不增加证据（Attention & Trust）。Default: 词表、严重度和可阻断的族见 `config/wording-radar.json`；只有在共享夹具上实测精度达标的词表族默认阻断，其余仅提示。Exceptions: 引用他人原话、讨论措辞本身时，经术语文件的 `radar_allow` 或作者偏好 `radar_allow` 豁免。Check: `check:radar.grand_opening`, `check:radar.apology`, `check:radar.puffery`, `check:radar.empty_frame`.
+2. **局限只写一次，写在会场规定的位置（Limitations once, in place）**：限定主张的局限直白地写一次，放在 `venue_conventions.limitations` 决定的位置（单独一节、讨论段，或主张句内写明适用边界）；不限定任何主张的假想弱点不主动暴露；会场要求的披露一定写。改写语气时不得删掉必需的局限。
+   - Derivation: 先行自曝把读者注意力引向不构成主张边界的弱点，而散落各处的局限又让真正的边界难以找到（Fidelity）。Default: 位置规则见 `config/wording-radar.json` 的 `placement`；位置内的局限句记入报告的 `limitation_statements`，删掉它同时减少语气命中的修订会被自检拒绝。Exceptions: 会场无局限要求且主张不受限时可不写局限。Check: `check:radar.self_exposure`.
+3. **硬动词，概念作主语（Hard verbs, concept as subject）**：让概念或对象作主语，用可检验的动词（`bounds`、`halves`、`removes`、“降低”“排除”），不用“我们发现……”“这表明……”之类的空主语与空动词；手提箱式术语（interpretability、reasoning、generalization、“理解”）和拟人说法在首次出现时给出可测量的操作定义；数字写比值或绝对值，百分数之差写成百分点，只保留可复现的位数。
+   - Derivation: 主语和动词承载主张，模糊的主语和拟人动词让读者无法判断主张测量的是什么（Momentary Load / Fidelity）。Default: 手提箱术语每个只在首次出现时提示，已在术语文件中定义或附近有定义的不提示；数字措辞规则见 `config/wording-radar.json`；两族都只提示不阻断。Exceptions: 领域内已有精确定义的术语写入术语文件即可。Check: `check:radar.suitcase_term`, `check:radar.number_phrasing`.
+
+自检规则：在 `craft_contract: "2"` 的工作目录中，阻断族的命中必须改写，或在 `self_check.residual_reasons`（也可用 `selfcheck --residual-reasons`）里按族写一条理由；旧目录中这些命中只提示。
+<!-- /principle -->
+
 ## Displays · 图表与总览表工艺
 
 <!-- principle: craft-displays -->

@@ -576,6 +576,62 @@
       "cost_quantity": "fidelity",
       "owner_issue": "#57",
       "summary": "Author/review verification that expected trend, parameter, and standard baseline precede results."
+    },
+    "check:radar.grand_opening": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH grand openings that start from an era or a field's growth instead of the problem.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.apology": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH apologies for a deliberately minimal setting and humble disclaimers.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.self_exposure": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Flag limitation statements outside the location set by venue_conventions.limitations; record in-place ones for the revision guard.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.puffery": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "attention_and_trust",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH intensifiers such as clearly, obviously, trivially, easily and remarkable.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.empty_frame": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "momentary_load",
+      "owner_issue": "#92",
+      "summary": "Flag EN/ZH empty frames such as 'It can be seen that' and 'In this section, we'.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.suitcase_term": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Advisory: flag undefined suitcase or anthropomorphic terms at first use.",
+      "resolver": "wording_radar:scan_segment"
+    },
+    "check:radar.number_phrasing": {
+      "status": "implemented",
+      "layer": "L3",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#92",
+      "summary": "Advisory: flag 'N times fewer', ambiguous 'N times faster than', excess precision and percentages compared across bases.",
+      "resolver": "wording_radar:scan_segment"
     }
   }
 }

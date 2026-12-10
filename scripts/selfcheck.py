@@ -8,6 +8,7 @@ import re
 import displays
 import ladder_scan as ls
 import wording_lint as wl
+import wording_radar
 import workflow_state as core
 import venue_conventions
 
@@ -216,8 +217,11 @@ def retelling_findings(record, *, l0_claim=None):
     return findings
 
 
-def check_metric_gaming(before_findings, after_findings):
-    """Reject a revision that removes a finding by creating its paired counter-finding."""
+def check_metric_gaming(before_findings, after_findings, *, before_report=None, after_report=None):
+    """Reject a revision that removes a finding by creating its paired counter-finding.
+
+    With both reports, also reject a tone rewrite that deletes an in-place limitation statement (#92).
+    """
     before_counts = Counter(f["check_id"] for f in before_findings)
     after_counts = Counter(f["check_id"] for f in after_findings)
     violations = []
@@ -232,6 +236,8 @@ def check_metric_gaming(before_findings, after_findings):
                         "after_counter_count": after_counts[ccheck],
                         "reason": f"Revision reduced {src_check} by introducing counter-finding {ccheck}.",
                     })
+    if before_report is not None and after_report is not None:
+        violations.extend(wording_radar.limitation_guard(before_report, after_report))
     return {"gamed": bool(violations), "violations": violations}
 
 
@@ -239,8 +245,13 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                notation_ledger=None, author_preferences=None, workflow_ids=None,
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
-               severity_threshold="medium", files=None, conventions=None):
-    """Run all applicable layer checks and produce a digest-bound self-check report."""
+               severity_threshold="medium", files=None, conventions=None, craft_contract=None,
+               residual_reasons=None):
+    """Run all applicable layer checks and produce a digest-bound self-check report.
+
+    Radar families block only under craft_contract "2"; residual_reasons maps a radar family to one reason (#92).
+    """
+    reasons = wording_radar.check_residual_reasons(residual_reasons)
     all_findings = []
     ladder_rep = None
     wording_rep = None
@@ -259,9 +270,9 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
         wording_rep = wl.lint(
             root, tex_paths, terms=terms, notation_ledger=notation_ledger,
             author_preferences=author_preferences, workflow_ids=workflow_ids, files=files,
-            thresholds=effects["thresholds"] or None,
+            thresholds=effects["thresholds"] or None, conventions=conventions,
         )
-        all_findings.extend(wording_rep["findings"])
+        all_findings.extend(wording_radar.apply_contract(wording_rep["findings"], craft_contract))
 
         all_findings.extend(check_cross_layer_consistency(
             ladder_rep, l0_claim=l0_claim, central_concept=central_concept,
@@ -287,6 +298,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
         loc_path = f.get("location", {}).get("path")
         if loc_path and loc_path in approved_set and not f.get("outranks_metrics"):
             f["author_approved_residual"] = True
+        if wording_radar.is_radar(f) and f["family"] in reasons:
+            f["residual_reason"] = reasons[f["family"]]
 
     reopen_recs = []
     if compression_failures and isinstance(compression_failures.get("failures"), list):
@@ -309,7 +322,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
     thresh_rank = SEVERITY_ORDER.get(severity_threshold, 1)
     blocking = [
         f for f in all_findings
-        if SEVERITY_ORDER.get(f["severity"], 9) <= thresh_rank and not f.get("author_approved_residual")
+        if SEVERITY_ORDER.get(f["severity"], 9) <= thresh_rank
+        and not f.get("author_approved_residual") and not f.get("residual_reason")
     ]
     all_findings.sort(key=lambda f: (0 if f.get("outranks_metrics") else 1, SEVERITY_ORDER.get(f["severity"], 9), f["check_id"]))
 
@@ -326,9 +340,12 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
         "residuals": [
             {"check_id": f["check_id"], "severity": f["severity"], "location": f["location"],
              "reason": f.get("residual_reason") or ("author-approved passage preserved" if f.get("author_approved_residual") else "")}
-            for f in all_findings if f in blocking or f.get("author_approved_residual")
-        ],
+            for f in all_findings
+            if (f in blocking or f.get("author_approved_residual")) and not wording_radar.is_radar(f)
+        ] + wording_radar.residual_rows(all_findings, blocking, reasons),
     }
+    if wording_rep and wording_rep.get("limitation_statements"):
+        payload["limitation_statements"] = wording_rep["limitation_statements"]
     payload["report_sha256"] = core.packed(payload)
     return payload
 
@@ -350,7 +367,8 @@ def run_loop(check_fn, revise_fn, *, max_rounds=None, severity_threshold="medium
             break
         revise_fn(rnd, current)
         candidate = check_fn(rnd)
-        gaming = check_metric_gaming(current["findings"], candidate["findings"])
+        gaming = check_metric_gaming(current["findings"], candidate["findings"],
+                                     before_report=current, after_report=candidate)
         if gaming["gamed"]:
             rejected_rounds.append({"round": rnd, "gaming": gaming["violations"]})
             history.append({"round": rnd, "rejected": True, "gaming": gaming["violations"]})
