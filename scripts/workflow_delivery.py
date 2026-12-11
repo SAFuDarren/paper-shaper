@@ -7,6 +7,7 @@ import workflow_state as core
 import edit_scope
 import planning_records
 import artifact_templates
+import rebuttal_audit
 import claim_integrity
 import selfcheck
 import venue_conventions
@@ -351,6 +352,10 @@ def template_artifact(state, work, args):
         content = artifact_templates.skeleton(args.role, {})
     else:
         content = template_content(state, work, args.role)
+    if args.before is not None or args.after is not None:
+        if args.role != "rebuttal_existing" or not args.before or not args.after:
+            raise WorkflowError("--before and --after must be supplied together for rebuttal_existing")
+        content.update(rebuttal_audit.existing_bindings(work, args.before, args.after))
     if args.out:
         destination = core.file_path(work, args.out)
         destination.parent.mkdir(parents=True, exist_ok=True)

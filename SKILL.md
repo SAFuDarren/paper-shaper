@@ -1,6 +1,6 @@
 ---
 name: paper-shaper
-description: Plan, review or revise a research manuscript with PaperShaper criteria. Use for “what is wrong with this draft?”, “review my paper”, “看看这篇文章有什么问题” or “帮我审稿”, and for venue fit, contribution, narrative, results, strengthening, figures, authorized writing, rebuttal drafting and verification. The agent selects and applies relevant criteria without waiting for the user to name them. Standalone literature search and grammar-only copyediting are separate tasks. 默认只规划，已有稿可只读审查。
+description: Plan, review or revise a research manuscript with PaperShaper criteria. Use for “what is wrong with this draft?”, “review my paper”, “看看这篇文章有什么问题” or “帮我审稿”, and for venue fit, contribution, narrative, results, strengthening, figures, authorized writing, rebuttal drafting or checking whether a reply matches the actual manuscript changes. The agent selects and applies relevant criteria without waiting for the user to name them. Standalone literature search and grammar-only copyediting are separate tasks. 默认只规划，已有稿可只读审查。
 metadata:
   runtime: "Python 3.9+; Windows, macOS, Linux; standard library only. Run doctor with the intended interpreter."
 ---
@@ -22,9 +22,9 @@ metadata:
 | 修改已有 LaTeX 草稿 | `revise-draft <稿件目录> --entry main.tex` 给出四遍修改方案。获授权后按当前遍的 `pass_checklists` 执行，用 `check-edit --pass` 核对范围。 |
 | 拆解一篇范文 | `plan-task --task xray --goal 范文与关注点` |
 | 选图或出图 | `plan-task --task figures --goal 问题 --discover-skills`。选图时给出主张与图型。要出图时把主张、数据和验收要求交给适用的已安装 skill，检查实际成图。 |
-| 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`。起草时逐条对应意见和有证据的修改；核对时用 `audit-rebuttal`（既有稿加 `--existing`）。 |
+| 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`。起草按意见与证据逐条组织。只要要求核对实际改动（含起草加核对），就执行[程序审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)，再判断证据是否支持回复。 |
 
-用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。已有投稿评估时，将 `plan-task --task venue` 返回的 `venue_conventions_record` 存为 JSON，并在后续任务传 `--conventions`。
+用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。给出首投建议前按 `venue_steps` 核对官方来源与同类文章。已有投稿评估时，将 `plan-task --task venue` 返回的 `venue_conventions_record` 存为 JSON，并在后续任务传 `--conventions`。
 
 ## 完整流程
 

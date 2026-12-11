@@ -136,6 +136,8 @@ def parser():
             s.add_argument("--render", action="store_true", help="include the author review Markdown in the response")
         if name == "template":
             s.add_argument("--role", choices=artifact_templates.ROLES, required=True)
+            s.add_argument("--before", help="rebuttal_existing: source-relative original LaTeX draft")
+            s.add_argument("--after", help="rebuttal_existing: source-relative revised LaTeX draft")
             s.add_argument("--out", help="create a new WORK-relative JSON file")
         if name == "render":
             s.add_argument("--node", help="explicit frozen node, for example R04 or R08")
@@ -191,6 +193,8 @@ def parser():
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help=("repeatable for " + ", ".join(planning_tasks.VENUE_CONTEXT_TASKS)
                               + "; choices: " + ", ".join(planning_tasks.VENUE_TYPES)))
+    scoped.add_argument("--venue-evidence", type=Path,
+                        help="check recorded official and exemplar sources for a scoped venue recommendation")
     scoped.add_argument("--conventions", type=Path,
                         help="venue_conventions JSON to apply; with --venue-type only, archetype starting values")
     scoped.add_argument("--discover-skills", action="store_true",

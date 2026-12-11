@@ -64,6 +64,13 @@ Some writing conventions differ by venue: how limitations are presented, how muc
 
 Later packets carry the values that differ from the defaults and the writing targets. `audit`, `selfcheck`, `revise-draft` and `plan-task` accept `--conventions FILE` for drafts outside a workflow; `plan-task --venue-type` returns archetype starting values.
 
+### Scoped venue evidence
+
+For a short venue decision, first use `plan-task --task venue`. Compare the intended audience, article type, and the level of evidence in a closely comparable published article. For each candidate, record the same `scope` and source fields described above in a JSON object with `version: "1"`, `as_of` and `profiles`. Each profile needs its `id`, `scope` and `sources`. Summarize why each source applies in `applicability`. Passage files, R03 artifact hashes and the recommendations array are only needed for the full bound review.
+
+Rerun `plan-task --task venue --goal ... --venue-evidence FILE`. A candidate stays provisional if the applicable current official source or published exemplar is missing, or if the evidence is recorded as conflicting. The command checks the recorded scope and dates. Verify the original sources and use your reading of the evidence to explain the fit and the smallest remaining strengthening step.
+
+
 ## R04 evidence-linked narratives
 
 用[叙事与成果取舍](evaluation-methods.md#2-把论证转成正文取舍)比较可行叙事弧。先在短名单写核心主张、承重证据、反驳性检查和旁支，按作用解释 `paper_plan.placements`，再核对标题到局限的读者路径。
