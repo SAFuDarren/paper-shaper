@@ -130,11 +130,12 @@ def narratives(mainlines, research):
 
 
 VENUE_SOURCE_KINDS = ("official", "exemplar")
+VENUE_SCOPE_FIELDS = ("venue", "year", "track", "submission_type")
 
 
 def venue_sources(profile, pid, as_of, *, files=None):
     scope = profile["scope"]
-    require(set(scope) == {"venue", "year", "track", "submission_type"}, pid + ": venue scope fields differ")
+    require(set(scope) == set(VENUE_SCOPE_FIELDS), pid + ": venue scope fields differ")
     text(scope, "venue year track submission_type", pid)
     sources = keyed(profile["sources"], pid + " venue sources")
     for sid, source in sources.items():
@@ -164,6 +165,15 @@ def scoped_venue_evidence(data=None):
     """Summarize recorded sources per venue, with the same scope and date checks as R03."""
     result = {"required_source_kinds": list(VENUE_SOURCE_KINDS), "profiles": []}
     if data is None:
+        scope = dict.fromkeys(VENUE_SCOPE_FIELDS)
+        result["template"] = {
+            "version": "1", "as_of": None, "profiles": [{
+                "id": None, "scope": scope,
+                "sources": [{"id": kind, "kind": kind, "status": "unavailable", "scope": scope,
+                             "url": None, "checked_on": None, "applicability": None}
+                            for kind in VENUE_SOURCE_KINDS],
+            }],
+        }
         return result
     require(data["version"] == "1", "unsupported scoped venue evidence version")
     as_of = date.fromisoformat(data["as_of"])

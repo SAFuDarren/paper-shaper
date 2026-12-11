@@ -24,7 +24,7 @@ metadata:
 | 选图或出图 | `plan-task --task figures --goal 问题 --discover-skills`。选图时给出主张与图型。要出图时把主张、数据和验收要求交给适用的已安装 skill，检查实际成图。 |
 | 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`。起草按意见与证据逐条组织。只要要求核对实际改动（含起草加核对），就执行[程序审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)，再判断证据是否支持回复。 |
 
-用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。给出首投建议前按 `venue_steps` 核对官方来源与同类文章。已有投稿评估时，将 `plan-task --task venue` 返回的 `venue_conventions_record` 存为 JSON，并在后续任务传 `--conventions`。
+用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。有具体首投或备选时，按 `venue_steps` 核对来源，填返回的证据模板，执行 `--venue-evidence` 再给建议。已有投稿评估时，将 `plan-task --task venue` 返回的 `venue_conventions_record` 存为 JSON，并在后续任务传 `--conventions`。
 
 ## 完整流程
 

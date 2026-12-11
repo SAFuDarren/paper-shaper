@@ -65,9 +65,12 @@ class ShapingPlanningTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             args = ("plan-task", "--task", "venue", "--goal", "Compare synthetic venues")
             plan, _ = self.plan(directory, *args)
-            self.assertEqual(plan["venue_evidence"], {
-                "required_source_kinds": ["official", "exemplar"], "profiles": [],
-            })
+            evidence = plan["venue_evidence"]
+            self.assertEqual(evidence["required_source_kinds"], ["official", "exemplar"])
+            self.assertEqual(evidence["profiles"], [])
+            template, = evidence["template"]["profiles"]
+            self.assertEqual(set(template["scope"]), set(scope))
+            self.assertEqual([row["kind"] for row in template["sources"]], ["official", "exemplar"])
             path = Path(directory) / "sources.json"
             evidence_args = (*args, "--venue-evidence", str(path))
             for state, expected in (("current", "documented"), ("unavailable", "provisional"),

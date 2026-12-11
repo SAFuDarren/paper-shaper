@@ -134,8 +134,11 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if task == "venue":
         result["venue_steps"] = [
             "Use current official criteria and comparable published papers for the same venue and submission type.",
-            "Record evidence with --venue-evidence; treat a recommendation as provisional while either source kind "
-            "is missing or sources conflict. See references/planning-records.md#scoped-venue-evidence.",
+            "Before delivering a named first choice or backup, fill venue_evidence.template with the checked sources "
+            "and run plan-task --task venue --goal GOAL --venue-evidence FILE.",
+            "Include the returned status for each candidate and explain any gap. Leave an unverified source "
+            "unavailable, or omit it when there is no identifiable URL. "
+            "See references/planning-records.md#scoped-venue-evidence.",
         ]
     if task == "rebuttal":
         result["rebuttal_steps"] = {
