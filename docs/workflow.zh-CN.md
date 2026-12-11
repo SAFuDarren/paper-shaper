@@ -100,6 +100,10 @@ python3 scripts/framework.py bind ./paper-work \
   --hint "只分析指定论文并输出一张参考卡。"
 ```
 
+单项图表任务用 `plan-task --task figures --goal "..." --discover-skills`。选图时按返回的原则匹配主张、证据和呈现方式。需要交付成图时，将数据、主张和验收要求交给选定的能力，并核对实际渲染结果。已安装的 `scientific-figure-workflow` 会列在候选中。
+
+用 `plan-task --task venue --goal "..." --venue-type TYPE` 进行单项投稿评估时，可取得期刊或会议类别的起始惯例。将返回的 `venue_conventions_record` JSON 对象另存为文件，交给后续任务的 `--conventions FILE`。`venue_conventions` 是惯例摘要。单项写作、图表、审稿和修改也可直接用 `--venue-type` 获取起始惯例，并沿用当前任务的原则。显式传入的 `--conventions` 优先。
+
 若外接能力除入口文件外还需冻结配套文件，按文件重复使用 `bind --resource relative/path`。中途更换能力版本须先 `reopen` 再重绑。
 
 ## 控制器常用操作（R01–R08）
@@ -120,7 +124,7 @@ python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R0
 
 `submit` 先做与 `validate` 相同的预检，用同一交付中的草稿补全空的 `research_map_sha256`、`manuscript_sha256`，按契约生成并绑定自检报告，`--render` 直接返回作者视图。
 
-从 R03 起，每个任务包都带 `craft_checklist`：本阶段最多 12 行「照这样写」的要点，第一行是本稿的投稿惯例；`revise-draft` 每一遍各带一份。完整规则仍在 `references/writing-craft.md`。
+在写作规范契约 2 下，R03–R08 的任务包带有 `craft_checklist`，包含当前阶段的规则 ID 和最多 12 条要点。放不下的要点按 `more` 里的引用查阅。程序先为规则 ID 和引用预留预算，再取可选内容。如需补看省略的模板，用更大的 `--max-chars` 重跑同一个 `packet`，保留章节和投稿惯例。`revise-draft` 的每一遍也各带一份检查清单。
 
 新工作目录默认用阶梯契约和**紧凑节奏**：作者只在四个决策点回复（立项与焦点；成稿方案与骨架；章节规划与写作授权；成稿终审）。在一个决策点内，若前一交付的每个选择只有一个选项或有一个标为 `"recommended": true` 的推荐项，agent 可以接着做下一项。把 `render` 的作者视图给作者看，再用 `review --delivery-id <决策点 ID> --decision approve|revise --message-ref ... --quote ...` 一次记录。选项用 `--select 决策=选项`（或 `节点.决策=选项`），R02 重点用 `--focus ID[,ID] [--focus-reason ...]`，作者规则用 `--prefer`，在章节规划决策点可加 `--authorize-writing` 一并记录写作授权。作者选了非推荐项时，据此做的后续交付会被标为过期重做。`init --cadence strict` 保留逐项审批，`--legacy-v1` 保留旧契约。`help` 列核心命令，`help --advanced` 列全部。
 

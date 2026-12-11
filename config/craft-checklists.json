@@ -1,7 +1,7 @@
 {
   "version": "1",
   "cap": 12,
-  "more_hint": "full rules with derivations and exceptions: references/writing-craft.md",
+  "more_hint": "full rules by ID: references/writing-craft.md or references/reader-model.md",
   "stages": {
     "R03": {"principles": ["xray"], "conventions": []},
     "R04": {"principles": ["craft-l0", "decision-cards", "compression-failure"], "conventions": ["future_work", "limitations"]},

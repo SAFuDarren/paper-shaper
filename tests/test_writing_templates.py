@@ -257,14 +257,16 @@ class TemplatePacketTest(unittest.TestCase):
         self.set_contract()
         r06 = h.cli("packet")
         self.assertLessEqual(r06["chars"], r06["budget_chars"])
+        self.assertIn("craft-l2", r06["craft_checklist"]["principles"])
         self.assertEqual(list(r06["writing_templates"]["templates"])[:2], ["intro", "contributions"])
         tight = h.cli("packet", "--max-chars", str(r06["chars"] - 300))
         self.assertLessEqual(tight["chars"], tight["budget_chars"])
-        self.assertIn("plan-task --task writing", tight["writing_templates"]["omitted"])
+        self.assertIn("--max-chars", tight["writing_templates"]["omitted"])
+        self.assertIn("references/writing-craft.md", tight["craft_checklist"]["more"])
 
         import workflow_packets
         with mock.patch.object(workflow_packets, "workflow_conventions", return_value=PROFILE):
-            adapted = workflow_packets.packet(h.state(), h.work)
+            adapted = workflow_packets.packet(h.state(), h.work, max_chars=16000)
         self.assertIn("首段即主结果", adapted["writing_templates"]["templates"]["intro"])
         self.assertIn("引言后、技术内容前", adapted["writing_templates"]["templates"]["related-work"])
 
@@ -279,9 +281,18 @@ class TemplatePacketTest(unittest.TestCase):
         self.assertIn("abstract", r07["writing_templates"]["templates"])
         self.assertIn("约 8 渲染行", r07["writing_templates"]["templates"]["paragraph"])
         with mock.patch.object(workflow_packets, "workflow_conventions", return_value=PROFILE):
-            adapted = workflow_packets.packet(h.state(), h.work)
+            adapted = workflow_packets.packet(h.state(), h.work, max_chars=16000)
         self.assertIn("首句即主结果", adapted["writing_templates"]["templates"]["abstract"])
         self.assertIn("约 14 渲染行", adapted["writing_templates"]["templates"]["paragraph"])
+
+
+    def test_packet_rejects_budget_that_cannot_fit_required_guidance(self):
+        h = self.harness
+        baseline = h.cli("packet")
+        self.set_contract()
+        error = h.cli("packet", "--max-chars", str(baseline["chars"]), ok=False)
+        self.assertIn("required packet exceeds budget", error["error"])
+        self.assertIn("--max-chars", error["error"])
 
 
 if __name__ == "__main__":

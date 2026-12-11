@@ -328,8 +328,11 @@ def packet(state, work, max_chars=None, request=None):
         if record and stage in {"R04", "R05", "R06", "R07", "R08"}:
             result["venue_conventions"] = venue_conventions.packet_view(record)
         if state.get("craft_contract") == "2" and not request:
-            templates = writing_templates.packet_view(stage, result["unit"], venue_conventions.resolve(record))
-            checklist = craft_checklists.for_stage(stage, venue_conventions.resolve(record))
+            values = venue_conventions.resolve(record)
+            templates = writing_templates.packet_view(stage, result["unit"], values)
+            checklist = craft_checklists.for_stage(stage, values)
+            if checklist:
+                craft_checklists.reserve(result, checklist)
         prefs = approved_author_preferences(state, work)
         if prefs:
             result["author_preferences"] = prefs
@@ -348,11 +351,11 @@ def packet(state, work, max_chars=None, request=None):
                 auth["return_to_author"] = auth.get("method") == "author_drafts"
             result["writing_authority"] = auth
     result = fit_materials(state, node, request, result, max_chars)
-    # Unit-specific templates first; the layer checklist then fills what budget remains and degrades to a pointer.
+    # The checklist reference is already part of the required packet; use spare space for inline guidance.
     if templates:
         writing_templates.attach(result, templates, max_chars, lambda: packet_size(result))
     if checklist:
-        craft_checklists.attach(result, checklist, max_chars, lambda: packet_size(result))
+        craft_checklists.fill(result, checklist, max_chars, lambda: packet_size(result))
     return result
 
 

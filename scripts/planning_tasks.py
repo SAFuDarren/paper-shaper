@@ -41,6 +41,7 @@ DOMAINS = ("physics-math", "cs-ai-systems", "bio-med", "chem-materials-eng", "so
 VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-disciplinary",
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
+VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
@@ -102,8 +103,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     contributions = list(dict.fromkeys(contributions))
     domains = selected_values(domains, DOMAINS, "--domain")
     venue_types = selected_values(venue_types, VENUE_TYPES, "--venue-type")
-    if venue_types and task not in VENUE_TASKS:
-        raise ValueError("--venue-type is available for venue and shaping tasks")
+    if venue_types and task not in VENUE_CONTEXT_TASKS:
+        raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
 
     paths = [base / "evaluation-methods.md"]
     if task in ("writing", "figures", "rebuttal", "review"):
@@ -116,7 +117,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if domains:
         paths.append(base / "domain-lenses.md")
 
-    selected = (*TASKS[task], *contributions, *domains, *venue_types)
+    archetype_principles = venue_types if task in VENUE_TASKS else ()
+    selected = (*TASKS[task], *contributions, *domains, *archetype_principles)
     by_id = read_principles(paths)
     if any(not by_id.get(key) for key in selected):
         raise ValueError("missing required planning principle sections; restore reference markdown")

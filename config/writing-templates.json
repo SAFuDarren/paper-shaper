@@ -74,5 +74,5 @@
     "skip_section_titles": "acknowledg|reference|bibliograph|致谢|参考文献",
     "section_purpose_min_words": 5
   },
-  "omitted_hint": "full text: plan-task --task writing"
+  "omitted_hint": "rerun packet with a larger --max-chars"
 }

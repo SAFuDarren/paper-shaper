@@ -83,7 +83,7 @@ class ShapingPlanningTest(unittest.TestCase):
             for task, option, value, expected in (
                 ("strengthening", "--domain", "unknown", "unknown --domain"),
                 ("venue", "--venue-type", "unknown", "unknown --venue-type"),
-                ("rebuttal", "--venue-type", "soundness-first", "available for venue and shaping"),
+                ("rebuttal", "--venue-type", "soundness-first", "available for: venue, shaping, writing, figures, review, revise"),
             ):
                 with self.subTest(task=task, option=option):
                     result = self.run_cli(directory, "plan-task", "--task", task, "--goal", "Synthetic goal",

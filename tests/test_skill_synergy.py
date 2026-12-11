@@ -72,6 +72,17 @@ class SkillSynergyTest(unittest.TestCase):
         reb_caps = {row["capability"]: row["matched"] for row in reb["recommended_capabilities"]}
         self.assertEqual([m["name"] for m in reb_caps["rebuttal-drafting"]], ["nature-response"])
 
+    def test_figures_route_to_the_installed_workflow_when_available(self):
+        workflow = self.skills / "scientific-figure-workflow"
+        workflow.mkdir()
+        (workflow / "SKILL.md").write_text("# Scientific figure workflow", encoding="utf-8")
+
+        plan = self.run_cli("plan-task", "--task", "figures", "--goal", "Plot a synthetic comparison",
+                            "--discover-skills", "--skill-root", str(self.skills))
+        by_cap = {row["capability"]: row["matched"] for row in plan["recommended_capabilities"]}
+        self.assertEqual([m["name"] for m in by_cap["scientific-figure"]],
+                         ["scientific-figure-workflow", "nature-figure"])
+
     def test_bind_from_discovered_resolves_unique_skill_and_rejects_ambiguity(self):
         proj = self.base / "proj"
         proj.mkdir()

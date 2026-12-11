@@ -189,7 +189,8 @@ def parser():
     scoped.add_argument("--goal", required=True)
     add_evidence_scope(scoped)
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
-                        help="repeatable for venue or shaping: " + ", ".join(planning_tasks.VENUE_TYPES))
+                        help=("repeatable for " + ", ".join(planning_tasks.VENUE_CONTEXT_TASKS)
+                              + "; choices: " + ", ".join(planning_tasks.VENUE_TYPES)))
     scoped.add_argument("--conventions", type=Path,
                         help="venue_conventions JSON to apply; with --venue-type only, archetype starting values")
     scoped.add_argument("--discover-skills", action="store_true",
