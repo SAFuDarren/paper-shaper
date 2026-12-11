@@ -89,6 +89,19 @@ def audit(state, work, spec):
             "target": {"delivery_id": binding["target"], "artifact": after_ref, "current": current}, **result}
 
 
+def existing_bindings(root, before, after):
+    """Pin explicit LaTeX drafts for the existing rebuttal specification."""
+    files = Files(root)
+    require(files.path(before) != files.path(after), "select distinct before and after drafts")
+    bindings = {}
+    for key, path in (("baseline", before), ("target", after)):
+        require(Path(path).suffix.lower() == ".tex", key + " must identify a LaTeX file")
+        digest = files.fingerprint(path)
+        require(digest is not None, "missing rebuttal draft: " + path)
+        bindings[key] = {"path": path, "sha256": digest}
+    return bindings
+
+
 def audit_existing(root, spec):
     require(spec["version"] == "1", "unsupported rebuttal specification")
     require(Path(root).is_dir(), "existing rebuttal needs a source directory")

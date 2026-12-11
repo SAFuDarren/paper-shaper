@@ -176,6 +176,28 @@ class ExistingDraftTest(unittest.TestCase):
                                encoding="utf-8", check=True)
         self.assertEqual([row["id"] for row in json.loads(trial.stdout)["principles"]], ["rebuttal"])
 
+    def test_rebuttal_template_pins_drafts_for_existing_audit(self):
+        original = self.put("initial draft.tex", "The sample was inspected.\n")
+        revised = self.put("revision.tex", "We inspected 12 synthetic samples.\n")
+        flags = ("template", "--role", "rebuttal_existing", "--before", original["path"])
+        self.assertIn("must be supplied together", self.command(*flags, code=2)["error"])
+        self.assertIn("missing rebuttal draft",
+                      self.command(*flags, "--after", "absent.tex", code=2)["error"])
+        spec = self.command(*flags, "--after", revised["path"])
+        self.assertEqual((spec["baseline"], spec["target"]), (original, revised))
+        spec["comments"] = [{
+            "id": "R1", "comment": "Report the sample size.", "response": "We state the sample size.",
+            "kind": "change", "change": {"before": [1, 1], "after": [1, 1]},
+        }]
+        self.put("reply-check.json", json.dumps(spec))
+        audit = ("audit-rebuttal", "--existing", "--spec", str(self.root / "reply-check.json"))
+        row = self.command(*audit)["comments"][0]
+        self.assertEqual(row["status"], "needs_author_review")
+        self.assertIn("12 synthetic samples", row["evidence"]["after"]["text"])
+        self.put("revision.tex", "This file changed after the spec was prepared.\n")
+        self.assertIn("missing or changed", self.command(*audit, code=2)["error"])
+        self.assertFalse((self.root / "workflow-state.json").exists())
+
     def test_double_blind_accepts_anonymous_headers_without_hiding_real_names(self):
         clean_prefix = (
             "\\author{Anonymous Authors \\\\ Paper under double-blind review}\n"

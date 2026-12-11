@@ -129,6 +129,65 @@ def narratives(mainlines, research):
         signatures.add(signature)
 
 
+VENUE_SOURCE_KINDS = ("official", "exemplar")
+VENUE_SCOPE_FIELDS = ("venue", "year", "track", "submission_type")
+
+
+def venue_sources(profile, pid, as_of, *, files=None):
+    scope = profile["scope"]
+    require(set(scope) == set(VENUE_SCOPE_FIELDS), pid + ": venue scope fields differ")
+    text(scope, "venue year track submission_type", pid)
+    sources = keyed(profile["sources"], pid + " venue sources")
+    for sid, source in sources.items():
+        label = pid + "/" + sid
+        require(source["kind"] in VENUE_SOURCE_KINDS, label + ": unknown source kind")
+        require(source["status"] in {"current", "outdated", "unavailable", "conflicting"}, label + ": unknown status")
+        require(urlsplit(source["url"]).scheme == "https" and urlsplit(source["url"]).hostname,
+                label + ": record an HTTPS source URL")
+        text(source, "applicability", label)
+        checked = date.fromisoformat(source["checked_on"])
+        require(checked <= as_of, label + ": source date is later than review date")
+        if source["status"] == "current":
+            require(source["scope"] == scope, label + ": current source must match the reviewed scope")
+            if files is not None:
+                require(files.evidence(source["passage"])["status"] == "current",
+                        label + ": source bytes changed")
+            if source.get("valid_until"):
+                require(date.fromisoformat(source["valid_until"]) >= as_of, label + ": source is outdated")
+        if source.get("sets") is not None:
+            require(source["kind"] == "official" and source["status"] == "current",
+                    label + ": only a current official source can set a venue convention")
+            venue_conventions.check_values(source["sets"], label + "/sets")
+    return sources
+
+
+def scoped_venue_evidence(data=None):
+    """Summarize recorded sources per venue, with the same scope and date checks as R03."""
+    result = {"required_source_kinds": list(VENUE_SOURCE_KINDS), "profiles": []}
+    if data is None:
+        scope = dict.fromkeys(VENUE_SCOPE_FIELDS)
+        result["template"] = {
+            "version": "1", "as_of": None, "profiles": [{
+                "id": None, "scope": scope,
+                "sources": [{"id": kind, "kind": kind, "status": "unavailable", "scope": scope,
+                             "url": None, "checked_on": None, "applicability": None}
+                            for kind in VENUE_SOURCE_KINDS],
+            }],
+        }
+        return result
+    require(data["version"] == "1", "unsupported scoped venue evidence version")
+    as_of = date.fromisoformat(data["as_of"])
+    for pid, profile in keyed(data["profiles"], "venue profiles").items():
+        sources = venue_sources(profile, pid, as_of)
+        available = {source["kind"] for source in sources.values() if source["status"] == "current"}
+        missing = [kind for kind in VENUE_SOURCE_KINDS if kind not in available]
+        conflicts = [sid for sid, source in sources.items() if source["status"] == "conflicting"]
+        result["profiles"].append({"id": pid, "scope": profile["scope"],
+                                   "status": "provisional" if missing or conflicts else "documented",
+                                   "missing_source_kinds": missing, "conflicting_source_ids": conflicts})
+    return result
+
+
 def venue_review(data, versions, research, files):
     require(data.get("version") == "1" and data.get("reviewed_artifacts") == versions,
             "venue review must bind the approved goal, current requirements and exemplars")
@@ -136,32 +195,10 @@ def venue_review(data, versions, research, files):
     profiles = keyed(data["profiles"], "venue profiles")
     claims = {claim["id"] for claim in research["claims"]}
     require(data["selected_profile"] in profiles, "select an existing target profile for consideration")
-    scope_keys = {"venue", "year", "track", "submission_type"}
     for pid, profile in profiles.items():
-        scope = profile["scope"]
-        require(set(scope) == scope_keys, pid + ": venue scope fields differ")
-        text(scope, "venue year track submission_type", pid)
-        sources = keyed(profile["sources"], pid + " venue sources")
+        sources = venue_sources(profile, pid, as_of, files=files)
         advice = keyed(profile["recommendations"], pid + " recommendations")
         require(advice, pid + ": each profile needs actionable recommendations")
-        for sid, source in sources.items():
-            label = pid + "/" + sid
-            require(source["kind"] in {"official", "exemplar"}, label + ": unknown source kind")
-            require(source["status"] in {"current", "outdated", "unavailable", "conflicting"}, label + ": unknown status")
-            require(urlsplit(source["url"]).scheme == "https" and urlsplit(source["url"]).hostname,
-                    label + ": record an HTTPS source URL")
-            text(source, "applicability", label)
-            checked = date.fromisoformat(source["checked_on"])
-            require(checked <= as_of, label + ": source date is later than review date")
-            if source["status"] == "current":
-                require(source["scope"] == scope, label + ": current source must match the reviewed scope")
-                require(files.evidence(source["passage"])["status"] == "current", label + ": source bytes changed")
-                if source.get("valid_until"):
-                    require(date.fromisoformat(source["valid_until"]) >= as_of, label + ": source is outdated")
-            if source.get("sets") is not None:
-                require(source["kind"] == "official" and source["status"] == "current",
-                        label + ": only a current official source can set a venue convention")
-                venue_conventions.check_values(source["sets"], label + "/sets")
         for aid, item in advice.items():
             label = pid + "/" + aid
             text(item, "anchor change rationale tradeoff", label)

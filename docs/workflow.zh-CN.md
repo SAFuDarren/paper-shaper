@@ -102,7 +102,7 @@ python3 scripts/framework.py bind ./paper-work \
 
 单项图表任务用 `plan-task --task figures --goal "..." --discover-skills`。选图时按返回的原则匹配主张、证据和呈现方式。需要交付成图时，将数据、主张和验收要求交给选定的能力，并核对实际渲染结果。已安装的 `scientific-figure-workflow` 会列在候选中。
 
-用 `plan-task --task venue --goal "..." --venue-type TYPE` 进行单项投稿评估时，可取得期刊或会议类别的起始惯例。将返回的 `venue_conventions_record` JSON 对象另存为文件，交给后续任务的 `--conventions FILE`。`venue_conventions` 是惯例摘要。单项写作、图表、审稿和修改也可直接用 `--venue-type` 获取起始惯例，并沿用当前任务的原则。显式传入的 `--conventions` 优先。
+单项选刊核对稿件类型适用的官方标准和可比的已发表文章。[单项证据检查](../references/planning-records.md#scoped-venue-evidence)把证据缺失或冲突的候选标为暂定。`plan-task --task venue --goal "..." --venue-type TYPE` 可取得期刊或会议类别的起始惯例。将返回的 `venue_conventions_record` JSON 对象另存为文件，交给后续任务的 `--conventions FILE`。`venue_conventions` 是惯例摘要。单项写作、图表、审稿和修改也可直接用 `--venue-type` 获取起始惯例，并沿用当前任务的原则。显式传入的 `--conventions` 优先。
 
 若外接能力除入口文件外还需冻结配套文件，按文件重复使用 `bind --resource relative/path`。中途更换能力版本须先 `reopen` 再重绑。
 

@@ -6,6 +6,7 @@ import workflow_state as core
 import edit_scope
 import rebuttal_audit
 import planning_tasks
+import planning_records
 import review_render
 import revise_draft
 import next_steps
@@ -43,6 +44,34 @@ def workflow_next_steps(work, command, result, result_path=None):
         return next_steps.for_route(work, route(state, work))
     except (WorkflowError, OSError, ValueError, KeyError, TypeError):
         return []
+
+
+def plan_command(args):
+    result = planning_tasks.packet(
+        ROOT / "references", args.task, args.goal, args.contribution,
+        domains=args.domain, venue_types=args.venue_type)
+    if args.venue_evidence and args.task != "venue":
+        raise WorkflowError("--venue-evidence is available for the venue task")
+    if args.task == "venue":
+        evidence = load(args.venue_evidence) if args.venue_evidence else None
+        result["venue_evidence"] = planning_records.scoped_venue_evidence(evidence)
+    record = None
+    if args.conventions or args.venue_type:
+        record = load(args.conventions) if args.conventions else venue_conventions.derive(
+            archetypes=args.venue_type)
+        venue_conventions.validate(record)
+        result["venue_conventions"] = venue_conventions.packet_view(record)
+        if args.task == "venue":
+            result["venue_conventions_record"] = record
+    if args.task in writing_templates.load_config()["plan_tasks"]:
+        result["templates"] = writing_templates.plan_view(venue_conventions.resolve(record))
+    if args.discover_skills:
+        if CONFIG_ERROR:
+            raise WorkflowError(CONFIG_ERROR)
+        proj = args.project_root.expanduser().resolve() if args.project_root else None
+        result["recommended_capabilities"] = discover_for_task(args.task, args.skill_root, project_root=proj)
+        result["skill_routing_note"] = "pointers only; external skills are never loaded or auto-executed"
+    return result
 
 
 def main():
@@ -83,25 +112,7 @@ def main():
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
         elif args.command == "plan-task":
-            result = planning_tasks.packet(
-                ROOT / "references", args.task, args.goal, args.contribution,
-                domains=args.domain, venue_types=args.venue_type)
-            record = None
-            if args.conventions or args.venue_type:
-                record = load(args.conventions) if args.conventions else venue_conventions.derive(
-                    archetypes=args.venue_type)
-                venue_conventions.validate(record)
-                result["venue_conventions"] = venue_conventions.packet_view(record)
-                if args.task == "venue":
-                    result["venue_conventions_record"] = record
-            if args.task in writing_templates.load_config()["plan_tasks"]:
-                result["templates"] = writing_templates.plan_view(venue_conventions.resolve(record))
-            if args.discover_skills:
-                if CONFIG_ERROR:
-                    raise WorkflowError(CONFIG_ERROR)
-                proj = args.project_root.expanduser().resolve() if args.project_root else None
-                result["recommended_capabilities"] = discover_for_task(args.task, args.skill_root, project_root=proj)
-                result["skill_routing_note"] = "pointers only; external skills are never loaded or auto-executed"
+            result = plan_command(args)
         elif args.command == "discover" and args.stateless:
             if CONFIG_ERROR:
                 raise WorkflowError(CONFIG_ERROR)

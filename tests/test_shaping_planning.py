@@ -52,6 +52,42 @@ class ShapingPlanningTest(unittest.TestCase):
                     self.assertIn("https://", chosen["principles"][-1]["text"])
             self.assertEqual(list(Path(directory).iterdir()), [])
 
+    def test_scoped_venue_evidence_distinguishes_provisional_candidates(self):
+        scope = {"venue": "Synthetic Methods", "year": "2026", "track": "general", "submission_type": "article"}
+        sources = [
+            {"id": kind, "kind": kind, "status": "current", "scope": scope,
+             "url": "https://example.org/" + kind, "checked_on": "2026-01-01",
+             "applicability": "Applies to this synthetic article type."}
+            for kind in ("official", "exemplar")
+        ]
+        record = {"version": "1", "as_of": "2026-01-02",
+                  "profiles": [{"id": "candidate", "scope": scope, "sources": sources}]}
+        with tempfile.TemporaryDirectory() as directory:
+            args = ("plan-task", "--task", "venue", "--goal", "Compare synthetic venues")
+            plan, _ = self.plan(directory, *args)
+            evidence = plan["venue_evidence"]
+            self.assertEqual(evidence["required_source_kinds"], ["official", "exemplar"])
+            self.assertEqual(evidence["profiles"], [])
+            template, = evidence["template"]["profiles"]
+            self.assertEqual(set(template["scope"]), set(scope))
+            self.assertEqual([row["kind"] for row in template["sources"]], ["official", "exemplar"])
+            path = Path(directory) / "sources.json"
+            evidence_args = (*args, "--venue-evidence", str(path))
+            for state, expected in (("current", "documented"), ("unavailable", "provisional"),
+                                    ("conflicting", "provisional")):
+                with self.subTest(state=state):
+                    sources[1]["status"] = state
+                    path.write_text(json.dumps(record), encoding="utf-8")
+                    plan, _ = self.plan(directory, *evidence_args)
+                    profile, = plan["venue_evidence"]["profiles"]
+                    self.assertEqual(profile["status"], expected)
+                    self.assertEqual(profile["missing_source_kinds"], [] if state == "current" else ["exemplar"])
+            sources[0]["scope"] = {**scope, "submission_type": "letter"}
+            path.write_text(json.dumps(record), encoding="utf-8")
+            invalid = self.run_cli(directory, *evidence_args)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("must match the reviewed scope", json.loads(invalid.stderr)["error"])
+
     def test_domain_lenses_combine_independently_of_contribution(self):
         lenses = {
             "physics-math": "有限规模外推",

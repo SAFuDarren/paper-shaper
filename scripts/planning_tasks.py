@@ -131,6 +131,28 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
+    if task == "venue":
+        result["venue_steps"] = [
+            "Use current official criteria and comparable published papers for the same venue and submission type.",
+            "Before delivering a named first choice or backup, fill venue_evidence.template with the checked sources "
+            "and run plan-task --task venue --goal GOAL --venue-evidence FILE.",
+            "Include the returned status for each candidate and explain any gap. Leave an unverified source "
+            "unavailable, or omit it when there is no identifiable URL. "
+            "See references/planning-records.md#scoped-venue-evidence.",
+        ]
+    if task == "rebuttal":
+        result["rebuttal_steps"] = {
+            "draft": "Draft each response against the actual reviewer comment and evidence.",
+            "verify": "When asked to check what changed, run audit-rebuttal. For existing drafts, generate the "
+                      "spec with template SOURCE_ROOT --role rebuttal_existing --before OLD --after NEW.",
+            "judge": "Read the pinned changes and results returned by the audit and judge what they support. "
+                     "Surface missing evidence and pending author decisions.",
+        }
+    if task == "figures":
+        result["figure_handoff"] = (
+            "Give the selected provider the claim, data and required checks. Keep machine paths out of figure code; "
+            "resolve QA through the provider at runtime and report any required check that could not run."
+        )
     if task == "shaping":
         result["scope"] = "stateless_shaping"
         result["shaping_steps"] = SHAPING_STEPS
