@@ -253,13 +253,15 @@ class TemplatePacketTest(unittest.TestCase):
 
     def test_r06_and_r07_packets_carry_adapted_templates_within_budget(self):
         h = self.harness
-        self.assertNotIn("writing_templates", h.cli("packet"))
+        baseline = h.cli("packet")
+        self.assertNotIn("writing_templates", baseline)
         self.set_contract()
         r06 = h.cli("packet")
         self.assertLessEqual(r06["chars"], r06["budget_chars"])
         self.assertIn("craft-l2", r06["craft_checklist"]["principles"])
         self.assertEqual(list(r06["writing_templates"]["templates"])[:2], ["intro", "contributions"])
-        tight = h.cli("packet", "--max-chars", str(r06["chars"] - 300))
+        # Leave room for recovery references without relying on the length of temporary paths.
+        tight = h.cli("packet", "--max-chars", str(baseline["chars"] + 440))
         self.assertLessEqual(tight["chars"], tight["budget_chars"])
         self.assertIn("--max-chars", tight["writing_templates"]["omitted"])
         self.assertIn("references/writing-craft.md", tight["craft_checklist"]["more"])
