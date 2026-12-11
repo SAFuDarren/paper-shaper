@@ -98,6 +98,10 @@ python3 scripts/framework.py bind ./paper-work \
   --hint "Analyze only the requested paper and return a reference card."
 ```
 
+For a scoped figure task, run `plan-task --task figures --goal "..." --discover-skills`. For figure selection, use the returned criteria to connect the intended claim and evidence to the display. If the user asks for a finished figure, give the selected provider the data, claim and checks, then inspect its rendered output. The discovery result includes `scientific-figure-workflow` when installed.
+
+For a scoped venue assessment, `plan-task --task venue --goal "..." --venue-type TYPE` provides archetype starting values. Save the `venue_conventions_record` JSON object as a file and pass it with `--conventions FILE` to downstream tasks. The compact `venue_conventions` view summarizes the resolved conventions. Writing, figures, review and revision also accept `--venue-type` for starting values, keeping their own principles. An explicit `--conventions` record takes precedence.
+
 Use `bind --resource relative/path` once per additional provider file used alongside the entry. An entry-only binding covers only the entry; reopen and rebind to adopt changed provider bytes. Providers are optional and replaceable, with their own licenses and instructions.
 
 ## Controller walkthrough (R01–R08)
@@ -118,7 +122,7 @@ python3 scripts/framework.py submit ./paper-work --result ./paper-work/drafts/R0
 
 `submit` runs the same preflight as `validate`, fills null `research_map_sha256` and `manuscript_sha256` fields from sibling draft artifacts, generates and binds the self-check report when the contract requires one, and `--render` returns the author view.
 
-Each packet from R03 on also carries `craft_checklist`: at most 12 "write it this way" lines for that stage's layer, led by the resolved venue conventions. `revise-draft` returns one checklist per pass. The full rules stay in `references/writing-craft.md`.
+R03–R08 task packets under craft contract 2 carry a `craft_checklist` with rule IDs and up to 12 lines for the current stage. When the budget limits inline items, follow `more` to the cited rules. The IDs and recovery reference are reserved before optional content. Rerun the same `packet` with a larger `--max-chars` to recover omitted templates with the same unit and venue context. `revise-draft` returns one checklist per pass.
 
 New work directories use the ladder contract and the **compact cadence**: the author answers at four checkpoints (goal and focus; paper plan and skeleton; section plans and writing permission; the finished manuscript). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked `"recommended": true`. Show `render` to the author and record the reply once with `review --delivery-id <checkpoint id> --decision approve|revise --message-ref ... --quote ...`. Name choices with `--select DECISION=OPTION` (or `NODE.DECISION=OPTION`), the R02 value focus with `--focus ID[,ID] [--focus-reason ...]`, author rules with `--prefer`, and writing permission at the section-plan checkpoint with `--authorize-writing`. A choice other than the recommended one marks the deliveries built on it stale for redoing. `init --cadence strict` keeps one review per delivery; `--legacy-v1` keeps the previous contract. `help` lists the core commands and `help --advanced` everything else.
 

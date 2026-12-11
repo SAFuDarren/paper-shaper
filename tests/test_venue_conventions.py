@@ -117,12 +117,34 @@ class OppositeProfilesTest(unittest.TestCase):
         self.assertEqual(report["wording"]["suppressed_by_conventions"], {"check:lint.citation_subject": 1})
         self.assertNotIn("check:lint.citation_subject", report["wording"]["counts_by_check"])
 
-    def test_plan_task_returns_archetype_starting_values(self):
-        proc = subprocess.run([sys.executable, str(SCRIPT), "plan-task", "--task", "venue", "--goal", "Synthetic goal",
-                               "--venue-type", "premier-conference"], text=True, encoding="utf-8", capture_output=True)
-        view = json.loads(proc.stdout)["venue_conventions"]
+    def test_plan_task_carries_venue_context_to_scoped_tasks(self):
+        def plan(task, *options):
+            proc = subprocess.run([sys.executable, "-B", str(SCRIPT), "plan-task", "--task", task,
+                                   "--goal", "Synthetic goal", *options], encoding="utf-8", capture_output=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            return json.loads(proc.stdout)
+
+        archetype = ("--venue-type", "premier-conference")
+        upstream = plan("venue", *archetype)
+        view = upstream["venue_conventions"]
         self.assertEqual(view["values"]["limitations"], "section")
         self.assertEqual(view["basis"]["limitations"], "archetype")
+        record = upstream["venue_conventions_record"]
+        vc.validate(record)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "venue.json"
+            path.write_text(json.dumps(record), encoding="utf-8")
+            writing = plan("writing", "--conventions", str(path), "--venue-type", "soundness-first")
+        self.assertEqual(writing["venue_conventions"], view)
+        self.assertNotIn("venue_conventions_record", writing)
+        for task in ("writing", "figures", "review", "revise"):
+            with self.subTest(task=task):
+                plain = plan(task)
+                scoped = plan(task, *archetype)
+                self.assertNotIn("venue_conventions", plain)
+                self.assertNotIn("venue_conventions_record", plain)
+                self.assertEqual(scoped["venue_conventions"], view)
+                self.assertEqual(scoped["principles"], plain["principles"])
 
 
 class WorkflowConventionsTest(WorkflowFixtures, unittest.TestCase):

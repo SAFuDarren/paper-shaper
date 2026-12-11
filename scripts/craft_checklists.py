@@ -101,22 +101,25 @@ def for_passes(values=None, config=None, blocks=None):
     return {name: build(spec, values, config, blocks) for name, spec in config["passes"].items()}
 
 
-def attach(result, view, max_chars, measure):
-    """Add checklist items while the packet stays within MAX_CHARS; keep the pointer to the full rules."""
-    if not view:
+def reserve(result, view):
+    """Keep the applicable rule IDs and recovery reference even when no inline items fit."""
+    result["craft_checklist"] = {
+        "items": [],
+        "principles": view["principles"],
+        "more": load_config()["more_hint"],
+    }
+
+
+def fill(result, view, max_chars, measure):
+    """Fill the reserved checklist space with as many applicable items as fit."""
+    brief = result["craft_checklist"]
+    result["craft_checklist"] = view
+    if measure() <= max_chars:
         return
-    items = list(view["items"])
-    block = {"items": [], "principles": view["principles"]}
-    result["craft_checklist"] = block
-    for item in items:
-        block["items"].append(item)
+    result["craft_checklist"] = brief
+    for item in view["items"]:
+        brief["items"].append(item)
         if measure() > max_chars:
-            block["items"].pop()
+            brief["items"].pop()
             break
-    if len(block["items"]) < len(items) or view.get("more"):
-        block["more"] = view.get("more") or load_config()["more_hint"]
-        if not block["items"]:
-            block["more"] = load_config()["more_hint"]
-    if measure() > max_chars:
-        del result["craft_checklist"]
     measure()
