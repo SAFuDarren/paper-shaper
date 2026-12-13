@@ -16,6 +16,7 @@ metadata:
 | 用户想要 | 入口 |
 | --- | --- |
 | 先聊聊这些成果能写成什么 | `plan-task --task shaping --goal 问题`；单个问题用 `--task venue`、`contribution`、`narrative`、`results`、`strengthening` 或 `writing`。不建工作目录。谈定后用 `init --seed 笔记` 带入正式流程。 |
+| 诊断结果硬伤、桥接漏洞或替代解释 | `plan-task --task diagnose --goal 问题`，按需传 `--contribution`、`--domain`。不建工作目录，先查跨接口桥接、最脆前提与最小破坏性对照。 |
 | 看已有稿有什么问题（只读） | 先从稿件判断贡献类型和学科。LaTeX 用 `audit <稿件目录> --existing --review --entry main.tex`，应用 `review_brief` 和程序发现。其他可读稿件用 `plan-task --task review --goal 问题`。两者均按需传 `--contribution`、`--domain`。详见[审稿步骤](references/manuscript-audit.md#read-only-manuscript-review)。 |
 | 继续已有工作 | `status <工作目录>`，跟随 `next_steps`。 |
 | 把成果写成论文 | `init <工作目录> --project-root <项目>`，之后跟随每次返回的 `next_steps`。 |

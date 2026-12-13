@@ -16,7 +16,8 @@ TASKS = {
     "figures": ("figures", "results", "craft-displays", "craft-counter-rules"),
     "rebuttal": ("rebuttal",),
     "shaping": ("results", "strengthening", "narrative", "venue"),
-    "review": ("contribution", "argument", "narrative", "results", "strengthening",
+    "diagnose": ("rigor", "argument"),
+    "review": ("contribution", "rigor", "argument", "narrative", "results", "strengthening",
                "frontmatter", "figures", "reader-model", "craft-counter-rules"),
     "revise": ("reader-model", "revision-passes", "compression-failure", "craft-counter-rules"),
     "xray": ("reader-model", "xray"),
@@ -32,6 +33,7 @@ TASK_CAPABILITIES = {
     "rebuttal": ("rebuttal-drafting", "citation-verification", "paper-review"),
     "shaping": ("literature-search", "paper-reading", "venue-research", "paper-review",
                 "statistics-review", "scientific-figure"),
+    "diagnose": ("argument-planning", "paper-review", "statistics-review", "literature-search"),
     "review": ("paper-review", "citation-verification", "statistics-review"),
     "revise": ("paper-review", "academic-writing", "statistics-review"),
     "xray": ("paper-reading", "literature-search"),
@@ -50,6 +52,16 @@ REVIEW_STEPS = (
     "data or source passages. Mark an assessment unverified when the evidence needed to make it is unavailable.",
     "For each material issue, give its priority, manuscript location, applicable criterion and why it matters. "
     "Give the smallest useful correction or additional check. State the parts you could review.",
+)
+DIAGNOSE_STEPS = (
+    "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
+    "model-measurement, proxy-target, finite-sample-population, local-scale).",
+    "Apply the signal-to-mechanism reflexes: separate structural barriers from execution or setup failure, "
+    "check surprising gains for leakage or metric gaming, verify analogy or reduction premises against false "
+    "isomorphism, and localize conflicting evidence at the bridge.",
+    "Assess the claims on the four rulers (real bottleneck, exclusive evidence against the strongest "
+    "alternative, cross-scenario leverage, scale or perturbation robustness) and propose the smallest "
+    "destructive control or claim narrowing first.",
 )
 PRINCIPLE = re.compile(r"^<!-- principle: ([a-z][a-z0-9]*(?:-[a-z0-9]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
 
@@ -131,6 +143,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
+    if task == "diagnose":
+        result["diagnose_steps"] = list(DIAGNOSE_STEPS)
     if task == "venue":
         result["venue_steps"] = [
             "Use current official criteria and comparable published papers for the same venue and submission type.",

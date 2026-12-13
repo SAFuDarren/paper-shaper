@@ -89,7 +89,7 @@ For proposed and revised items, specify the smallest discriminating `check` with
 
 ## R03 / R08 multi-role adversarial mock review
 
-用[学科证据视角](domain-lenses.md)按贡献与研究设计提出最强反对意见。将意见落到一条具体主张或一个证据位置，并用可区分的验证或收窄方式回应。
+用[学科证据视角](domain-lenses.md)与[跨接口桥接和通用诊断反射](evaluation-methods.md#跨接口桥接与通用诊断反射)按贡献与研究设计提出最强反对意见。重点查跨接口桥接缺口、障碍与执行归因、异常收益的泄漏/口径风险、跨概念伪同构，以及证据是否排他地堵死最强替代解释；将意见落到一条具体主张或一个证据位置，并用可区分的验证或收窄方式回应。
 
 Optionally add `mock_review` with `version: "1"`, `research_map_sha256`, `target_context`, `roles`, and a nonempty `decisive_questions` list. `roles` separates three review perspectives: `editor_triage` (audience fit, significance and desk-reject risk), `domain_novelty` (originality, closest prior work and incrementalism risk), and `method_soundness` (proof/assumption gaps, baseline fairness, statistical validity and overclaiming). Each role records `verdict_summary` and a nonempty `findings` list where each item has `id`, `severity` (`fatal`, `major` or `minor`), `anchor`, an existing `claim_id` or `section`, concrete `objection`, and actionable `decisive_question` stating what evidence or narrowing would resolve it. Simulated reviews inform author decisions and never predict acceptance.
 

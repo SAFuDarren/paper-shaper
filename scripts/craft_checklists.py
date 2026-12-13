@@ -1,8 +1,9 @@
 """Short "write it this way" checklists for packets and revision passes (#95).
 
-Each checklist line is generated from a numbered rule in the principle sections of references/writing-craft.md:
-its bold title and its first clause. The resolved venue conventions for the layer come first. Lists, caps and
-the principle order per stage or pass live in config/craft-checklists.json.
+Each checklist line is generated from a numbered rule in the principle sections of references/writing-craft.md,
+references/reader-model.md, or references/evaluation-methods.md: its bold title and its first clause. The
+resolved venue conventions for the layer come first. Lists, caps and the principle order per stage or pass
+live in config/craft-checklists.json.
 """
 import json
 from pathlib import Path
@@ -14,7 +15,11 @@ import writing_templates
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "craft-checklists.json"
-REFERENCES = (ROOT / "references" / "reader-model.md", ROOT / "references" / "writing-craft.md")
+REFERENCES = (
+    ROOT / "references" / "reader-model.md",
+    ROOT / "references" / "writing-craft.md",
+    ROOT / "references" / "evaluation-methods.md",
+)
 # A rule is a numbered or unnumbered line that opens with a bold title, then a colon and its imperative.
 RULE = re.compile(r"^(?:\d+\.\s+)?\*\*(.+?)\*\*\s*[：:]\s*(.+)$", re.M)
 TITLE_ONLY = re.compile(r"^\*\*(.+?)\*\*\s*$", re.M)

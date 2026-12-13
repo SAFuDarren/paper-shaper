@@ -115,7 +115,7 @@ python3 tests/benchmark_draft_quality.py
 
 | 使用深度 | 适用场景 | 核心命令 |
 | --- | --- | --- |
-| **1 · 单项规划提问** | 零配置咨询单一问题（选刊、贡献、叙事、成果取舍、补强、写作、图表、审稿回复）。 | `plan-task --task TASK --goal 问题 [--domain ...] [--contribution ...] [--venue-type ...]` |
+| **1 · 单项规划提问** | 零配置咨询单一问题（诊断硬伤、选刊、贡献、叙事、成果取舍、补强、写作、图表、审稿、审稿回复）。 | `plan-task --task TASK --goal 问题 [--domain ...] [--contribution ...] [--venue-type ...]` |
 | **2 · 无状态四步策展** | 把一批新成果快速理顺为成果分工、补强权衡、2 套叙事弧与投稿梯队，交作者决策。 | `plan-task --task shaping --goal 问题 [...]` |
 | **3 · 已有 LaTeX 审校与回复** | 核对主张/数值/运行记录/引用，扫多文件 `\input`/`.bib`/双盲/符号/编译日志，锁局部改动并核对 Rebuttal。 | `audit 目录 --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`、`check-edit`、`audit --previous`、`audit-rebuttal --existing` |
 | **4 · 完整 R01–R08 协同成稿** | 版本冻结、作者在四个决策点拍板、授权后写作。agent 跟着 `next_steps` 走：`start --prepare` 填好已知哈希，`submit --render` 自检并返回作者视图。 | `init`、`status`、`start --prepare`、`submit --render`、`review`、`authorize`（其余见 `help --advanced`） |
