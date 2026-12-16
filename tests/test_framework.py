@@ -1345,7 +1345,7 @@ class FrameworkCLI(WorkflowFixtures, unittest.TestCase):
         self.assertEqual(writing.returncode, 0, writing.stderr)
         wdata = json.loads(writing.stdout)
         self.assertEqual([row["id"] for row in wdata["principles"]],
-                         ["frontmatter", "exposition", "notation", "reader-model",
+                         ["frontmatter", "exposition", "notation", "reader-model", "craft-carrier",
                           "craft-l3-paragraphs", "craft-l3-math", "craft-l3-argument",
                           "craft-l3-experiments", "craft-l3-sentences", "craft-l3-tone", "craft-counter-rules", "theory"])
 
@@ -1356,7 +1356,7 @@ class FrameworkCLI(WorkflowFixtures, unittest.TestCase):
         self.assertEqual(figures.returncode, 0, figures.stderr)
         fdata = json.loads(figures.stdout)
         self.assertEqual([row["id"] for row in fdata["principles"]],
-                         ["figures", "results", "craft-displays", "craft-counter-rules"])
+                         ["figures", "results", "craft-carrier", "craft-displays", "craft-counter-rules"])
 
     def test_optional_figure_plan_and_notation_ledger_propagate_to_section_and_writing_packets(self):
         for _ in range(4):
