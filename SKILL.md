@@ -29,7 +29,7 @@ metadata:
 
 ## 完整流程
 
-1. **执行任务**：按任务包原则、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检、冻结并返回作者视图。
+1. **执行任务**：按任务包原则、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检（也可单独跑 `selfcheck`）、冻结并返回作者视图。
 2. **四个作者决策点**：立项与焦点、成稿方案与骨架、章节规划与写作授权、成稿终审。将 `render` 作者视图交作者，用原话记 `review`（`--select 决策=选项`，R02 重点用 `--focus`，不代选）；未选推荐项会使后续暂定交付过期重做。
 3. **结构化记录**：R02/R04 读[研究记录契约](references/research-records.md)并用 `research_map.py`，只加载当前任务、已定决定和选定材料。返修、重开、迁移、能力绑定与逐轮审批（`init --cadence strict`）见 `help --advanced`。
 
