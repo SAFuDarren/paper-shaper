@@ -90,6 +90,12 @@ class FollowNextStepsTest(unittest.TestCase):
         self.assertEqual(out["cadence"], "compact")
         self.assertEqual(out["ladder_contract"], "2")
         out = self.run_step(out["next_steps"][0]["command"])
+        self.assertIn("packet", out)
+        self.assertEqual(out["packet"]["node"], "R01")
+        self.assertEqual(out["packet"]["budget_chars"], 8000)
+        reprepared = self.run_step([sys.executable, str(SCRIPT), "start", str(self.work), "--prepare"])
+        self.assertTrue(reprepared["already_started"])
+        self.assertEqual(reprepared["packet"]["node"], "R01")
         prepared = out["prepare"]
         (self.work / "drafts/R01/goal_brief.md").write_text("Synthetic goal brief only.\n", encoding="utf-8")
         result = self.work / prepared["result"]
@@ -106,6 +112,12 @@ class FollowNextStepsTest(unittest.TestCase):
                              "--project-root", str(self.project), "--cadence", "strict"])
         self.assertEqual(out["next_steps"][0]["command"][2], "start")
         out = self.run_step(out["next_steps"][0]["command"])
+        self.assertIn("packet", out)
+        self.assertEqual(out["packet"]["node"], "R01")
+        self.assertEqual(out["packet"]["budget_chars"], 8000)
+        reprepared = self.run_step([sys.executable, str(SCRIPT), "start", str(self.work), "--prepare"])
+        self.assertTrue(reprepared["already_started"])
+        self.assertEqual(reprepared["packet"]["node"], "R01")
         prepared = out["prepare"]
         self.assertEqual(prepared["result"], "drafts/R01/result.json")
         self.assertEqual([s["command"][2] for s in out["next_steps"]], ["validate", "submit"])

@@ -13,6 +13,14 @@ from workflow_routing import ensure, next_id, route
 from workflow_providers import active_caps, providers_for
 
 
+STAGE_DEFAULT_BUDGET = {"R06": 10000, "R07": 10000, "R08": 10000}
+
+
+def default_budget(stage):
+    """Default packet character budget for STAGE (8000 for R01-R05; 10000 for R06-R08)."""
+    return STAGE_DEFAULT_BUDGET.get(stage, 8000)
+
+
 def revision_context(node):
     latest = next((h for h in reversed(node["history"])
                    if h.get("event") in {"revision_requested", "reopened"}), None)
@@ -176,7 +184,7 @@ def stage_contract(state, node, stage):
             {"role": "venue_review", "when": "required if R04 will reference venue_profile_id or mark assessment.venue supported"},
             {"role": "mock_review", "when": "multi-role adversarial triage (editor_triage, domain_novelty, method_soundness)"},
         ]
-    ladder = STAGES[stage].get("ladder_guidance")
+    ladder = contract.pop("ladder_guidance", None)
     if state.get("research_contract") == "1" and ladder:
         contract["craft_guide"] = {
             "layer": ladder["layer"],
@@ -255,8 +263,8 @@ def packet(state, work, max_chars=None, request=None):
     if status.get("current") is None or status["action"] != "work_current_node":
         return status
     node = get_node(state, status["current"])
-    max_chars = node.get("packet_budget", 8000) if max_chars is None else max_chars
     stage = node["round"]
+    max_chars = node.get("packet_budget", default_budget(stage)) if max_chars is None else max_chars
     contract = stage_contract(state, node, stage)
     templates = None
     checklist = None
