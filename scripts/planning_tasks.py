@@ -84,6 +84,29 @@ SHAPING_STEPS = (
 )
 
 
+EDITORIAL_TASKS = {
+    "contribution": ("focus",), "venue": ("venue",), "narrative": ("story",),
+    "shaping": ("focus", "story"), "results": ("story", "supplement"),
+    "strengthening": ("appraise",), "figures": ("display",), "rebuttal": ("reply",),
+    "writing": ("prose", "story"), "review": ("appraise", "supplement"),
+    "diagnose": ("appraise",), "revise": ("story", "prose"),
+    "first-draft": ("focus", "story", "display", "prose", "reuse", "supplement", "appraise"),
+}
+
+
+def editorial_checks(base, task, contributions):
+    groups = list(EDITORIAL_TASKS.get(task, ()))
+    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"}:
+        if set(contributions) & {"empirical", "tool", "benchmark", "causal"}:
+            groups.append("compare")
+        if "tool" in contributions and "reuse" not in groups:
+            groups.append("reuse")
+    if not groups:
+        return {}
+    rules = read_principles([base / "editorial-practice.md"])
+    return {name: rules["edit-" + name] for name in groups}
+
+
 def selected_values(values, allowed, option):
     result = list(dict.fromkeys(values))
     for value in result:
@@ -141,6 +164,9 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["domains"] = domains
     if venue_types:
         result["venue_types"] = venue_types
+    checks = editorial_checks(base, task, contributions)
+    if checks:
+        result["editorial_checks"] = checks
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
     if task == "diagnose":

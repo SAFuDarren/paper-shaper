@@ -1,6 +1,6 @@
 ---
 name: paper-shaper
-description: Plan, review or revise a research manuscript with PaperShaper criteria. Use for “what is wrong with this draft?”, “review my paper”, “看看这篇文章有什么问题” or “帮我审稿”, and for venue fit, contribution, narrative, results, strengthening, figures, authorized writing, rebuttal drafting or checking whether a reply matches the actual manuscript changes. The agent selects and applies relevant criteria without waiting for the user to name them. Standalone literature search and grammar-only copyediting are separate tasks. 默认只规划，已有稿可只读审查。
+description: Plan, review or revise a research manuscript with PaperShaper criteria. Use for “what is wrong with this draft?”, “review my paper”, “看看这篇文章有什么问题” or “帮我审稿”, and for venue fit, contribution, narrative, results, strengthening, figures, authorized first drafts from results (一键成文、直接写一版), rebuttal drafting or checking whether a reply matches the actual manuscript changes. The agent selects and applies relevant criteria without waiting for the user to name them. Standalone literature search and grammar-only copyediting are separate tasks. 默认只规划，已有稿可只读审查。
 metadata:
   runtime: "Python 3.9+; Windows, macOS, Linux; standard library only. Run doctor with the intended interpreter."
 ---
@@ -19,6 +19,7 @@ metadata:
 | 诊断硬伤、桥接漏洞或替代解释 | `plan-task --task diagnose --goal 问题`，按需加 `--contribution`/`--domain`，先找最脆前提与最小破坏性对照。 |
 | 审查已有稿问题（只读） | 先判贡献类型与学科。LaTeX 用 `audit <目录> --existing --review --entry main.tex`（应用 `review_brief` 与发现）；其他稿用 `plan-task --task review --goal 问题`，按需加 `--contribution`/`--domain`，见[审稿步骤](references/manuscript-audit.md#read-only-manuscript-review)。 |
 | 继续已有工作 | `status <工作目录>`，跟随 `next_steps`。 |
+| 明确要直接出完整初稿、少来回确认 | 无在途流程时按[初稿步骤](references/first-draft.md)用 `first-draft 项目 --source 材料`，自行填评估、写独立初稿、核稿并返修。已有流程按原审批继续。 |
 | 把成果写成论文 | `init <工作目录> --project-root <项目>`，之后跟随 `next_steps`。 |
 | 修改已有 LaTeX 草稿 | `revise-draft <目录> --entry main.tex` 给四遍方案；授权后按当前遍 `pass_checklists` 修改，用 `check-edit --pass` 核对范围。 |
 | 拆解范文 | `plan-task --task xray --goal 范文与关注点` |
@@ -29,7 +30,7 @@ metadata:
 
 ## 完整流程
 
-1. **执行任务**：按任务包原则、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检（也可单独跑 `selfcheck`）、冻结并返回作者视图。
+1. **执行任务**：按任务包原则、专项 editorial_checks、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检（也可单独跑 `selfcheck`）、冻结并返回作者视图。
 2. **四个作者决策点**：立项与焦点、成稿方案与骨架、章节规划与写作授权、成稿终审。将 `render` 作者视图交作者，用原话记 `review`（`--select 决策=选项`，R02 重点用 `--focus`，不代选）；未选推荐项会使后续暂定交付过期重做。
 3. **结构化记录**：R02/R04 读[研究记录契约](references/research-records.md)并用 `research_map.py`，只加载当前任务、已定决定和选定材料。返修、重开、迁移、能力绑定与逐轮审批（`init --cadence strict`）见 `help --advanced`。
 

@@ -12,6 +12,7 @@ import template_checks
 import venue_conventions
 import claim_integrity
 import planning_tasks
+import selfcheck
 from workflow_base import ROOT, WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
 
@@ -88,6 +89,7 @@ def audit_manuscript(state, work, args):
     profiles = {"theory", "empirical"}.intersection(args.contribution)
     skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
     report = _audit_manuscript(state, work, scan, skim_path=skim_path)
+    brief["scope_alerts"] = selfcheck.scope_alerts(report["ladder"])
     report["review_brief"] = brief
     return report
 

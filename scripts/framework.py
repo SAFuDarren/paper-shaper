@@ -4,6 +4,7 @@ import json
 import sys
 import workflow_state as core
 import edit_scope
+import first_draft
 import rebuttal_audit
 import planning_tasks
 import planning_records
@@ -93,7 +94,7 @@ def main():
                                     "each step is a runnable command with only the author's reply or your file paths left to fill.",
                       "more": "help --advanced lists every command and the detailed contracts"}
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "plan-task"],
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "craft_checklist": "Under craft_contract 2, R02-R08 packets carry craft_checklist: at most 12 imperative lines for the stage's layer, with a reference when items exceed the budget; revise-draft returns one per pass. Follow these rules while planning or drafting",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
@@ -138,6 +139,10 @@ def main():
                               author_voice=args.author_voice, ladder_v2=args.ladder_v2,
                               intro_order_reason=args.intro_order_reason, review_cadence=args.cadence,
                               legacy_v1=args.legacy_v1, seed=args.seed)
+            elif args.command == "first-draft":
+                result = first_draft.run(work, args.source, load(args.spec) if args.spec else None, args.entry,
+                                         load(args.conventions) if args.conventions else None,
+                                         load(args.readback) if args.readback else None)
             elif args.command == "revise-draft":
                 terms_data = load(args.terms) if args.terms else None
                 passes_spec = load(args.passes) if args.passes else None

@@ -31,7 +31,7 @@ def add_evidence_scope(parser):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "help":
@@ -57,6 +57,12 @@ def parser():
                            help="return the task packet and write drafts/<node>/ with result.json and JSON starters; never overwrites files")
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
+        if name == "first-draft":
+            s.add_argument("--source", action="append", default=[], help="pin a root-relative evidence file for a new brief")
+            s.add_argument("--spec", type=Path, help="completed author-requested preview brief")
+            s.add_argument("--entry", help="check the written root-relative LaTeX preview against the brief")
+            s.add_argument("--readback", type=Path, help="review record bound to the current preview and brief")
+            s.add_argument("--conventions", type=Path, help="previously derived venue conventions")
         if name == "audit-rebuttal":
             s.add_argument("--spec", type=Path, required=True)
             s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")

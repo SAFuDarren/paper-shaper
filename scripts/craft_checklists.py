@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "craft-checklists.json"
 REFERENCES = (
     ROOT / "references" / "reader-model.md",
+    ROOT / "references" / "editorial-practice.md",
     ROOT / "references" / "writing-craft.md",
     ROOT / "references" / "evaluation-methods.md",
 )

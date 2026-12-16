@@ -369,16 +369,20 @@ def blocker_gates(plan, gaps):
             if item["id"] in active and item["kind"] == "blocker" and set(item["claim_ids"]) & included}
 
 
-def assess_plan(option, profiles, claims, gaps, comparisons, *, require_comparison=False):
-    label = option["id"]
-    plan = option["paper_plan"]
-    assessment = plan.get("assessment")
+def check_assessment(assessment, label):
     require(isinstance(assessment, dict) and set(assessment) == ASSESSMENT_CRITERIA,
             label + ": assessment criteria must cover venue, contribution, evidence, narrative and strengthening")
     for name, row in assessment.items():
         require(isinstance(row, dict) and row.get("status") in ASSESSMENT_LEVELS,
                 label + "/" + name + ": invalid assessment status")
         text(row, "basis" if row["status"] == "supported" else "basis next", label + "/" + name)
+
+
+def assess_plan(option, profiles, claims, gaps, comparisons, *, require_comparison=False):
+    label = option["id"]
+    plan = option["paper_plan"]
+    assessment = plan.get("assessment")
+    check_assessment(assessment, label)
     venue = assessment["venue"]
     profile = profiles.get(plan["venue_profile_id"], {})
     official = {row["id"] for row in profile.get("sources", [])

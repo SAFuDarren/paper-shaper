@@ -1,0 +1,182 @@
+"""Stateless rehearsal for an explicitly requested first draft. No state or approval writes."""
+
+from pathlib import Path
+
+import claim_integrity
+import ladder_scan
+import manuscript_audit as ma
+import planning_records as records
+import planning_tasks
+import project_readers
+import selfcheck
+import venue_conventions
+import workflow_state as core
+from research_map import keyed, require
+
+REFERENCES = Path(__file__).resolve().parents[1] / "references"
+
+
+def starter(files, paths):
+    sources = []
+    for path in dict.fromkeys(paths):
+        digest = files.fingerprint(path)
+        require(digest is not None, "missing source: " + path)
+        sources.append({"path": path, "sha256": digest})
+    return {
+        "version": "1", "reader": None, "problem": None, "primary": None, "sources": sources,
+        "assessment": {k: {"status": None, "basis": None, "next": None}
+                       for k in sorted(records.ASSESSMENT_CRITERIA)},
+        "claims": [{"id": None, "kind": None, "statement": None, "scope": None, "warrant": None,
+                    "challenge": None, "depends_on": [], "comparison": None,
+                    "evidence": [{"path": paths[0] if paths else None, "start": 1, "end": 1}]}],
+    }
+
+
+def passages(files, sources, refs):
+    require(isinstance(refs, list) and refs, "each result needs a source passage")
+    result = []
+    for ref in refs:
+        require(isinstance(ref, dict) and ref.get("path") in sources, "use a pinned evidence path")
+        path = ref["path"]
+        target = files.path(path)
+        if target.suffix.lower() in project_readers.STRUCTURED_EXTS:
+            lines = project_readers.read_lines(target)
+        else:
+            lines = files.read(path).splitlines()
+        text = ma.passage(lines, ref)
+        require(text.strip(), "empty source passage")
+        result.append({"path": path, "start": ref["start"], "end": ref["end"], "text": text})
+    return result
+
+
+def outline(files, spec):
+    require(isinstance(spec, dict) and spec.get("version") == "1", "expected a version 1 brief")
+    records.text(spec, "reader problem primary", "brief")
+    records.check_assessment(spec.get("assessment"), "brief")
+    pins = spec["sources"]
+    require(isinstance(pins, list) and pins and all(isinstance(p, dict) for p in pins), "pin sources first")
+    sources = set()
+    for pin in pins:
+        require(pin["path"] not in sources and files.pin(pin)["status"] == "current",
+                "evidence missing, duplicated or changed: " + pin["path"])
+        sources.add(pin["path"])
+    claims = keyed(spec["claims"], "draft claims")
+    require(spec["primary"] in claims, "select a primary claim")
+    order, seen = [], set()
+    for key, row in claims.items():
+        records.text(row, "kind statement scope warrant challenge", key)
+        require(row["kind"] in planning_tasks.CONTRIBUTIONS, key + ": unknown contribution kind")
+        deps = row.get("depends_on", [])
+        require(isinstance(deps, list) and set(deps) <= seen, key + ": introduce dependencies first")
+        step = {"id": key, "kind": row["kind"], "lead": row["statement"], "scope": row["scope"],
+                "depends_on": deps, "warrant": row["warrant"], "challenge": row["challenge"],
+                "passages": passages(files, sources, row["evidence"])}
+        if row.get("comparison") is not None:
+            step["comparison"] = claim_integrity.protocol(row["comparison"])
+        seen.add(key)
+        order.append(step)
+    return claims, order
+
+
+def check_preview(root, files, entry, claims, primary, values):
+    require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
+    require(files.fingerprint(entry) is not None, "missing preview")
+    hygiene = ma.hygiene(root, [entry], files=files)
+    report = ladder_scan.scan(root, [entry], all_findings=True, files=files,
+                              thresholds=venue_conventions.effects(values)["thresholds"])
+    ladder = report["ladder"]
+    locations = {}
+    for key, claim in claims.items():
+        use = claim.get("use", {"path": entry, "quote": claim["statement"]})
+        require(isinstance(use, dict) and use.get("path") in report["checked_tex_files"],
+                key + ": locate the result in the delivered manuscript")
+        locations[key] = ma.anchor(files, use)
+    diagnostics = selfcheck.run_checks(root, [entry], files=files, conventions=values,
+                                       l0_claim=primary["statement"] + " " + primary["scope"])
+    alerts = [row for row in diagnostics["findings"] if row["check_id"] == "check:l2.scope_shift"]
+    missing = [name for name in ("title", "abstract", "sections") if not ladder.get(name)]
+    issues = {key: rows for key, rows in hygiene.items() if isinstance(rows, list) and rows
+              and not key.startswith("checked_")}
+    unchecked_citations = not hygiene["bibliographies_complete"] and any(
+        ma.CITE_CMD.search(ma.latex_source(files.read(path))) for path in hygiene["checked_tex_files"])
+    needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
+    return {"action": "revise" if needs_work else "read_back",
+            "locations": locations, "risks": diagnostics["counts_by_check"],
+            "scope_alerts": alerts, "missing": missing, "hygiene": issues,
+            "unchecked_citations": unchecked_citations,
+            "corrections": diagnostics["findings"][:12], "total_findings": diagnostics["total_findings"],
+            "reader": selfcheck.build_retelling_packets(report)["skim_path"],
+            "next": "Correct material problems, rerun on changed text, then independently compare the reader's "
+                    "retelling with each scope and source. Deliver the draft and unresolved decisions separately. "
+                    "Never infer approval or semantic support from these checks."}
+
+
+def readback(result, digest, claims, record):
+    """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
+    if record is None:
+        result["readback_template"] = {
+            "version": "1", "review_sha256": digest,
+            "readings": {"skim_path": {"problem": None, "claim": None, "evidence": None,
+                                       "quoted_passages": [], "matches_l0": None}},
+            "judgments": [{"id": key, "support": None, "reason": None} for key in claims],
+        }
+        return result
+    require(isinstance(record, dict) and record.get("review_sha256") == digest,
+            "stale review, repeat the readback on the current draft and brief")
+    mismatches = selfcheck.retelling_findings(record)
+    reading = record["readings"].get("skim_path")
+    require(reading, "retell the skim path before delivery")
+    reader = result["reader"]
+    excerpts = [reader["title"], reader["abstract"], *reader["sections"], *reader["main_theorems"],
+                *reader["lead_sentences"], *(d["caption"] for d in reader["displays"])]
+    require(all(any(text and quote in text for text in excerpts) for quote in reading["quoted_passages"]),
+            "readback quotation absent from skim path")
+    judgments = keyed(record.get("judgments"), "claim judgments")
+    require(set(judgments) == set(claims), "judge every listed result against its own sources")
+    for key, row in judgments.items():
+        records.text(row, "reason", key)
+        require(row.get("support") in {"supported", "partial", "conflict", "unknown"}, key + ": invalid support")
+    unresolved = [key for key, row in judgments.items() if row["support"] != "supported"]
+    if unresolved or mismatches:
+        result["action"] = "revise"
+    elif result["action"] == "read_back":
+        result.update(action="deliver_preview", next="Deliver the unapproved preview with remaining decisions separately.")
+    result.update(unresolved_claims=unresolved, reading_conflicts=mismatches, review_sha256=digest)
+    return result
+
+
+def run(root, sources, spec, entry, conventions=None, review=None):
+    require(root.is_dir(), "select an existing project root")
+    require(not (root / "workflow-state.json").exists(), "use status to continue this managed workflow")
+    require(entry or review is None, "--readback requires --entry")
+    files = ma.Files(root)
+    if conventions is not None:
+        venue_conventions.validate(conventions)
+    result = {"mode": "first_draft_preview", "approved": False, "guide": "references/first-draft.md"}
+    if spec is None:
+        require(not entry, "--entry requires --spec")
+        return {**result, "action": "prepare", "template": starter(files, sources),
+                "kinds": planning_tasks.CONTRIBUTIONS, "levels": records.ASSESSMENT_LEVELS,
+                "next": "Read the guide. Use the actual sources to fill the brief yourself. Run first-draft ROOT "
+                        "--spec BRIEF.json before composing the requested preview."}
+    require(not sources, "use the brief's pinned sources without --source")
+    claims, order = outline(files, spec)
+    primary = claims[spec["primary"]]
+    kinds = list(dict.fromkeys([primary["kind"], *(row["kind"] for row in order)]))
+    pending = {k: v for k, v in spec["assessment"].items() if v["status"] != "supported"}
+    result.update(primary=spec["primary"], reader_profile=spec["reader"], problem=spec["problem"],
+                  order=order, pending=pending)
+    if any(k in pending and pending[k]["status"] in ("blocked", "unverified") for k in ("evidence", "narrative")):
+        return {**result, "action": "narrow_or_recover", "ok": False,
+                "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
+    if entry:
+        result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions)))
+        digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
+        return readback(result, digest, claims, review)
+    rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
+    return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
+            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds),
+            "conventions": venue_conventions.packet_view(conventions),
+            "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
+                    "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex "
+                    "and repair it before delivery. Keep any unverified novelty and venue promise out."}

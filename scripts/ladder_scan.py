@@ -921,17 +921,17 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
             findings.append(_finding(
                 "check:display.missing_caption", "craft-displays", "L2", "layered_access", "high",
                 loc, f"{disp['kind'].title()} float has no caption.",
-                "Add a self-contained caption whose first sentence states the result.",
+                "Add a self-contained caption consistent with the venue.",
             ))
         elif not disp["in_appendix"]:
-            if disp["caption_sentences"] > max_cap_sents:
+            if disp["caption_sentences"] > max_cap_sents and not cfg.get("descriptive_captions"):
                 findings.append(_finding(
                     "check:display.caption_length", "craft-displays", "L2", "momentary_load", "medium",
                     loc, f"Main-text {disp['kind']} caption has {disp['caption_sentences']} sentences (limit {max_cap_sents}).",
                     "Tighten the caption to result statement, plotted quantities, and key parameters.",
                 ))
             lead = disp["caption_first_sentence"] or ""
-            if DESCRIPTIVE_CAPTION_LEAD_RE.search(lead):
+            if DESCRIPTIVE_CAPTION_LEAD_RE.search(lead) and not cfg.get("descriptive_captions"):
                 findings.append(_finding(
                     "check:l2.informative_caption_lead", "craft-l2", "L2", "layered_access", "low",
                     loc, f"Caption first sentence describes rather than states a result: '{lead[:80]}'",

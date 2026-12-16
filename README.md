@@ -24,6 +24,10 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 
 ---
 
+## A complete first draft in one request
+
+Ask the agent to draft from the supplied results, check the claims and return an independent preview file. The [first-draft guide](references/first-draft.md) connects source passages, five assessments, a results sequence, prose and a final readback. The agent writes and revises. The local controller validates the records and checks LaTeX. Planning remains the default, and existing author checkpoints are unchanged.
+
 ## Four steps from results to a submission plan
 
 When you have a batch of results and need to turn them into a paper plan — **without initializing a stateful workflow** — run the stateless 4-step shaping contract (`plan-task --task shaping`).
