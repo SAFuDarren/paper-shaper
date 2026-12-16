@@ -48,9 +48,10 @@ def workflow_next_steps(work, command, result, result_path=None):
 
 
 def plan_command(args):
+    compact = bool(getattr(args, "compact", False))
     result = planning_tasks.packet(
         ROOT / "references", args.task, args.goal, args.contribution,
-        domains=args.domain, venue_types=args.venue_type)
+        domains=args.domain, venue_types=args.venue_type, compact=compact)
     if args.venue_evidence and args.task != "venue":
         raise WorkflowError("--venue-evidence is available for the venue task")
     if args.task == "venue":
@@ -65,11 +66,18 @@ def plan_command(args):
         if args.task == "venue":
             result["venue_conventions_record"] = record
     if args.task in writing_templates.load_config()["plan_tasks"]:
-        result["templates"] = writing_templates.plan_view(venue_conventions.resolve(record))
+        templates = writing_templates.plan_view(venue_conventions.resolve(record))
+        if compact:
+            templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
+        result["templates"] = templates
     if args.task == "diagnose":
         result["checklist"] = craft_checklists.rule_lines("rigor")
     if args.task == "figures":
         result["carrier_checklist"] = craft_checklists.rule_lines("craft-carrier")
+        if compact:
+            for item in result["principles"]:
+                if item["id"] == "craft-carrier":
+                    item["text"] = "See carrier_checklist (7 rules); full text in references/writing-craft.md."
     if args.discover_skills:
         if CONFIG_ERROR:
             raise WorkflowError(CONFIG_ERROR)
@@ -101,7 +109,7 @@ def main():
                       "artifact_templates": "start WORK --prepare returns the task packet and writes drafts/<node>/result.json and every JSON starter with frozen hashes filled; to_fill lists what remains. template WORK --role ROLE [--out PATH] writes one starter",
                       "render_review": "render WORK [--node NODE] writes decision-first Markdown from frozen artifacts to stdout without altering state",
                       "review": "supply --delivery-id captured when showing that delivery; record the actual human reply; name choices with --select DECISION=OPTION and the R02 value focus with --focus ID[,ID] [--focus-reason TEXT] (or --selection-file); --prefer RULE records a confirmed preference; --preferences-file/--confirm-preferences capture reusable author preferences",
-                      "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT selects focused principles (including diagnose, figures/carrier allocation, xray and revise). Task shaping returns a four-step contract, diagnose returns bridge/reflex/ruler diagnostics, figures returns carrier_checklist, and review provides a manuscript review brief. These calls do not create workflow state.",
+                      "planning_scope": "init [--author-voice ...] [--seed NOTE] runs full planning with the ladder contract and compact cadence by default; --legacy-v1 keeps the previous contract and strict cadence, --cadence overrides the cadence. At R04 every option needs five assessments and a strengthening_plan. plan-task --task TASK --goal TEXT [--compact] selects focused principles (including diagnose, figures/carrier allocation, xray and revise). Task shaping returns a four-step contract, diagnose returns bridge/reflex/ruler diagnostics, figures returns carrier_checklist, and review provides a manuscript review brief. These calls do not create workflow state.",
                       "cadence": "init --cadence compact groups author reviews into four checkpoints (R01-R02, R03-R05, every R06, every R07 with R08). Inside a checkpoint the agent continues on deliveries whose decisions have one option or one marked recommended:true; review --delivery-id <checkpoint id> records one reply for all, with --select NODE.DECISION=OPTION, --node to revise one member, and --authorize-writing at the section-plan checkpoint. A choice that differs from the recommendation makes later deliveries stale. strict keeps one review per delivery",
                       "venue_conventions": "Contested conventions (limitations form, future work, abstract numbers and shape, intro shape, related-work position, section titles, citation style, paragraph length, informal theorem, figure 1, voice) are decided per target: current official sources that `sets` a value, then the majority of full-text exemplar `observations`, then an archetype value, then the default in config/venue-conventions.json. The controller derives and freezes venue_conventions at R03 under the ladder contract; never write it by hand. Save the plan-task --task venue venue_conventions_record object as JSON for --conventions FILE in audit, selfcheck, revise-draft or plan-task",
                       "value_focus": "R02 explicit author selection precedes mainlines; author_focus carries selected content/reason/version to later packets and requests; old workdirs reopen R02 --adopt-value-focus",
@@ -110,7 +118,7 @@ def main():
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
                       "manuscript_audit": "audit --existing WORK --entry main.tex [--review] [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
                       "decision_cards": "Under craft_contract 2, an R04 placement outside main or with change add|remove answers boundary.required/extension/self_defeating (yes|no|n/a with a one-line reason) and carries card {recommendation, rule, tradeoff{benefit,risk,wording}, options[{where,label}]}; adding to main needs required=yes. submit derives the card choices; an unanswered card keeps its recommendation. revise-draft --decisions FILE puts cards in the pass-1 plan",
-                      "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--passes FILE] runs the four-pass revision flow verified by check-edit --pass skeleton|displays|paragraphs|sentences",
+                      "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--compact] [--passes FILE] plans or verifies the four-pass revision flow with check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json [--blind] [--image PATH]; emits a small handoff, never executes a model/skill or approves",
@@ -146,6 +154,7 @@ def main():
                     passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
                     conventions=load(args.conventions) if args.conventions else None,
                     decisions=load(args.decisions) if args.decisions else None,
+                    compact=args.compact,
                 )
             elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution):
                 result = audit_manuscript(None, work, args)

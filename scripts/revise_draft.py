@@ -81,8 +81,28 @@ def propose_candidates(ladder_report):
     }
 
 
+def _compact_ladder(ladder_report):
+    metrics = (ladder_report or {}).get("metrics") or {}
+    return {
+        "total_findings": (ladder_report or {}).get("total_findings", len((ladder_report or {}).get("findings", []))),
+        "skim_positions": metrics.get("skim_positions"),
+        "totals": metrics.get("totals"),
+    }
+
+
+def _compact_selfcheck(sc):
+    return {
+        "passed": sc.get("passed"),
+        "total_findings": sc.get("total_findings"),
+        "blocking_count": len(sc.get("blocking") or []),
+        "residual_count": len(sc.get("residuals") or []),
+        "report_sha256": sc.get("report_sha256"),
+    }
+
+
 def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_spec=None,
-                     out_dir=None, severity_threshold="medium", conventions=None, decisions=None):
+                     out_dir=None, severity_threshold="medium", conventions=None, decisions=None,
+                     compact=False):
     """Run existing-draft ladder extraction, candidate proposal, and four scoped revision passes."""
     root = Path(source_root).resolve()
     entry_path = core.file_path(root, entry)
@@ -110,20 +130,26 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
         })
 
     if not passes_spec:
-        return {
+        plan_out = {
             "version": "1",
             "mode": "plan_four_passes",
             "entry": entry,
-            "ladder": initial_ladder,
             "candidates": candidates,
             "repair_plan": repair_plan,
             "pass_checklists": checklists,
-            "initial_selfcheck": initial_sc,
             "passes": [],
-            "final_selfcheck": initial_sc,
             "remaining_items": initial_sc["residuals"],
-            "ok": initial_sc["passed"],
+            "selfcheck_passed": initial_sc["passed"],
+            "ok": True,
         }
+        if compact:
+            plan_out["compact"] = True
+            plan_out["ladder_summary"] = _compact_ladder(initial_ladder)
+            plan_out["selfcheck_summary"] = _compact_selfcheck(initial_sc)
+        else:
+            plan_out["ladder"] = initial_ladder
+            plan_out["initial_selfcheck"] = initial_sc
+        return plan_out
 
     # Execute and verify each declared pass sequentially on an isolated copy (or out_dir)
     current_text = entry_path.read_text(encoding="utf-8-sig")
@@ -194,17 +220,24 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
             dest.write_text(current_text, encoding="utf-8")
 
     all_passes_ok = all(p["ok"] for p in pass_results)
-    return {
+    out = {
         "version": "1",
         "mode": "four_pass_executed",
         "entry": entry,
-        "ladder": initial_ladder,
         "candidates": candidates,
         "repair_plan": repair_plan,
-        "initial_selfcheck": initial_sc,
         "passes": pass_results,
         "revised_source": current_text,
-        "final_selfcheck": prev_sc,
         "remaining_items": prev_sc["residuals"],
         "ok": all_passes_ok and prev_sc["passed"],
     }
+    if compact:
+        out["compact"] = True
+        out["ladder_summary"] = _compact_ladder(initial_ladder)
+        out["initial_selfcheck"] = _compact_selfcheck(initial_sc)
+        out["final_selfcheck"] = _compact_selfcheck(prev_sc)
+    else:
+        out["ladder"] = initial_ladder
+        out["initial_selfcheck"] = initial_sc
+        out["final_selfcheck"] = prev_sc
+    return out
