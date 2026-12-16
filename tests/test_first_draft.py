@@ -118,6 +118,16 @@ class FirstDraft(unittest.TestCase):
         self.assertNotIn("check:display.caption_length", result["risks"])
         self.assertEqual(result["action"], "revise")
 
+    def test_ordinary_review_routes_scope_check(self):
+        self.paper.write_text(PAPER.replace("for a fixed distribution.", "for every distribution.", 1), encoding="utf-8")
+        reply = subprocess.check_output([sys.executable, "-B", str(CLI), "audit", str(self.root),
+                                         "--existing", "--review", "--entry", self.paper.name,
+                                         "--contribution", "theory"], encoding="utf-8")
+        brief = json.loads(reply)["review_brief"]
+        self.assertEqual(brief["scope_alerts"][0]["check_id"], "check:l2.scope_shift")
+        self.assertIn("appraise", brief["editorial_checks"])
+        self.assertNotIn("compare", brief["editorial_checks"])
+
     def test_no_bypass(self):
         brief = self.brief()
         self.cli("--entry", "preview.tex", code=2)

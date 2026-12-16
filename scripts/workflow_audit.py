@@ -89,8 +89,8 @@ def audit_manuscript(state, work, args):
     profiles = {"theory", "empirical"}.intersection(args.contribution)
     skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
     report = _audit_manuscript(state, work, scan, skim_path=skim_path)
-    brief["scope_alerts"] = selfcheck.scope_alerts(report["ladder"])
     report["review_brief"] = brief
+    brief["scope_alerts"] = selfcheck.scope_alerts(report["ladder"])
     return report
 
 

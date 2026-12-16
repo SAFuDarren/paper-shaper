@@ -67,7 +67,7 @@ LIMITED = re.compile(r"\b(?:fixed|finite|only (?:if|for|under)|assuming|provided
 
 def scope_alerts(ladder_report, l0_claim=None):
     """Route potentially incompatible quantifiers for inspection. No entailment inference."""
-    side = ladder_report.get("ladder", {}).get("claim_layers_side_by_side", {})
+    side = ladder_report.get("ladder", ladder_report).get("claim_layers_side_by_side", {})
     anchors = [l0_claim, *side.get("main_theorems", []), *side.get("display_leads", [])]
     candidates = [(name, side.get(name)) for name in ("title", "abstract", "conclusion")]
     candidates.extend(("contribution", s) for s in side.get("contributions", []))
