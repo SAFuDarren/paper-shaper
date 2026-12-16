@@ -86,6 +86,7 @@ def parser():
             s.add_argument("--terms", type=Path, help="optional local terms JSON file for --wording")
             s.add_argument("--render-md", action="store_true", help="display a claim-versus-passage or ladder Markdown view")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON for drafts outside a workflow")
+            s.add_argument("--compact", action="store_true", help="return compact review_brief and trimmed ladder summary (requires --review)")
         if name == "check-edit":
             s.add_argument("--before", required=True)
             s.add_argument("--after", required=True)
@@ -105,6 +106,7 @@ def parser():
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON (defaults apply otherwise)")
             s.add_argument("--decisions", type=Path, help="proposed keep/move/drop changes with decision cards for pass 1")
+            s.add_argument("--compact", action="store_true", help="return concise ladder/selfcheck summaries alongside candidates, repair_plan and pass_checklists")
         if name == "request":
             s.add_argument("--capability", required=True)
             s.add_argument("--goal", required=True)
@@ -204,6 +206,8 @@ def parser():
                         help="check recorded official and exemplar sources for a scoped venue recommendation")
     scoped.add_argument("--conventions", type=Path,
                         help="venue_conventions JSON to apply; with --venue-type only, archetype starting values")
+    scoped.add_argument("--compact", action="store_true",
+                        help="return concise imperative principles and templates to save context tokens")
     scoped.add_argument("--discover-skills", action="store_true",
                         help="attach lightweight pointers to installed specialist skills matching this task")
     scoped.add_argument("--skill-root", action="append", default=[],

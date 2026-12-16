@@ -75,20 +75,38 @@ def _workflow_notation_ledger(state, work):
     return None
 
 
+def _compact_ladder(ladder_report):
+    if not isinstance(ladder_report, dict):
+        return ladder_report
+    out = {k: ladder_report[k] for k in ("findings", "total_findings", "truncated") if k in ladder_report}
+    metrics = ladder_report.get("metrics") or {}
+    out["metrics_summary"] = {k: metrics[k] for k in ("skim_positions", "totals", "counter_metrics") if k in metrics}
+    side = (ladder_report.get("ladder") or {}).get("claim_layers_side_by_side")
+    if side:
+        out["claim_layers_side_by_side"] = side
+    return out
+
+
 def audit_manuscript(state, work, args):
     if not args.review:
         if args.domain or args.contribution:
             raise WorkflowError("--domain and --contribution require --review for audit")
+        if getattr(args, "compact", False):
+            raise WorkflowError("--compact requires --review for audit")
         return _audit_manuscript(state, work, args)
     if not args.existing:
         raise WorkflowError("--review requires --existing")
+    compact = bool(getattr(args, "compact", False))
     brief = planning_tasks.packet(ROOT / "references", "review", "Review the existing manuscript",
-                                  args.contribution, domains=args.domain)
+                                  args.contribution, domains=args.domain, compact=compact)
     scan = copy(args)
     scan.hygiene = scan.ladder = scan.wording = True
     profiles = {"theory", "empirical"}.intersection(args.contribution)
     skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
     report = _audit_manuscript(state, work, scan, skim_path=skim_path)
+    if compact and "ladder" in report:
+        report["ladder"] = _compact_ladder(report["ladder"])
+        report["compact"] = True
     report["review_brief"] = brief
     brief["scope_alerts"] = selfcheck.scope_alerts(report["ladder"])
     return report

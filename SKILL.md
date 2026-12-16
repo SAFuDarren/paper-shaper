@@ -26,7 +26,7 @@ metadata:
 | 决定文字/表格/作图或出图 | `plan-task --task figures --goal 问题 --discover-skills`。先按 `craft-carrier` 与三秒否决测试选载体，再选图型或交已安装 skill 出图验图。 |
 | 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`；凡需核对实际改动（含起草加核对），跑[程序审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)再判证据是否支撑回复。 |
 
-单问用对应 `plan-task`，把原则、模板和步骤落到当前材料。审稿逐项给优先级、位置、判据与最小修正，缺证标待核；有审计规格用 `--spec` 代 `--entry`。涉具体期刊时按 `venue_steps` 填模板跑 `--venue-evidence`；已有评估时将 `venue_conventions_record` 存 JSON 供后续 `--conventions`。
+单问用对应 `plan-task`（长任务加 `--compact` 省上下文；`audit --review` 与 `revise-draft` 也支持 `--compact`），把原则、模板和步骤落到当前材料。审稿逐项给优先级、位置、判据与最小修正，缺证标待核；有审计规格用 `--spec` 代 `--entry`。涉具体期刊时按 `venue_steps` 填模板跑 `--venue-evidence`；已有评估时将 `venue_conventions_record` 存 JSON 供后续 `--conventions`。
 
 ## 完整流程
 

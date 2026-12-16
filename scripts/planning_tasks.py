@@ -64,6 +64,34 @@ DIAGNOSE_STEPS = (
     "destructive control or claim narrowing first.",
 )
 PRINCIPLE = re.compile(r"^<!-- principle: ([a-z][a-z0-9]*(?:-[a-z0-9]+)*) -->\n(.*?)^<!-- /principle -->$", re.M | re.S)
+NUMBERED_RULE = re.compile(r"^(?:\d+\.\s+)\*\*(.+?)\*\*\s*[：:]\s*(.+)$", re.M)
+META_BULLET = re.compile(r"^\s*-\s+(?:Derivation|Default|Exceptions|Check|值得画正文图|绝不硬凑)[：:].*$")
+INLINE_META = re.compile(r"\s*(?:Default|Check):\s*.*$")
+MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+ENGLISH_GLOSS = re.compile(r"（[^（）]*[A-Za-z][^（）]*）$")
+FIRST_CLAUSE = re.compile(r"^(.+?)(?:[；。]|(?<=[.;])\s|$)")
+
+
+def compact_text(text):
+    """Distill a principle block into concise actionable rules for --compact mode (#120)."""
+    rules = NUMBERED_RULE.findall(text)
+    if rules:
+        lines = []
+        for title, rest in rules:
+            clean = INLINE_META.sub("", rest.strip())
+            clause = FIRST_CLAUSE.match(clean).group(1).strip()
+            lines.append(f"- {ENGLISH_GLOSS.sub('', title.strip())}：{clause}")
+        return "\n".join(lines)
+    kept = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("|") or line.startswith("#") or META_BULLET.match(raw):
+            continue
+        line = MD_LINK.sub(r"\1", INLINE_META.sub("", line)).strip()
+        if line:
+            kept.append(line)
+    joined = " ".join(kept)
+    return joined if len(joined) <= 260 else joined[:259].rstrip("，、； ") + "…"
 
 SHAPING_STEPS = (
     {"id": "results",
@@ -133,7 +161,7 @@ def read_principles(paths):
     return by_id
 
 
-def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=()):
+def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=(), compact=False):
     goal = goal.strip()
     if not 1 <= len(goal) <= 1000:
         raise ValueError("a planning task needs a goal of 1..1000 characters")
@@ -163,7 +191,11 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         raise ValueError("missing required planning principle sections; restore reference markdown")
 
     result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions,
-              "principles": [{"id": key, "text": by_id[key]} for key in selected]}
+              "principles": [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}
+                             for key in selected]}
+    if compact:
+        result["compact"] = True
+        result["full_reference_hint"] = "Re-run without --compact for full derivations, exceptions and examples in references/."
     if domains:
         result["domains"] = domains
     if venue_types:
