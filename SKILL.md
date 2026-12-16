@@ -26,11 +26,11 @@ metadata:
 | 决定文字/表格/作图或出图 | `plan-task --task figures --goal 问题 --discover-skills`。先按 `craft-carrier` 与三秒否决测试选载体，再选图型或交已安装 skill 出图验图。 |
 | 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`；凡需核对实际改动（含起草加核对），跑[程序审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)再判证据是否支撑回复。 |
 
-单问用对应 `plan-task`（长任务加 `--compact` 省上下文；`audit --review` 与 `revise-draft` 也支持 `--compact`），把原则、模板和步骤落到当前材料。审稿逐项给优先级、位置、判据与最小修正，缺证标待核；有审计规格用 `--spec` 代 `--entry`。涉具体期刊时按 `venue_steps` 填模板跑 `--venue-evidence`；已有评估时将 `venue_conventions_record` 存 JSON 供后续 `--conventions`。
+先判任务、章节和贡献类型，用 `--contribution` 选所需原则。只写或只审某一节时加 `--section`（abstract、intro、related-work、methods、proof、results、discussion、supplement），由 agent 选择。长任务先用 `--compact`，需例外与依据再展开同一范围。审稿给优先级、位置、判据和最小修正，缺证标待核。选刊按 `venue_steps` 核 `--venue-evidence`，惯例用 `--conventions`。
 
 ## 完整流程
 
-1. **执行任务**：按任务包原则、专项 editorial_checks、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检（也可单独跑 `selfcheck`）、冻结并返回作者视图。
+1. **执行任务**：按任务包原则、`editorial_checks`、模板和 `craft_checklist` 准备交付（有 `more` 按规则 ID 查），再跟 `next_steps` 替换占位符执行。`start --prepare` 生成草稿夹并填已知哈希/ID，`to_fill` 列余项；`submit --render` 预检、自检（也可单独跑 `selfcheck`）、冻结并返回作者视图。
 2. **四个作者决策点**：立项与焦点、成稿方案与骨架、章节规划与写作授权、成稿终审。将 `render` 作者视图交作者，用原话记 `review`（`--select 决策=选项`，R02 重点用 `--focus`，不代选）；未选推荐项会使后续暂定交付过期重做。
 3. **结构化记录**：R02/R04 读[研究记录契约](references/research-records.md)并用 `research_map.py`，只加载当前任务、已定决定和选定材料。返修、重开、迁移、能力绑定与逐轮审批（`init --cadence strict`）见 `help --advanced`。
 

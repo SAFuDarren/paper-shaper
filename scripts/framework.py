@@ -52,7 +52,7 @@ def plan_command(args):
     compact = bool(getattr(args, "compact", False))
     result = planning_tasks.packet(
         ROOT / "references", args.task, args.goal, args.contribution,
-        domains=args.domain, venue_types=args.venue_type, compact=compact)
+        domains=args.domain, venue_types=args.venue_type, compact=compact, section=args.section)
     if args.venue_evidence and args.task != "venue":
         raise WorkflowError("--venue-evidence is available for the venue task")
     if args.task == "venue":
@@ -67,7 +67,8 @@ def plan_command(args):
         if args.task == "venue":
             result["venue_conventions_record"] = record
     if args.task in writing_templates.load_config()["plan_tasks"]:
-        templates = writing_templates.plan_view(venue_conventions.resolve(record))
+        templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
+                                                section=args.section)
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates
@@ -161,7 +162,7 @@ def main():
                     decisions=load(args.decisions) if args.decisions else None,
                     compact=args.compact,
                 )
-            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution):
+            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution or args.section):
                 result = audit_manuscript(None, work, args)
             elif args.command == "audit-rebuttal" and args.existing:
                 result = rebuttal_audit.audit_existing(work, load(args.spec))

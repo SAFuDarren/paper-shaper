@@ -104,3 +104,9 @@ These fields are optional. A plan with no component claim, no main-text theorem 
 - **Red team (R08).** `mock_review.roles.red_team` records `verdict_summary`, a `findings` list (may be empty) and `strongest_contrary`: the `claim_id`, the contrary `result`, mapped `evidence` and its `bearing` (`refutes`, `narrows` or `explained`), or `bearing: "none_found"` with what was `searched`. It is required at R08 under `craft_contract: "2"` (`check:integrity.red_team`); `template` prepares it.
 
 The self-check and `audit --existing --wording` list unsupported mechanism claims, unattributed gains, orphan theorems, unlabelled informal statements and unexplained example picks once per family (`check:integrity.mechanism_unsupported`, `check:integrity.unattributed_gain`, `check:integrity.orphan_theorem`, `check:integrity.informal_label`, `check:integrity.example_selection`). These listings are advisory and never block.
+
+### Selection and evaluation
+
+For a claim about generalization, put an optional `selection` object on the first-draft claim or R04 component isolation. For example, `{"claim":"independent","selected_on":["development"],"evaluated_on":["holdout"],"basis":"Protocol fixed on development units before examining held-out units"}`. Record independent group IDs from the actual split manifest, including units that influenced feature, threshold or benchmark choices. Use an empty selection list only when no choice used the data. For nested evaluation check each outer split separately.
+
+An independent claim rejects overlapping or unknown recorded IDs. With overlap, retain the observation as `exploratory` and explain its limits. ID comparison ignores case and surrounding spaces. Different labels alone cannot rule out leakage, shared subjects or prior inspection. Missing records do not verify independence.

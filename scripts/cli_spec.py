@@ -3,12 +3,14 @@ import argparse
 from pathlib import Path
 import re
 import planning_tasks
+import editorial
 import artifact_templates
 import cadence
 from workflow_base import STAGES
 
 
 CORE_COMMANDS = {
+    "first-draft": "guide an agent through an authorized preview and verify its evidence records",
     "plan-task": "focused principles or a light shaping discussion, without creating a workflow",
     "init": "create a work directory for the full paper workflow (--seed carries an agreed discussion)",
     "status": "where the workflow stands, with next_steps to run",
@@ -23,6 +25,7 @@ CORE_COMMANDS = {
 
 
 def add_evidence_scope(parser):
+    parser.add_argument("--section", choices=editorial.SECTIONS, help="focus writing or review on one unit")
     parser.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
     parser.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))

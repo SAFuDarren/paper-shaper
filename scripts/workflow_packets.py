@@ -7,6 +7,7 @@ import planning_records
 import venue_conventions
 import decision_cards
 import writing_templates
+import editorial
 import craft_checklists
 from workflow_base import STAGES, WorkflowError, author_focus, decision_keys, delivery_refs, effective_author_voice, get_node, load, node_decision, nodes, required_outputs, workflow_conventions
 from workflow_routing import ensure, next_id, route
@@ -170,7 +171,7 @@ def approved_writing_guides(state, work, node):
     return {"writing_guides": guides} if guides else {}
 
 
-def stage_contract(state, node, stage):
+def stage_contract(state, node, stage, section=None):
     """The stage task contract for NODE, with outputs and pointers for this workflow's contracts."""
     contract = copy.deepcopy(STAGES[stage])
     contract["outputs"] = required_outputs(state, stage)
@@ -185,6 +186,10 @@ def stage_contract(state, node, stage):
             {"role": "mock_review", "when": "multi-role adversarial triage (editor_triage, domain_novelty, method_soundness)"},
         ]
     ladder = contract.pop("ladder_guidance", None)
+    if ladder and section and stage == "R07":
+        ladder["principles"] = [key for key in ladder["principles"]
+                                if (key != "craft-l3-math" or section in {"proof", "methods"})
+                                and (key != "craft-l3-experiments" or section in {"methods", "results"})]
     if state.get("research_contract") == "1" and ladder:
         contract["craft_guide"] = {
             "layer": ladder["layer"],
@@ -265,7 +270,9 @@ def packet(state, work, max_chars=None, request=None):
     node = get_node(state, status["current"])
     stage = node["round"]
     max_chars = node.get("packet_budget", default_budget(stage)) if max_chars is None else max_chars
-    contract = stage_contract(state, node, stage)
+    unit = next((u for u in state["units"] if u["id"] == node["unit"]), None)
+    section = editorial.unit_section(unit) if state.get("craft_contract") == "2" and stage == "R07" else None
+    contract = stage_contract(state, node, stage, section)
     templates = None
     checklist = None
     inherited = []
@@ -314,7 +321,7 @@ def packet(state, work, max_chars=None, request=None):
                                   "assumed_decisions": node["provisional_basis"][ref],
                                   "artifact_refs": delivery_refs(n)})
         focus = author_focus(state, work)
-        result = {"node": node["id"], "unit": next((u for u in state["units"] if u["id"] == node["unit"]), None),
+        result = {"node": node["id"], "unit": unit,
                   "work_directory": str(work), "project_root": state["project_root"],
                   "mode": state["mode"], "task": contract, "approved_context": inherited,
                   "capabilities": [p for p in providers_for(state, node)
@@ -338,7 +345,7 @@ def packet(state, work, max_chars=None, request=None):
         if state.get("craft_contract") == "2" and not request:
             values = venue_conventions.resolve(record)
             templates = writing_templates.packet_view(stage, result["unit"], values)
-            checklist = craft_checklists.for_stage(stage, values)
+            checklist = craft_checklists.for_stage(stage, values, section=section)
             if checklist:
                 craft_checklists.reserve(result, checklist)
         prefs = approved_author_preferences(state, work)

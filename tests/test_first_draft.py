@@ -152,6 +152,46 @@ class FirstDraft(unittest.TestCase):
         self.assertIn("appraise", brief["editorial_checks"])
         self.assertNotIn("compare", brief["editorial_checks"])
 
+    def test_selection_overlap_and_phase_scoping(self):
+        brief = self.brief()
+        claim = brief["claims"][0]
+        claim["kind"] = "empirical"
+        plan = self.check(brief)
+        self.assertEqual(plan["order"][0]["selection"]["status"], "not_recorded")
+        self.assertIn("selection", plan["editorial_checks"])
+        self.assertNotIn("supplement", plan["editorial_checks"])
+        claim["selection"] = {"claim": "independent", "basis": "Synthetic units",
+                              "selected_on": ["Batch A"], "evaluated_on": [" batch a "]}
+        self.assertIn("overlapping", self.check(brief, code=2)["error"])
+        claim["selection"]["claim"] = "exploratory"
+        self.assertEqual(self.check(brief)["order"][0]["selection"]["status"], "reused")
+        claim["selection"].update(claim="independent", evaluated_on=["unknown"])
+        self.check(brief, code=2)
+        claim["selection"]["evaluated_on"] = ["B"]
+        self.assertEqual(self.check(brief)["order"][0]["selection"]["status"], "separate_as_recorded")
+
+    def test_unresolved_premise_traces_only_affected_dependents(self):
+        brief = self.brief()
+        for key, deps, statement in (
+                ("second", ["bound"], "The finite window removes"),
+                ("third", ["second"], "The calibration bound requires"),
+                ("other", [], "Calibration reduces error for a fixed distribution.")):
+            brief["claims"].append(dict(brief["claims"][0], id=key, depends_on=deps, statement=statement))
+        self.paper.write_text(PAPER, encoding="utf-8")
+        args = ["--entry", self.paper.name]
+        audit = self.check(brief, *args)
+        self.assertEqual(set(audit["editorial_checks"]), {"adverse", "appraise"})
+        record = audit["readback_template"]
+        record["readings"]["skim_path"].update(problem="Error", claim="Fixed only", evidence="Theorem",
+                                               matches_l0=True, quoted_passages=["fixed distribution"])
+        for row in record["judgments"]:
+            row.update(support="unknown" if row["id"] == "bound" else "supported", reason="Synthetic reason")
+        path = self.root / "reading.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        result = self.check(brief, *args, "--readback", path)
+        self.assertEqual(result["action"], "revise")
+        self.assertEqual(result["recheck_dependencies"], {"second": ["bound"], "third": ["second"]})
+
     def test_no_bypass(self):
         brief = self.brief()
         self.cli("--entry", "preview.tex", code=2)

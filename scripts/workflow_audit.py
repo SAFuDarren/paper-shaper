@@ -12,6 +12,7 @@ import template_checks
 import venue_conventions
 import claim_integrity
 import planning_tasks
+import editorial
 import selfcheck
 from workflow_base import ROOT, WorkflowError, convention_values, get_node, load
 from workflow_records import research_audit_records
@@ -89,6 +90,8 @@ def _compact_ladder(ladder_report):
 
 def audit_manuscript(state, work, args):
     if not args.review:
+        if args.section:
+            raise WorkflowError("--section requires --review for audit")
         if args.domain or args.contribution:
             raise WorkflowError("--domain and --contribution require --review for audit")
         if getattr(args, "compact", False):
@@ -97,14 +100,16 @@ def audit_manuscript(state, work, args):
     if not args.existing:
         raise WorkflowError("--review requires --existing")
     compact = bool(getattr(args, "compact", False))
-    brief = planning_tasks.packet(ROOT / "references", "review", "Review the existing manuscript",
-                                  args.contribution, domains=args.domain, compact=compact)
     scan = copy(args)
     scan.hygiene = scan.ladder = scan.wording = True
     profiles = {"theory", "empirical"}.intersection(args.contribution)
     skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
     report = _audit_manuscript(state, work, scan, skim_path=skim_path)
-    if compact and "ladder" in report:
+    features = editorial.manuscript_features(report["ladder"]["ladder"])
+    brief = planning_tasks.packet(ROOT / "references", "review", "Review the existing manuscript",
+                                  args.contribution, domains=args.domain, compact=compact,
+                                  section=args.section, features=features)
+    if compact and not args.render_md and "ladder" in report:
         report["ladder"] = _compact_ladder(report["ladder"])
         report["compact"] = True
     report["review_brief"] = brief

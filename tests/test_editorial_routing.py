@@ -1,0 +1,81 @@
+"""Route only the checks and templates needed for the current decision."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "scripts" / "framework.py"
+sys.path.insert(0, str(CLI.parent))
+
+import editorial
+import craft_checklists
+import writing_templates
+import planning_tasks
+
+
+class EditorialRouting(unittest.TestCase):
+    def cli(self, *args, code=0):
+        p = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
+                           encoding="utf-8", capture_output=True, timeout=30)
+        self.assertEqual(p.returncode, code, p.stderr or p.stdout)
+        return p.stderr if code else p.stdout
+
+    def write(self, section, kind, *extra):
+        return json.loads(self.cli("plan-task", "--task", "writing", "--goal", "Synthetic unit",
+                                   "--section", section, "--contribution", kind, *extra))
+
+    def test_section_templates_and_rules_stay_within_scope(self):
+        for name, spec in editorial.SECTIONS.items():
+            with self.subTest(section=name):
+                plan = self.write(name, "theory", "--compact")
+                self.assertEqual([p["id"] for p in plan["templates"]],
+                                 ["craft-template-" + key for key in spec.templates])
+                self.assertTrue(all(p["text"] for p in plan["templates"]))
+                self.assertNotIn("selection", plan["editorial_checks"])
+        abstract = self.write("abstract", "theory")
+        self.assertEqual([p["id"] for p in abstract["principles"]], ["frontmatter", "theory"])
+        self.assertEqual(set(abstract["editorial_checks"]), {"abstract"})
+        self.assertIn("局部", self.write("proof", "theory")["editorial_checks"]["proof"])
+        mixed = self.write("results", "empirical", "--contribution", "causal", "--compact")
+        self.assertEqual(set(mixed["editorial_checks"]), {"selection", "compare", "mechanism", "story"})
+        self.assertIn("--section", self.cli("plan-task", "--task", "venue", "--goal", "Test",
+                                            "--section", "proof", code=2))
+
+    def test_contribution_and_phase_select_lenses(self):
+        for kind, keys in editorial.KIND_CHECKS.items():
+            checks = planning_tasks.editorial_checks(ROOT / "references", "diagnose", [kind], compact=True)
+            self.assertTrue(set(keys) <= checks.keys())
+            self.assertTrue(all(checks.values()))
+        self.assertEqual(editorial.groups("prepare", ()), ("focus", "adverse"))
+        self.assertEqual(set(editorial.groups("readback", (), features=set())), {"appraise", "adverse"})
+        self.assertIn("supplement", editorial.groups("readback", (), features={"supplement"}))
+        self.assertNotIn("proof", editorial.groups("rebuttal", ["theory"]))
+
+    def test_formal_units_select_checks_without_guessing_unknown_roles(self):
+        abstract = {"id": "part1", "title": "摘要"}
+        self.assertEqual(writing_templates.stage_ids("R07", abstract), ["craft-template-abstract"])
+        checks = craft_checklists.for_stage("R07", section=editorial.unit_section(abstract))
+        self.assertIn("edit-abstract", checks["principles"])
+        self.assertNotIn("craft-template-theorem", checks["principles"])
+        self.assertIsNone(editorial.unit_section({"id": "proof", "title": "Abstract"}))
+        self.assertIsNone(editorial.unit_section({"title": "A proof of an abstract result"}))
+
+    def test_compact_markdown_includes_alerts_and_selected_principles(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "main.tex"
+            source = (r"\documentclass{article}\title{Distribution shifts}\begin{document}" "\n"
+                      r"\begin{abstract}Calibration reduces error for every distribution.\end{abstract}" "\n"
+                      r"\section{Results}\begin{theorem}Calibration reduces error only for a fixed distribution."
+                      r"\end{theorem}\end{document}")
+            path.write_text(source, encoding="utf-8")
+            args = ("audit", temp, "--entry", path.name, "--existing", "--review", "--compact",
+                    "--contribution", "theory", "--section", "proof")
+            brief = json.loads(self.cli(*args))["review_brief"]
+            self.assertEqual(set(brief["editorial_checks"]), {"appraise", "proof"})
+            md = self.cli(*args, "--render-md")
+            self.assertIn("check:l2.scope_shift", md)
+            self.assertIn(brief["editorial_checks"]["proof"], md)
+            self.assertEqual(path.read_text(encoding="utf-8"), source)

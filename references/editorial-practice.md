@@ -12,6 +12,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **分别模拟初筛和外审**：先说明栏目读者为何关心，再由合适的专业视角检查正确性，两者分开下结论。
 2. **测试转投成本**：同一证据换读者时只改动机、详略和形式，不能抬高结论强度。
 3. **核当期政策**：按作者、受托审稿人和编辑的不同角色核对保密、工具使用、署名和披露要求。
+4. **做一次投稿前试读**：用陌生读者的复述校准编辑信中的问题、证据和读者价值。仅在确实获得外部反馈时称其为独立试读。
 <!-- /principle -->
 
 <!-- principle: edit-compare -->
@@ -37,17 +38,20 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- principle: edit-display -->
 1. **让图可独立核查**：图题给最窄可验证信息，图注解释对象、单位、独立样本、误差和面板，推断放在适合目标刊物的位置。
 2. **服从已核图注惯例**：要求描述性图注时，把解释移到结果段，保留必要参数，即使超过默认句数。
+3. **按最终版面验图**：对照原始数据核裁剪、变换和比例，标明处理步骤和异常样例，缩到最终栏宽后再检查标注与图例。
 <!-- /principle -->
 
 <!-- principle: edit-reuse -->
 1. **分开记录复用证据**：区分材料可取、能运行、可复算主结果、独立验证和换输入可用，缺哪个就限定相应措辞。
 2. **从主图或定理倒查**：追到版本、输入、关键处理、参数、评价切分和容差，或完整定义、前提与证明依赖。
 3. **消除方法捷径**：引用原始方法，同时写明本次具体做法、偏离和复算入口，避免只说沿用前文。
+4. **实测新输入**：工具论文提供最小输入、预期输出和容差。另换一组输入试用，记录需要作者介入的步骤和失败条件。
 <!-- /principle -->
 
 <!-- principle: edit-supplement -->
 1. **遮掉附录再读正文**：补回会改变结论的前提、主证据和关键反例，完整推导可放附录。
 2. **单独打开附录**：按问题命名各节、重述必要记号及单位，逐项核正文往返指针，数值表提供可计算来源。
+3. **分开阅读与长期复用**：附录说明推理和资料索引，原始数据与代码按许可使用稳定的版本化存档，受限时给出取得条件。
 <!-- /principle -->
 
 <!-- principle: edit-appraise -->
@@ -59,6 +63,58 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- principle: edit-reply -->
 1. **核编辑信和每条子问题**：开头摘要重大改动，逐项保留原话，共用答案时仍逐项给指针。
 2. **对照前后版本后再答**：标清原有、新增、收窄、不同意或未完成，说明理由及具体位置，单列只给审稿人的材料和原因。
+3. **处理冲突意见**：先核编辑要求和科学后果，明确相互矛盾的要求与取舍，同一决定分别回指各条意见，未做的修改直说。
+<!-- /principle -->
+
+<!-- principle: edit-abstract -->
+1. **让摘要能单独被引用**：写出问题、缺口、带条件的答案和后果。保留会改变结论的对象、比较条件与不确定性，去掉空泛的首创声明。
+2. **反向核对**：逐句指向正文结果，按已核实的投稿规范决定篇幅、结构与数字。
+<!-- /principle -->
+
+<!-- principle: edit-invest -->
+1. **按信息增量和可行性选补强**：先删去成本更高且更少改变判断的方案，对剩余方案注明哪种结果会使作者改写哪句话。
+2. **先确定停手条件**：优先做能区分两种解释的小检验，列出歧义结果和不再追查时仍可投的版本。
+<!-- /principle -->
+
+<!-- principle: edit-proof -->
+1. **把反例定位到具体命题**：逐项验前提，分清反例击中证明中的一步、某个引理还是主定理。局部破口只使这条证明失效。
+2. **倒查实际依赖**：从下游需要的性质反推最弱够用的引理，重验依赖它的结论。卡在一行时先核定义、量词与隐含条件。
+3. **核对跨领域迁移**：列出映射、保留的操作与遗漏的约束，找一个原命题成立而迁移不成立的边界例子。
+<!-- /principle -->
+
+<!-- principle: edit-selection -->
+1. **把选优和验证分开**：追踪模型、阈值、基准和展示样例由哪些数据选出。看过再选的分数只能说明该选择过程中的表现。
+2. **核验整个选择流程**：检查独立保留集或外层验证是否隔离了全部选择步骤，相关样本按独立单位分组。按实际记录区分预设、探索和事后调整。
+<!-- /principle -->
+
+<!-- principle: edit-mechanism -->
+1. **先写相互冲突的预测**：针对最强竞争解释列出同条件下不同的预期、判别观测及无法区分的结果，缺少分辨力时保留共同可支持的描述。
+2. **先复现原条件**：改变因素前先确认原现象存在，再核变化是否可归因于目标因素。事后提出的解释单列为待验预测。
+<!-- /principle -->
+
+<!-- principle: edit-refute -->
+1. **核对反驳的力度**：精确反例、没观察到效应、优化没找到解分别能排除什么？写明量词、可检测效应或搜索范围。
+2. **保留未决解释**：能被多个机制解释的零结果先列出共存范围，给出最省力的区分办法。
+<!-- /principle -->
+
+<!-- principle: edit-adverse -->
+1. **对好坏结果用同一把尺**：找出最削弱主张的一条证据，核对正反两侧是否使用相同的排除标准，写明它改变了哪一项结论。
+2. **让异议有后果**：记录反常值、失败区间或相反证据。决定保留、收窄或撤回哪句话，重查依赖它的摘要、图题与讨论。
+<!-- /principle -->
+
+<!-- principle: edit-credit -->
+1. **按句核原始出处**：综述用于背景，具体发现回到原始论文的相应条件和位置，查更正及相反结果。将借用的结论与本稿推论分开。
+2. **给出最近工作的最强版本**：对齐假设后若已有更一般结果涵盖本命题，改写成推论、应用或新证明，明确实际增量。
+<!-- /principle -->
+
+<!-- principle: edit-synthesis -->
+1. **按分歧组织相关工作**：交代选文边界，用相同问题对照支持与反对的原始研究。把差异定位到定义、方法、样本或假设，证据不足则保留分歧。
+2. **把综述的增量写清**：给出综合后才看得出的分类、冲突或待验证预测，勿按作者逐篇复述。定向取样不能声称系统覆盖。
+<!-- /principle -->
+
+<!-- principle: edit-responsibility -->
+1. **交付前核对责任**：按实际贡献核对署名、工具披露、利益冲突和材料使用许可，把缺少授权的事项留给作者，不代作声明。
+2. **发现错误追查影响**：区分可修正笔误和会改变推断的错误，列明受影响的结果、图表和已传播版本，交由责任人决定对外更正。
 <!-- /principle -->
 
 ## Worked transformations
@@ -68,7 +124,14 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 - **The reader's decision.** For a faster but less accurate estimator, put the threshold or regime in which it is preferable in the lead. Show a tradeoff curve if it changes the choice. With a single operating point use a sentence or paired table.
 - **Voice.** Replace “Our novel approach provides a versatile solution” with what a reader can now compute, under which assumptions and with which error. If there is no verified comparator, remove the comparative adjective. Keep an unanswered question in the author note, outside the article.
 
+- **Local counterexample.** A failed intermediate estimate can break the proof while leaving the theorem open. Identify the first invalid step, check the downstream bound and try the weakest replacement sufficient for it.
+- **Selection.** The split used to choose among 30 thresholds is part of development. Report its maximum as exploratory. Estimate performance on untouched units or by enclosing selection in an outer evaluation loop.
+
 ## Sources by decision
+
+- Choosing a check and interpreting evidence: [Alon](https://doi.org/10.1016/j.molcel.2009.09.013), [Platt](https://doi.org/10.1126/science.146.3642.347), [Cawley and Talbot](https://www.jmlr.org/papers/v11/cawley10a.html), [Feynman](https://calteches.library.caltech.edu/3043/1/CargoCult.pdf).
+- Proof scope and transfer: [Lakatos, chapter excerpt](https://assets.cambridge.org/97805212/90388/excerpt/9780521290388_excerpt.pdf), [Tao on downstream use](https://terrytao.wordpress.com/career-advice/think-ahead/), [Mermin's two examples](https://doi.org/10.1103/PhysRevLett.65.3373).
+- Responsibilities and corrections: [National Academies, On Being a Scientist](https://nap.nationalacademies.org/pubs/29488/). The FEBS collection below also informs the related-work and synthesis prompts.
 
 These links document the origin of the editorial heuristics. Recheck live rules for the target and year. Journal examples do not impose a field-wide template.
 

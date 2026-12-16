@@ -127,6 +127,12 @@ python3 -m unittest discover -s tests -p "test_draft_quality_benchmark.py" -v
 
 This benchmark verifies mechanical recall (9/9 planted defects, 0 false alarms), bounded-edit enforcement, and incremental `recheck` precision on synthetic fixtures. It does not measure LLM writing quality or substitute for author scientific review on real manuscripts.
 
+## Scope and repeatability of editorial checks
+
+Use synthetic control pairs that change one condition. Examples include a local lemma failure versus a theorem counterexample, and model selection on the evaluation units versus an untouched split. Record the source location, the reported fact, the judgment and its consequence separately. Pilot any new judgment item on a held-out subset, compare independent readings when available and retain disagreements and exclusions. Record why an item was changed and reassess affected cases. A programmatic location match and a self-review do not establish diagnostic accuracy or the time saved by an author.
+
+The section-routing tests exercise the controller after a task and section are selected. To assess spontaneous routing, separately give fresh sessions ordinary requests without command hints and record the chosen section, irrelevant guidance, omitted conditions and substantive author corrections. The [appraisal guidance](https://doi.org/10.1371/journal.pcbi.1014841) informs this procedure.
+
 ## Paired synthetic model review
 
 On 2026-12-02, we ran four fresh, read-only Codex CLI 0.171.0 sessions with `gpt-6.2-sol`. Each session saw one of the two generated manuscripts used by the mechanical benchmark, the same selected source excerpts for that manuscript, and the same review request. The guided condition additionally received the scoped `plan-task` excerpt and the `audit --existing` findings produced from the fixture files. We ran theory bare then guided, and empirical guided then bare. Memories, skill discovery and shell tools were disabled in the model runner. The fixture materials consist of generated text and hashes.

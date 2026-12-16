@@ -3,6 +3,8 @@
 from pathlib import Path
 import re
 
+import editorial
+
 
 TASKS = {
     "venue": ("venue",),
@@ -112,30 +114,16 @@ SHAPING_STEPS = (
 )
 
 
-EDITORIAL_TASKS = {
-    "contribution": ("focus",), "venue": ("venue",), "narrative": ("story",),
-    "shaping": ("focus", "story"), "results": ("story", "supplement"),
-    "strengthening": ("appraise",), "figures": ("display",), "rebuttal": ("reply",),
-    "writing": ("prose", "story"), "review": ("appraise", "supplement"),
-    "diagnose": ("appraise",), "revise": ("story", "prose"),
-    "first-draft": ("focus", "story", "display", "prose", "reuse", "supplement", "appraise"),
-}
-
-
-def editorial_checks(base, task, contributions):
-    groups = list(EDITORIAL_TASKS.get(task, ()))
-    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"}:
-        if set(contributions) & {"empirical", "tool", "benchmark", "causal"}:
-            groups.append("compare")
-        if "tool" in contributions and "reuse" not in groups:
-            groups.append("reuse")
+def editorial_checks(base, task, contributions, *, section=None, features=None, compact=False):
+    groups = editorial.groups(task, contributions, section=section, features=features)
     if not groups:
         return {}
     rules = read_principles([base / "editorial-practice.md"])
     checks = {name: rules["edit-" + name] for name in groups}
     if task == "shaping":
-        # The overview already carries four decision steps. Keep just the opening question of each lens.
         return {key: body.splitlines()[0].partition("：")[2] for key, body in checks.items()}
+    if compact:
+        return {key: compact_text(body) for key, body in checks.items()}
     return checks
 
 
@@ -161,7 +149,8 @@ def read_principles(paths):
     return by_id
 
 
-def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=(), compact=False):
+def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=(), compact=False,
+           section=None, features=None):
     goal = goal.strip()
     if not 1 <= len(goal) <= 1000:
         raise ValueError("a planning task needs a goal of 1..1000 characters")
@@ -173,11 +162,13 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if venue_types and task not in VENUE_CONTEXT_TASKS:
         raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
 
+    core = editorial.principles(task, TASKS[task], contributions, section)
     paths = [base / "evaluation-methods.md"]
     if task in ("writing", "figures", "rebuttal", "review"):
         paths.append(base / "writing-and-review-standards.md")
-    if task in CRAFT_TASKS:
+    if "reader-model" in core:
         paths.append(base / "reader-model.md")
+    if task in CRAFT_TASKS and (not section or any(k.startswith("craft-") for k in core)):
         paths.append(base / "writing-craft.md")
     if task in VENUE_TASKS:
         paths.append(base / "venue-archetypes.md")
@@ -185,7 +176,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         paths.append(base / "domain-lenses.md")
 
     archetype_principles = venue_types if task in VENUE_TASKS else ()
-    selected = (*TASKS[task], *contributions, *domains, *archetype_principles)
+    selected = (*core, *contributions, *domains, *archetype_principles)
     by_id = read_principles(paths)
     if any(not by_id.get(key) for key in selected):
         raise ValueError("missing required planning principle sections; restore reference markdown")
@@ -200,11 +191,15 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["domains"] = domains
     if venue_types:
         result["venue_types"] = venue_types
-    checks = editorial_checks(base, task, contributions)
+    if section:
+        result["section"] = section
+    checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact)
     if checks:
         result["editorial_checks"] = checks
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
+        if section:
+            result["review_steps"][0] = f"Review only {section}. Consult other sections to verify claims in scope."
     if task == "diagnose":
         result["diagnose_steps"] = list(DIAGNOSE_STEPS)
     if task == "venue":

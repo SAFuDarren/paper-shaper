@@ -88,10 +88,10 @@ class HelpTiersTest(unittest.TestCase):
     def test_help_shows_core_commands_and_advanced_lists_everything(self):
         core = self.run_help()
         self.assertEqual(set(core["core_commands"]), {"plan-task", "init", "status", "start", "submit", "review",
-                                                      "authorize", "revise-draft", "audit"})
+                                                      "authorize", "revise-draft", "audit", "first-draft"})
         self.assertNotIn("relocate", json.dumps(core))
         advanced = self.run_help("--advanced")
-        for command in ("relocate", "retire-input", "detach", "bind", "discover", "selfcheck", "plan-task"):
+        for command in ("relocate", "retire-input", "detach", "bind", "discover", "selfcheck", "plan-task", "first-draft"):
             self.assertIn(command, advanced["commands"])
 
 

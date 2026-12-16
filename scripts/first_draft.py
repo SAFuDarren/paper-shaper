@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import claim_integrity
+import editorial
 import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
@@ -73,6 +74,10 @@ def outline(files, spec):
                 "passages": passages(files, sources, row["evidence"])}
         if row.get("comparison") is not None:
             step["comparison"] = claim_integrity.protocol(row["comparison"])
+        if row.get("selection") is not None:
+            step["selection"] = claim_integrity.selection(row["selection"])
+        elif row["kind"] in {"empirical", "benchmark"}:
+            step["selection"] = {"status": "not_recorded", "next": "Do not infer independent validation."}
         seen.add(key)
         order.append(step)
     return claims, order
@@ -129,6 +134,8 @@ def check_preview(root, files, entry, claims, primary, values):
         ma.CITE_CMD.search(ma.latex_source(files.read(path))) for path in hygiene["checked_tex_files"])
     needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
     return {"action": "revise" if needs_work else "read_back",
+            "editorial_checks": planning_tasks.editorial_checks(
+                REFERENCES, "readback", (), features=editorial.manuscript_features(ladder), compact=True),
             "locations": locations, "risks": diagnostics["counts_by_check"],
             "scope_alerts": alerts, "missing": missing, "hygiene": issues,
             "unchecked_citations": unchecked_citations,
@@ -165,8 +172,16 @@ def readback(result, digest, claims, record):
         records.text(row, "reason", key)
         require(row.get("support") in {"supported", "partial", "conflict", "unknown"}, key + ": invalid support")
     unresolved = [key for key, row in judgments.items() if row["support"] != "supported"]
+    affected = {}
+    for key, claim in claims.items():  # outline already verified a topological order
+        pending = [dep for dep in claim.get("depends_on", ()) if dep in unresolved or dep in affected]
+        if pending:
+            affected[key] = pending
+    result["recheck_dependencies"] = affected
     if unresolved or mismatches:
         result["action"] = "revise"
+        result["next"] = ("Resolve the first disputed step. Recheck dependent results, even if originally "
+                          "marked supported. A proof gap alone does not refute the theorem.")
     elif result["action"] == "read_back":
         result.update(action="deliver_preview", next="Deliver the unapproved preview with remaining decisions separately.")
     result.update(unresolved_claims=unresolved, reading_conflicts=mismatches, review_sha256=digest)
@@ -185,6 +200,7 @@ def run(root, sources, spec, entry, conventions=None, review=None):
         require(not entry, "--entry requires --spec")
         return {**result, "action": "prepare", "template": starter(files, sources),
                 "kinds": planning_tasks.CONTRIBUTIONS, "levels": records.ASSESSMENT_LEVELS,
+                "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "prepare", (), compact=True),
                 "next": "Read the guide. Use the actual sources to fill the brief yourself. Run first-draft ROOT "
                         "--spec BRIEF.json before composing the requested preview."}
     require(not sources, "use the brief's pinned sources without --source")
@@ -203,7 +219,7 @@ def run(root, sources, spec, entry, conventions=None, review=None):
         return readback(result, digest, claims, review)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
-            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds),
+            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True),
             "conventions": venue_conventions.packet_view(conventions),
             "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
                     "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex "
