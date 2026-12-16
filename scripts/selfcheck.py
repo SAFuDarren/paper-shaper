@@ -61,6 +61,32 @@ def _content_tokens(text):
     return en | cjk
 
 
+BROAD = re.compile(r"\b(?:for (?:all|every|any)|universally|unconditionally|without assumptions)\b|任意|所有|无条件", re.I)
+LIMITED = re.compile(r"\b(?:fixed|finite|only (?:if|for|under)|assuming|provided that|restricted to)\b|固定|有限|仅在|仅对", re.I)
+
+
+def scope_alerts(ladder_report, l0_claim=None):
+    """Route potentially incompatible quantifiers for inspection. No entailment inference."""
+    side = ladder_report.get("ladder", ladder_report).get("claim_layers_side_by_side", {})
+    anchors = [l0_claim, *side.get("main_theorems", []), *side.get("display_leads", [])]
+    candidates = [(name, side.get(name)) for name in ("title", "abstract", "conclusion")]
+    candidates.extend(("contribution", s) for s in side.get("contributions", []))
+    alerts = []
+    for layer, text in candidates:
+        for sentence in re.split(r"(?<=[.!?。！？])\s*", text or ""):
+            if not BROAD.search(sentence) or LIMITED.search(sentence):
+                continue
+            for anchor in anchors:
+                if anchor and LIMITED.search(anchor) and len(_content_tokens(anchor) & _content_tokens(sentence)) >= 2:
+                    alerts.append(_finding(
+                        "check:l2.scope_shift", "craft-l2", "L2", "fidelity", "high",
+                        {"layer": layer}, "Potential scope change between a broad summary and bounded evidence.",
+                        "Check the quantifier and restore its conditions unless a broader result is supported.",
+                        advisory=True, summary=sentence, evidence=anchor))
+                    break
+    return alerts
+
+
 def check_cross_layer_consistency(ladder_report, *, l0_claim=None, central_concept=None):
     """Verify title, abstract, displays, theorems, and conclusion align with L0 / central_concept."""
     side = (ladder_report or {}).get("ladder", {}).get("claim_layers_side_by_side", {})
@@ -71,7 +97,7 @@ def check_cross_layer_consistency(ladder_report, *, l0_claim=None, central_conce
     if not anchor_tokens:
         return []
 
-    findings = []
+    findings = scope_alerts(ladder_report, l0_claim)
     layers = [
         ("title", side.get("title")),
         ("abstract", side.get("abstract")),
@@ -116,7 +142,9 @@ def build_retelling_packets(ladder_report, *, skim_path=None, display_images=Non
     skim_packet = {
         "blind": True,
         "reading": "skim_path",
-        "skim_path": list(skim_path or ["title", "abstract", "displays", "lead_sentences"]),
+        "skim_path": list(skim_path or ["title", "abstract", "sections", "main_theorems", "displays", "lead_sentences"]),
+        "sections": [s["title"] for s in ladder.get("sections", []) if not s.get("in_appendix")],
+        "main_theorems": side.get("main_theorems", []),
         "title": side.get("title"),
         "abstract": side.get("abstract"),
         "displays": displays_list,
@@ -134,6 +162,7 @@ def build_retelling_packets(ladder_report, *, skim_path=None, display_images=Non
     l0_chain_hop1 = {
         "blind": True,
         "reading": "l0_chain_hop1",
+        "main_theorems": side.get("main_theorems", []),
         "title": side.get("title"),
         "abstract": side.get("abstract"),
         "displays": displays_list,
@@ -248,7 +277,7 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
                severity_threshold="medium", files=None, conventions=None, craft_contract=None,
-               residual_reasons=None, theorem_support=None):
+               residual_reasons=None, theorem_support=None, include_ladder=False):
     """Run all applicable layer checks and produce a digest-bound self-check report.
 
     Template checks (#93) and radar families (#92) apply under craft_contract "2"; claim-integrity families
@@ -355,6 +384,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
     }
     if wording_rep and wording_rep.get("limitation_statements"):
         payload["limitation_statements"] = wording_rep["limitation_statements"]
+    if include_ladder and ladder_rep:
+        payload["reader_scan"] = {k: ladder_rep[k] for k in ("ladder", "checked_tex_files")}
     payload["report_sha256"] = core.packed(payload)
     return payload
 

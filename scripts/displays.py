@@ -24,7 +24,7 @@ WIDTH_OPT_RE = re.compile(
     r"width\s*=\s*([0-9]*\.?[0-9]+)?\s*(?:\\(linewidth|columnwidth|textwidth)|(pt|in|cm|mm))\b"
 )
 PREMISE_CUE_RE = re.compile(
-    r"\b(?:if|assume|assuming|under|let|given|suppose|for\s+(?:any|all|every)|whenever|when)\b"
+    r"\b(?:if|assume|assuming|under|let|given|suppose|for\s+(?:any|all|every|a\s+fixed)|whenever|when)\b"
     r"|(?:假设|若|设|在[^。；，]{1,20}条件下|对于任意|给定)",
     re.I,
 )

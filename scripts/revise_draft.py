@@ -49,9 +49,9 @@ def propose_candidates(ladder_report):
     side = (ladder_report or {}).get("ladder", {}).get("claim_layers_side_by_side", {})
     title = side.get("title") or ""
     abstract = side.get("abstract") or ""
-    first_abs = ls._split_sentences(abstract)[0] if abstract else ""
+    first_abs = ls.reader_text(abstract, lead=True)
     conc = side.get("conclusion") or ""
-    first_conc = ls._split_sentences(conc)[0] if conc else ""
+    first_conc = ls.reader_text(conc, lead=True)
     l0_candidates = []
     for cid, label, text in (
         ("l0_title", "From title", title),

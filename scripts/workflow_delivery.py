@@ -356,6 +356,11 @@ def template_artifact(state, work, args):
         if args.role != "rebuttal_existing" or not args.before or not args.after:
             raise WorkflowError("--before and --after must be supplied together for rebuttal_existing")
         content.update(rebuttal_audit.existing_bindings(work, args.before, args.after))
+    if args.requests:
+        if args.role not in {"rebuttal", "rebuttal_existing"}:
+            raise WorkflowError("--requests needs a rebuttal template")
+        content["review_source"] = rebuttal_audit.request_template(work, args.requests)
+        content["comments"][0]["request_ids"] = []
     if args.out:
         destination = core.file_path(work, args.out)
         destination.parent.mkdir(parents=True, exist_ok=True)

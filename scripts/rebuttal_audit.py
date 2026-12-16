@@ -70,6 +70,43 @@ def aligned(before, after, old, new):
                for tag, lo, hi, nlo, nhi in SequenceMatcher(None, before, after, autojunk=False).get_opcodes())
 
 
+def request_template(root, path):
+    """Start with every nonblank line. The author or agent may split compound requests."""
+    files = Files(root)
+    lines = files.read(path).splitlines()
+    rows = [{"id": f"L{i}", "start": i, "end": i} for i, line in enumerate(lines, 1) if line.strip()]
+    require(rows, "no reviewer requests in source")
+    return {"path": path, "sha256": files.fingerprint(path), "requests": rows}
+
+
+def request_coverage(root, spec):
+    source = spec.get("review_source")
+    if source is None:
+        require(not any("request_ids" in item for item in spec["comments"]), "request IDs need a review source")
+        return {"status": "unknown", "reason": "original requests not supplied"}
+    require(isinstance(source, dict), "review_source must be an object")
+    files = Files(root)
+    require(files.pin(source)["status"] == "current", "review source missing or changed")
+    lines = files.read(source["path"]).splitlines()
+    unassigned = {i for i, line in enumerate(lines, 1) if line.strip()}
+    requests = {}
+    for key, row in keyed(source["requests"], "original requests").items():
+        text = passage(lines, row)
+        require(text.strip(), key + ": empty request")
+        unassigned.difference_update(range(row["start"], row["end"] + 1))
+        requests[key] = {"text": text, "responses": []}
+    require(requests, "empty original request inventory")
+    for item in spec["comments"]:
+        ids = item.get("request_ids")
+        require(isinstance(ids, list) and ids and len(set(ids)) == len(ids) and all(i in requests for i in ids),
+                "each response needs distinct known request IDs")
+        for key in ids:
+            requests[key]["responses"].append(item["id"])
+    missing = [key for key, row in requests.items() if not row["responses"]]
+    return {"status": "incomplete" if missing or unassigned else "mapped",
+            "requests": requests, "missing": missing, "unassigned_lines": sorted(unassigned)}
+
+
 def audit(state, work, spec):
     require(spec["version"] == "1", "unsupported rebuttal specification")
     target, current = delivery(state, spec["target_delivery_id"])
@@ -83,9 +120,10 @@ def audit(state, work, spec):
         return record
 
     binding = {"target": spec["target_delivery_id"], "baseline": spec["baseline_delivery_id"]}
-    result = audit_comments(spec["comments"], before, after, binding, result_lookup,
+    coverage = request_coverage(work, spec)
+    result = audit_comments(spec, before, after, binding, result_lookup,
                             lambda item: current and item.get("target_delivery_id") == binding["target"])
-    return {"baseline": {"delivery_id": binding["baseline"], "artifact": before_ref},
+    return {"coverage": coverage, "baseline": {"delivery_id": binding["baseline"], "artifact": before_ref},
             "target": {"delivery_id": binding["target"], "artifact": after_ref, "current": current}, **result}
 
 
@@ -119,19 +157,24 @@ def audit_existing(root, spec):
         require(Path(ref["path"]).suffix.lower() == ".tex", key + " must identify a LaTeX file")
         binding[key] = ref
         texts[key] = files.read(ref["path"]).splitlines()
-    result = audit_comments(spec["comments"], texts["baseline"], texts["target"], binding,
+    coverage = request_coverage(root, spec)
+    result = audit_comments(spec, texts["baseline"], texts["target"], binding,
                             current_artifact, lambda item: item.get("target_sha256", binding["target"]["sha256"])
                             == binding["target"]["sha256"])
-    return {"baseline": {"artifact": binding["baseline"]},
+    return {"coverage": coverage, "baseline": {"artifact": binding["baseline"]},
             "target": {"artifact": binding["target"], "current": True}, **result}
 
 
-def audit_comments(rows, before, after, binding, result_lookup, target_matches):
-    comments = keyed(rows, "reviewer comments")
+def audit_comments(spec, before, after, binding, result_lookup, target_matches):
+    comments = keyed(spec["comments"], "reviewer comments")
+    if "review_source" in spec:
+        binding = {**binding, "review_source": spec["review_source"]}
     require(comments, "record at least one reviewer comment")
     findings = []
     for item in comments.values():
         row = {key: item[key] for key in ("id", "comment", "response", "kind")}
+        if "request_ids" in item:
+            row["request_ids"] = item["request_ids"]
         findings.append(row)
         try:
             require(core.nonempty(row["comment"]) and core.nonempty(row["response"]),

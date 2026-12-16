@@ -4,6 +4,7 @@ import json
 import sys
 import workflow_state as core
 import edit_scope
+import first_draft
 import rebuttal_audit
 import planning_tasks
 import planning_records
@@ -51,7 +52,7 @@ def plan_command(args):
     compact = bool(getattr(args, "compact", False))
     result = planning_tasks.packet(
         ROOT / "references", args.task, args.goal, args.contribution,
-        domains=args.domain, venue_types=args.venue_type, compact=compact)
+        domains=args.domain, venue_types=args.venue_type, compact=compact, section=args.section)
     if args.venue_evidence and args.task != "venue":
         raise WorkflowError("--venue-evidence is available for the venue task")
     if args.task == "venue":
@@ -66,7 +67,8 @@ def plan_command(args):
         if args.task == "venue":
             result["venue_conventions_record"] = record
     if args.task in writing_templates.load_config()["plan_tasks"]:
-        templates = writing_templates.plan_view(venue_conventions.resolve(record))
+        templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
+                                                section=args.section)
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates
@@ -101,7 +103,7 @@ def main():
                                     "each step is a runnable command with only the author's reply or your file paths left to fill.",
                       "more": "help --advanced lists every command and the detailed contracts"}
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "plan-task"],
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "craft_checklist": "Under craft_contract 2, R02-R08 packets carry craft_checklist: at most 12 imperative lines for the stage's layer, with a reference when items exceed the budget; revise-draft returns one per pass. Follow these rules while planning or drafting",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
@@ -146,6 +148,12 @@ def main():
                               author_voice=args.author_voice, ladder_v2=args.ladder_v2,
                               intro_order_reason=args.intro_order_reason, review_cadence=args.cadence,
                               legacy_v1=args.legacy_v1, seed=args.seed)
+            elif args.command == "first-draft":
+                result = first_draft.run(work, args.source, load(args.spec) if args.spec else None, args.entry,
+                                         load(args.conventions) if args.conventions else None,
+                                         load(args.readback) if args.readback else None, goal=args.goal)
+                if args.compact:
+                    result = first_draft.compact(result)
             elif args.command == "revise-draft":
                 terms_data = load(args.terms) if args.terms else None
                 passes_spec = load(args.passes) if args.passes else None
@@ -156,7 +164,7 @@ def main():
                     decisions=load(args.decisions) if args.decisions else None,
                     compact=args.compact,
                 )
-            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution):
+            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution or args.section):
                 result = audit_manuscript(None, work, args)
             elif args.command == "audit-rebuttal" and args.existing:
                 result = rebuttal_audit.audit_existing(work, load(args.spec))

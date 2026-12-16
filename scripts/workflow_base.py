@@ -235,8 +235,9 @@ def author_focus(state, work):
 def readiness_summary(paths):
     if "readiness_checklist" not in paths:
         return {}
+    data = load(paths["readiness_checklist"])
     return {"readiness_summary": planning_records.readiness_checklist(
-        load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))}
+        data, core.digest(paths["manuscript"]), manuscript=paths["manuscript"])}
 
 
 def delivery_refs(node):

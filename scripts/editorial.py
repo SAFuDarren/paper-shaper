@@ -1,0 +1,100 @@
+"""Select guidance for a task, a manuscript unit and the claims actually at issue."""
+from typing import NamedTuple
+
+
+class Section(NamedTuple):
+    principles: tuple
+    templates: tuple
+    checks: tuple
+
+
+SECTIONS = {
+    "abstract": Section(("frontmatter",), ("abstract",), ("abstract",)),
+    "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
+    "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
+    "methods": Section(("exposition", "notation"), ("paragraph", "notation"), ("reuse",)),
+    "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
+    "results": Section(("results", "craft-carrier", "craft-l3-argument"), ("paragraph",), ("story",)),
+    "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("adverse",)),
+    "supplement": Section(("notation",), ("notation",), ("supplement",)),
+}
+MEASURED = {"empirical", "benchmark", "causal", "tool"}
+TASK_CHECKS = {
+    "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story",),
+    "shaping": ("focus", "story"), "results": ("story", "supplement"),
+    "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
+    "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
+    "diagnose": ("adverse",), "revise": ("story", "prose"),
+    "prepare": ("focus", "adverse"), "first-draft": ("story", "prose", "credit"),
+    "readback": ("appraise", "adverse"),
+}
+KIND_CHECKS = {
+    "theory": ("proof",), "empirical": ("selection",), "causal": ("mechanism",),
+    "benchmark": ("selection", "reuse"), "tool": ("reuse",), "negative": ("refute",),
+}
+
+
+UNIT_NAMES = {
+    "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
+    "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
+    "讨论": "discussion", "appendix": "supplement", "附录": "supplement",
+}
+
+
+def unit_section(unit):
+    """Use exact unit labels. Unknown or conflicting section names keep stage defaults."""
+    if not isinstance(unit, dict):
+        return None
+    labels = (str(unit.get(k) or "").strip().lower().replace(" ", "-") for k in ("id", "title"))
+    known = {UNIT_NAMES.get(label, label) for label in labels} & SECTIONS.keys()
+    return next(iter(known)) if len(known) == 1 else None
+
+
+def principles(task, general, kinds, section):
+    if section:
+        if task not in {"writing", "review"}:
+            raise ValueError("--section requires a writing or review task")
+        return SECTIONS[section].principles
+    if task != "writing" or not kinds:
+        return general
+    omit = set()
+    if "theory" not in kinds:
+        omit.add("craft-l3-math")
+    if not MEASURED.intersection(kinds):
+        omit.add("craft-l3-experiments")
+    return tuple(key for key in general if key not in omit)
+
+
+def template_ids(defaults, kinds, section):
+    if section:
+        return ["craft-template-" + key for key in SECTIONS[section].templates]
+    if kinds and "theory" not in kinds:
+        return [key for key in defaults if key != "craft-template-theorem"]
+    return defaults
+
+
+def groups(task, kinds, *, section=None, features=None):
+    """Unknown manuscript contents and known absence of a feature are different."""
+    names = list(SECTIONS[section].checks if section else TASK_CHECKS.get(task, ()))
+    if section and task == "review":
+        names.insert(0, "appraise")
+    if not section and task in {"review", "readback"}:
+        for feature in ("supplement", "display"):
+            if features is None or feature in features:
+                names.append(feature)
+    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"} and (
+            not section or section in {"methods", "results", "discussion"}):
+        if MEASURED.intersection(kinds):
+            names.append("compare")
+        for kind in kinds:
+            names.extend(KIND_CHECKS.get(kind, ()))
+    return tuple(dict.fromkeys(names))
+
+
+def manuscript_features(ladder):
+    features = set()
+    if ladder.get("displays"):
+        features.add("display")
+    if any(row.get("in_appendix") for key in ("sections", "displays", "theorems") for row in ladder.get(key, [])):
+        features.add("supplement")
+    return features

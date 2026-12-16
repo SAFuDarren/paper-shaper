@@ -19,10 +19,16 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 | **Overclaiming & scope drift** | Smooths conditional or finite findings into headline breakthroughs. | Separates `proved`, `conditional`, `finite_check`, and `open` claims; renders registered scope beside manuscript passages (`audit --render-md`). |
 | **Field & venue blindness** | Gives one generic outline regardless of discipline or journal tier. | Combines **5 domain lenses × 6 contribution types × 6 venue archetypes** on demand so framing matches editorial triage vs. specialist review. |
 | **Unapproved rewrites** | Quietly edits untouched paragraphs or drops caveats during revision. | Enforces line-range and marker edit locks (`check-edit`) and pins PDF delivery bytes to the declared source snapshot. |
-| **Prompt & context bloat** | Pastes huge checklists into every turn. | Keeps `SKILL.md` under **3 KB** (`<= 3,200` chars); loads only the current task's principles, excerpts, and decisions (default 8,000-char packet cap). |
+| **Prompt & context bloat** | Pastes huge checklists into every turn. | Limits `SKILL.md` to 3,200 characters. The current task selects principles, excerpts and decisions (default 8,000-character workflow packet cap). |
 | **Author ownership** | Picks the "best" sell and jumps straight to prose. | Defaults to planning, asks the author at four checkpoints with explicit choices (including `value_focus`), and writes only with the author's permission. |
 
 ---
+
+## A complete first draft in one request
+
+Ask the agent to draft from the supplied results, check the claims and return an independent preview file. The [first-draft guide](references/first-draft.md) connects source passages, five assessments, a results sequence, prose and a final readback. The agent writes and revises. The local controller checks LaTeX, carries the requested scope into the final reading and can flag abstract length or wording violations. `first-draft --compact` leaves repeated passages out of subsequent checks. Planning remains the default, and existing author checkpoints are unchanged.
+
+For a single section, the agent chooses the task, section and contribution type before requesting details. For instance, `plan-task --task writing --section abstract --contribution theory --goal "State the bound" --compact` returns just the abstract template and relevant checks. Use the same scope without `--compact` for the full rules. On `audit --existing --review`, `--section` focuses the review brief. The scans still follow cross-references throughout the manuscript.
 
 ## Four steps from results to a submission plan
 

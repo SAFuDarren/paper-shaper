@@ -6,7 +6,7 @@ from math import isfinite
 from urllib.parse import urlsplit
 
 import workflow_state as core
-from manuscript_audit import Files
+from manuscript_audit import Files, quoted_paragraph
 from research_map import keyed, require
 import venue_conventions
 import claim_integrity
@@ -369,16 +369,20 @@ def blocker_gates(plan, gaps):
             if item["id"] in active and item["kind"] == "blocker" and set(item["claim_ids"]) & included}
 
 
-def assess_plan(option, profiles, claims, gaps, comparisons, *, require_comparison=False):
-    label = option["id"]
-    plan = option["paper_plan"]
-    assessment = plan.get("assessment")
+def check_assessment(assessment, label):
     require(isinstance(assessment, dict) and set(assessment) == ASSESSMENT_CRITERIA,
             label + ": assessment criteria must cover venue, contribution, evidence, narrative and strengthening")
     for name, row in assessment.items():
         require(isinstance(row, dict) and row.get("status") in ASSESSMENT_LEVELS,
                 label + "/" + name + ": invalid assessment status")
         text(row, "basis" if row["status"] == "supported" else "basis next", label + "/" + name)
+
+
+def assess_plan(option, profiles, claims, gaps, comparisons, *, require_comparison=False):
+    label = option["id"]
+    plan = option["paper_plan"]
+    assessment = plan.get("assessment")
+    check_assessment(assessment, label)
     venue = assessment["venue"]
     profile = profiles.get(plan["venue_profile_id"], {})
     official = {row["id"] for row in profile.get("sources", [])
@@ -799,10 +803,10 @@ READINESS_CATEGORIES = {"claims_scope", "limitations", "reproducibility_stats",
                         "code_data_availability", "policy_ethics"}
 OPTIONAL_READINESS_CATEGORIES = {"readability", "author_voice"}
 ACCEPTED_READINESS_CATEGORIES = READINESS_CATEGORIES | OPTIONAL_READINESS_CATEGORIES
-READINESS_ANSWERS = {"yes", "no", "na"}
+READINESS_ANSWERS = {"yes", "no", "na", "unknown", "partial"}
 
 
-def readiness_checklist(data, manuscript_sha256):
+def readiness_checklist(data, manuscript_sha256, *, manuscript=None):
     """Validate optional R08 pre-submission readiness checklist bound to the delivered manuscript."""
     versioned(data, "manuscript_sha256", manuscript_sha256)
     text(data, "venue_context", "readiness_checklist")
@@ -810,20 +814,32 @@ def readiness_checklist(data, manuscript_sha256):
     require(items, "readiness_checklist needs concrete items")
     seen_categories = set()
     counts = {"yes": 0, "no": 0, "na": 0}
-    open_ids = []
+    open_ids, located = [], []
+    lines = None
     for iid, row in items.items():
         label = "readiness_checklist/" + iid
         category = row.get("category")
         require(category in ACCEPTED_READINESS_CATEGORIES, label + ": unknown readiness category")
         seen_categories.add(category)
         answer = row.get("answer")
-        require(answer in READINESS_ANSWERS, label + ": answer must be yes, no or na")
+        require(answer in READINESS_ANSWERS, label + ": answer must be yes, partial, no, unknown or na")
         text(row, "question justification", label)
-        if answer == "yes":
-            require(core.nonempty(row.get("anchor")), label + ": yes answer requires a manuscript section anchor")
-        elif answer == "no":
+        anchor = row.get("anchor")
+        if isinstance(anchor, dict):
+            if lines is None:
+                require(manuscript is not None, label + ": a quote needs the delivered manuscript")
+                source = manuscript if isinstance(manuscript, str) else manuscript.read_text(encoding="utf-8-sig")
+                lines = source.splitlines()
+            quoted_paragraph(lines, anchor.get("quote"))
+            located.append(iid)
+        elif answer in {"yes", "partial"}:
+            require(core.nonempty(anchor), label + ": yes or partial requires a manuscript section anchor")
+        if answer in {"no", "unknown", "partial"}:
             open_ids.append(iid)
-        counts[answer] += 1
+        counts[answer] = counts.get(answer, 0) + 1
     missing = READINESS_CATEGORIES - seen_categories
     require(not missing, "readiness_checklist missing required categories: " + ", ".join(sorted(missing)))
-    return {"counts": counts, "open_items": open_ids}
+    result = {"counts": counts, "open_items": open_ids}
+    if located:
+        result["located"] = located
+    return result

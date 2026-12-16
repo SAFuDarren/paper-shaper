@@ -3,12 +3,14 @@ import argparse
 from pathlib import Path
 import re
 import planning_tasks
+import editorial
 import artifact_templates
 import cadence
 from workflow_base import STAGES
 
 
 CORE_COMMANDS = {
+    "first-draft": "guide an agent through an authorized preview and verify its evidence records",
     "plan-task": "focused principles or a light shaping discussion, without creating a workflow",
     "init": "create a work directory for the full paper workflow (--seed carries an agreed discussion)",
     "status": "where the workflow stands, with next_steps to run",
@@ -23,6 +25,7 @@ CORE_COMMANDS = {
 
 
 def add_evidence_scope(parser):
+    parser.add_argument("--section", choices=editorial.SECTIONS, help="focus writing or review on one unit")
     parser.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
     parser.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
@@ -31,7 +34,7 @@ def add_evidence_scope(parser):
 def parser():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "help"]:
+    for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "help"]:
         s = sub.add_parser(name)
         s.add_argument("work", type=Path, nargs="?" if name in {"help", "doctor", "discover"} else None)
         if name == "help":
@@ -57,6 +60,14 @@ def parser():
                            help="return the task packet and write drafts/<node>/ with result.json and JSON starters; never overwrites files")
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
+        if name == "first-draft":
+            s.add_argument("--goal", help="carry the requested deliverable and constraints into the brief")
+            s.add_argument("--compact", action="store_true", help="omit repeated passages after drafting")
+            s.add_argument("--source", action="append", default=[], help="pin a root-relative evidence file for a new brief")
+            s.add_argument("--spec", type=Path, help="completed author-requested preview brief")
+            s.add_argument("--entry", help="check the written root-relative LaTeX preview against the brief")
+            s.add_argument("--readback", type=Path, help="review record bound to the current preview and brief")
+            s.add_argument("--conventions", type=Path, help="previously derived venue conventions")
         if name == "audit-rebuttal":
             s.add_argument("--spec", type=Path, required=True)
             s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
@@ -138,6 +149,7 @@ def parser():
             s.add_argument("--render", action="store_true", help="include the author review Markdown in the response")
         if name == "template":
             s.add_argument("--role", choices=artifact_templates.ROLES, required=True)
+            s.add_argument("--requests", help="rebuttal: root-relative text with complete editor and reviewer requests")
             s.add_argument("--before", help="rebuttal_existing: source-relative original LaTeX draft")
             s.add_argument("--after", help="rebuttal_existing: source-relative revised LaTeX draft")
             s.add_argument("--out", help="create a new WORK-relative JSON file")

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 
 import planning_tasks
+import editorial
 import venue_conventions
 import writing_templates
 
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config" / "craft-checklists.json"
 REFERENCES = (
     ROOT / "references" / "reader-model.md",
+    ROOT / "references" / "editorial-practice.md",
     ROOT / "references" / "writing-craft.md",
     ROOT / "references" / "evaluation-methods.md",
 )
@@ -89,12 +91,17 @@ def build(spec, values, config, blocks):
     return view
 
 
-def for_stage(stage, values=None, config=None, blocks=None):
+def for_stage(stage, values=None, config=None, blocks=None, *, section=None):
     """Checklist for a workflow stage, or None when the stage has none."""
     config = config or load_config()
     spec = config["stages"].get(stage)
     if not spec:
         return None
+    if stage == "R07" and section:
+        checks = ["edit-" + key for key in editorial.SECTIONS[section].checks]
+        keep = [key for key in spec["principles"] if not key.startswith("edit-")
+                and (section == "proof" or key != "craft-template-theorem")]
+        spec = {**spec, "principles": checks + keep}
     return build(spec, values or venue_conventions.resolve(None), config, blocks or principles())
 
 

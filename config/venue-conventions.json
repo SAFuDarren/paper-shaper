@@ -67,6 +67,12 @@
       "default": "late",
       "reason": "Comparisons that depend on the technical content read better after it."
     },
+    "caption_lead": {
+      "label": "图注首句",
+      "values": ["result", "descriptive"],
+      "default": "result",
+      "reason": "Allow descriptive legends when interpretation belongs in the results."
+    },
     "section_titles": {
       "label": "节标题",
       "values": [
@@ -124,6 +130,12 @@
     }
   },
   "effects": {
+    "caption_lead": {
+      "descriptive": {
+        "thresholds": {"descriptive_captions": true},
+        "suppress": ["check:l2.informative_caption_lead", "check:display.caption_length"]
+      }
+    },
     "citation_style": {
       "author_year": {
         "suppress": [

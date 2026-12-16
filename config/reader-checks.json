@@ -123,6 +123,14 @@
       "summary": "Flag main-text float captions whose first sentence is not a short result statement.",
       "resolver": "ladder_scan:scan"
     },
+    "check:l2.scope_shift": {
+      "status": "implemented",
+      "layer": "L2",
+      "cost_quantity": "fidelity",
+      "owner_issue": "#124",
+      "summary": "Advisory contrast of universal wording against bounded evidence.",
+      "resolver": "selfcheck:scope_alerts"
+    },
     "check:l2.cross_layer_consistency": {
       "status": "implemented",
       "layer": "L2",

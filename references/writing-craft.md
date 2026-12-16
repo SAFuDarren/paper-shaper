@@ -2,6 +2,8 @@
 
 本文件按 L0–L4 压缩阶梯组织**生成式规则**（“按此写法一次写对”）及四项统一操作流程（`xray`、`assembly`、`revision-passes`、`compression-failure`）。根模型见 [reader-model.md](reader-model.md)，检查状态与默认阈值见 [config/reader-checks.json](../config/reader-checks.json)。每条规则均注明推导约束（Derivation）、默认阈值（Default）、豁免情形（Exceptions）与对应检查 ID（Check）。
 
+规则索引按任务查找。`edit-*` 见[编辑与成稿](editorial-practice.md)，`rigor` 见[评估方法](evaluation-methods.md)，读者模型见[阅读层次](reader-model.md)，其余按 ID 查本页。
+
 ## L0 · 核心主张与可引用陈述
 
 <!-- principle: craft-l0 -->
@@ -57,7 +59,7 @@
 
 <!-- principle: craft-l2 -->
 1. **标题与图注首句直陈结论（Informative titles & caption leads）**：节标题和每个浮动体图注的第一句直接给出该部分或该图证明了什么，而不是空泛的“结果展示”。
-   - Derivation: 支持审稿人非顺序速览（Rayner 1998；Layered Access）。Default: 每个正文图注首句为简洁结论陈述。Exceptions: 期刊硬性规定采用固定标准节名（如 Methods / Results）时保留标准节名，改由小节标题与段首句承载结论。Check: `check:l2.informative_caption_lead`.
+   - Derivation: 支持审稿人非顺序速览（Rayner 1998；Layered Access）。Default: 正文图注首句为简洁结论陈述。目标要求描述性图注时用 `caption_lead=descriptive`，结果解释放正文并保留必要图注细节。Exceptions: 期刊硬性规定采用固定标准节名（如 Methods / Results）时保留标准节名，改由小节标题与段首句承载结论。Check: `check:l2.informative_caption_lead`.
 2. **跨分辨率主张一致（Cross-layer consistency）**：标题、摘要、贡献列表、主图表/主定理陈述与结论必须在各自精度下表达同一核心主张与同一适用边界，禁止某一层悄悄放宽范围。
    - Derivation: 阶梯保真度核心约束（Fidelity）。Default: 速览层各构件与 L0 无范围冲突。Exceptions: 无豁免。Check: `check:l2.cross_layer_consistency`, `check:retelling.skim_path`.
 3. **主主张与最强证据进入前 1–2 页及目标速览路径（Early placement on skim path）**：在论文前 1–2 页和目标期刊的典型速览路径（理论类常为定理陈述+技术概览；实证类常为图 1+主表）呈现主主张与最有说服力的证据。
@@ -144,7 +146,7 @@
 ## Displays · 图表与总览表工艺
 
 <!-- principle: craft-displays -->
-1. **图题直陈结论，坐标轴与正文同口径（Result titles & matched axes）**：图题或图注首句直说结果；坐标轴写明“物理量 / 对象 vs 变量（含单位）”，符号与术语必须和正文及 `notation_ledger` 一致。
+1. **图题直陈结论，坐标轴与正文同口径（Result titles & matched axes）**：图题或图注首句按目标惯例直说结果或准确描述比较对象；坐标轴写明“物理量 / 对象 vs 变量（含单位）”，符号与术语必须和正文及 `notation_ledger` 一致。
    - Derivation: 图表独立可读（Layered Access）。Default: 所有轴标签含单位且匹配正文术语；图注首句为结论。Exceptions: 无量纲比值注明 `(dimensionless)` 或省略单位。Check: `check:display.visual_axes_and_title`, `check:l2.informative_caption_lead`.
 2. **直接标注、面板合并与顺序一致（Direct labels, merged panels & order）**：优先直接在线/点旁标注而非查找图例；信息稀疏的单图合并为多面板图；跨图统一色彩语义与样式；图面板顺序、表行顺序与正文讨论顺序一致；按首次引用顺序编号，不留未引用的子图。
    - Derivation: 减少眼动往返查找（Rayner 1998；Momentary Load）。Default: 单面板短图注列为合并候选；浮动体编号与首次引用顺序一致；0 未引用子图。Exceptions: 超过 6 条曲线导致直接标注重叠时可保留紧凑图例。Check: `check:display.numbering_order`, `check:display.unreferenced_subfigures`, `check:display.sparse_single_panel`, `check:display.visual_style_and_labels`.

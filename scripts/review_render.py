@@ -275,6 +275,10 @@ def render_audit_response(report):
 def _render_review_brief(brief):
     lines = ["## Review brief", ""]
     lines.extend(f"- {step}" for step in brief["review_steps"])
+    for alert in brief.get("scope_alerts", ()):
+        lines.extend(("", f"### {alert['check_id']}", "", alert["summary"], "", alert["evidence"]))
+    for name, text in brief.get("editorial_checks", {}).items():
+        lines.extend(("", f"### {name}", "", text))
     for principle in brief["principles"]:
         lines.extend(("", f"### {principle['id']}", "", principle["text"]))
     return "\n".join(lines) + "\n"

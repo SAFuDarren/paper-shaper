@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 import planning_tasks
+import editorial
 import venue_conventions
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,17 +56,24 @@ def _texts(ids, config):
     return {pid: by_id[pid] for pid in ids}
 
 
-def plan_view(values, config=None):
+def plan_view(values, config=None, *, kinds=(), section=None):
     """Full adapted templates for plan-task."""
     config = config or load_config()
-    texts = _texts(config["templates"], config)
-    return [{"id": pid, "text": adapt(texts[pid], values, config)} for pid in config["templates"]]
+    selected = editorial.template_ids(config["templates"], kinds, section)
+    texts = _texts(selected, config)
+    return [{"id": pid, "text": adapt(texts[pid], values, config)} for pid in selected]
 
 
 def stage_ids(stage, unit=None, config=None):
     """Template IDs for a stage: those the unit's id or title calls for first, then the stage's own."""
     config = config or load_config()
     base = list(config.get("stages", {}).get(stage, []))
+    section = editorial.unit_section(unit) if stage == "R07" else None
+    if section == "intro":
+        # Keep the established intro/abstract handoff, without unrelated proof templates.
+        base = ["craft-template-paragraph"]
+    elif section:
+        return editorial.template_ids(base, (), section)
     if not base:
         return []
     label = " ".join(str(unit.get(k) or "") for k in ("id", "title")) if isinstance(unit, dict) else ""
