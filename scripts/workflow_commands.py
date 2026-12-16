@@ -13,7 +13,7 @@ from workflow_base import STAGES, WorkflowError, author_focus, choice_schema, ev
 from workflow_records import research_delivery
 from workflow_routing import active_compression_failures, check_displays_before_prose, ensure, next_id, pending_reviews, provisional_basis_for, review_delivery, route
 from workflow_providers import active_caps, provider, relocation, resolve_discovered_skill
-from workflow_packets import form, packet
+from workflow_packets import default_budget, form, packet
 from workflow_delivery import _check_selfcheck_binding, attach_card_choices, fill_same_delivery_hashes, generate_conventions, generate_selfcheck, needs_generated_conventions, needs_generated_selfcheck, prepare_drafts, validate_result
 from workflow_review import approve_node, authorize_writing, confirm_review_preferences, inline_preferences, render_review, review_checkpoint, review_selection, revise_node
 
@@ -148,7 +148,10 @@ def bind_capability(state, work, args):
 def start_node(state, work, args, nid, node):
     """Start (or, with --prepare, re-prepare) the current node."""
     if getattr(args, "prepare", False) and node["status"] == "working":
-        return {"started": nid, "already_started": True, "prepare": prepare_drafts(state, work, nid)}
+        budget = args.max_chars if args.max_chars is not None else node.get("packet_budget", default_budget(node["round"]))
+        task = packet(state, work, budget)
+        return {"started": nid, "already_started": True, "packet_chars": task.get("chars"),
+                "packet": task, "prepare": prepare_drafts(state, work, nid)}
     if node["status"] not in {"not_started", "stale", "revision_requested"}:
         raise WorkflowError("cannot start this status: " + node["status"])
     basis = provisional_basis_for(state, node)
@@ -185,12 +188,13 @@ def start_node(state, work, args, nid, node):
     changes = [detail for row in current_providers for detail in row.get("provider_differences", [])]
     if changes:
         raise WorkflowError("provider changed since binding; explicitly rebind: " + "; ".join(changes))
-    node["provider_context"], node["packet_budget"] = current_providers, args.max_chars
+    budget = args.max_chars if args.max_chars is not None else default_budget(node["round"])
+    node["provider_context"], node["packet_budget"] = current_providers, budget
     node["status"] = "working"
-    task = packet(state, work, args.max_chars)
+    task = packet(state, work, budget)
     event(state, "start", nid, packet_sha256=core.packed(task), packet_chars=task.get("chars"))
     response = {"started": nid, "revision": node["revision"], "packet_chars": task.get("chars")}
-    if getattr(args, "emit_packet", False):
+    if getattr(args, "emit_packet", False) or getattr(args, "prepare", False):
         response["packet"] = task
     if getattr(args, "emit_form", False):
         response["form"] = form(state, work)

@@ -101,16 +101,21 @@ class CarrierAllocationPacketTest(WorkflowFixtures, unittest.TestCase):
         self.assertLessEqual(r05["chars"], r05["budget_chars"])
 
         self.work = self.root / "paper_r06"
-        r06 = self.packet_at(5)
+        self.cli("init", "--project-root", str(self.root), "--cadence", "strict")
+        for _ in range(5):
+            self.deliver()
+            self.approve()
+        started = self.cli("start", "--prepare")
+        self.assertIn("packet", started)
+        r06 = started["packet"]
+        self.assertEqual(r06["budget_chars"], 10000)
+        self.assertNotIn("ladder_guidance", r06["task"])
         self.assertIn("craft-carrier", r06["task"]["craft_guide"]["principles"])
         self.assertIn("craft-carrier", r06["craft_checklist"]["principles"])
-        self.assertLessEqual(r06["chars"], r06["budget_chars"])
-
-        r06_wide = self.cli("packet", "--max-chars", "12000")
-        joined = "\n".join(r06_wide["craft_checklist"]["items"])
+        joined = "\n".join(r06["craft_checklist"]["items"])
         for marker in ("连贯文字", "数据图", "示意图"):
             self.assertIn(marker, joined)
-        self.assertLessEqual(r06_wide["chars"], r06_wide["budget_chars"])
+        self.assertLessEqual(r06["chars"], r06["budget_chars"])
 
     def test_legacy_v1_r05_and_r06_packets_omit_craft_checklist(self):
         r05 = self.packet_at(4, "--legacy-v1")

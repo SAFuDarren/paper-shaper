@@ -12,7 +12,7 @@ CORE_COMMANDS = {
     "plan-task": "focused principles or a light shaping discussion, without creating a workflow",
     "init": "create a work directory for the full paper workflow (--seed carries an agreed discussion)",
     "status": "where the workflow stands, with next_steps to run",
-    "start": "start the current task; --prepare writes its draft folder",
+    "start": "start the current task; --prepare returns its packet and writes its draft folder",
     "submit": "self-check and freeze a delivery for the author; --render returns the author view",
     "review": "record the author's reply to the delivery or checkpoint shown",
     "authorize": "record the author's permission to write",
@@ -49,12 +49,12 @@ def parser():
             s.add_argument("--cadence", choices=list(cadence.CADENCES),
                            help="strict: one review per delivery; compact: four author checkpoints")
         if name == "start":
-            s.add_argument("--max-chars", type=int, default=8000)
+            s.add_argument("--max-chars", type=int, default=None)
             s.add_argument("--edit-spec", type=Path)
             s.add_argument("--emit-packet", action="store_true")
             s.add_argument("--emit-form", action="store_true")
             s.add_argument("--prepare", action="store_true",
-                           help="write drafts/<node>/ with result.json and JSON starters; never overwrites files")
+                           help="return the task packet and write drafts/<node>/ with result.json and JSON starters; never overwrites files")
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
         if name == "audit-rebuttal":
