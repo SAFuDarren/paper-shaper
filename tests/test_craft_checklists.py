@@ -68,17 +68,30 @@ class GenerationTest(unittest.TestCase):
     def test_carrier_principles_keep_figure_table_prose_and_schematic_intact(self):
         blocks = cc.principles()
         carrier_lines = cc.rule_lines("craft-carrier", blocks)
-        self.assertEqual(len(carrier_lines), 6)
+        self.assertEqual(len(carrier_lines), 7)
         for item in carrier_lines:
             self.assertLessEqual(len(item), cc.MAX_LINE, item)
             self.assertFalse(item.endswith("…"), item)
         joined = "\n".join(carrier_lines)
-        for marker in ("连贯文字", "数据图", "示意图", "表格", "展示公式", "唯一主载体"):
+        for marker in ("连贯文字", "数据图", "示意图", "表格", "展示公式", "唯一主载体", "一票否决"):
             self.assertIn(marker, joined)
         l1_carrier = next(line for line in cc.rule_lines("craft-l1", blocks) if "主载体" in line)
         for token in ("用图", "用表", "用正文"):
             self.assertIn(token, l1_carrier)
         self.assertFalse(l1_carrier.endswith("…"), l1_carrier)
+
+    def test_no_configured_stage_or_pass_checklist_line_is_truncated(self):
+        config = cc.load_config()
+        for stage in config["stages"]:
+            view = cc.for_stage(stage)
+            for item in view["items"]:
+                self.assertFalse(item.endswith("…"), f"{stage} truncated: {item}")
+        for name, view in cc.for_passes().items():
+            for item in view["items"]:
+                self.assertFalse(item.endswith("…"), f"pass:{name} truncated: {item}")
+        r05_text = "\n".join(cc.for_stage("R05")["items"])
+        for marker in ("连贯文字", "数据图", "示意图", "表格"):
+            self.assertIn(marker, r05_text)
 
 
 class PacketChecklistTest(WorkflowFixtures, unittest.TestCase):

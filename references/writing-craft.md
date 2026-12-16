@@ -47,6 +47,10 @@
    - Derivation: 视觉块便于速览定位与精确回查，配合直觉可防符号墙（Layered Access / Momentary Load）。Default: 正文连续无解释展示公式 ≤3 个；主定理紧随直觉解释。Exceptions: 附录完整证明块可放宽连续公式限制。Check: `check:l3.display_math_run`, `check:human.theorem_intuition`.
 6. **严守唯一主载体、强锚点与就地自洽**：图表呈模式或对齐、正文只补因果与边界不复述数字，强视觉锚点留给主主张，直接标注与自洽图注消除注意分裂。
    - Derivation: 消除冗余效应与注意分裂效应，保护审稿人速览窗口的稀缺注意力（Sweller；Rayner, 1998；Fidelity / Attention & Trust）。Default: 禁止正文复述表中 ≥4 个数字；图表优先直接标注、图注首句直陈结论。Exceptions: 超过 6 条曲线导致直接标注重叠时可保留紧凑图例。Check: `check:l1.duplicate_carrier`, `check:display.visual_style_and_labels`, `check:l2.informative_caption_lead`.
+7. **画图前过三秒一票否决测试**：正文图须满足形态不可替代、占承重证据位或同轴对比高密度之一，2–4数柱图/线性框图/平坦曲线/重复表图退回文、表或附录。
+   - 值得画正文图的 6 类高价值图：相变/拐点/标度律与非单调曲线；多维帕累托权衡前沿；均值背后的分布形态与失效边界；带对比或运行示例的非线性机制首页图；同轴正反/去障碍对照多面板图；按随机或显式规则抽取的空间/谱学原始证据。
+   - 绝不硬凑的 6 类废图：2–4 个数的柱状/饼图（退回一句正文或并入总览表）；无分支/反馈的简单线性流程图（文字加公式更清）；横成直线的平坦敏感性或常规训练曲线（正文一句带过，详见附录）；与正文表格完全重复的数据图（二选一）；单条曲线的稀疏单面板碎片图（合并多面板或退回表）；无定量尺度或无失败对照的装饰/挑样例图。
+   - Derivation: 正文图位是稀缺速览强锚点，只承载文字和表格无法无损表达的视觉事实（Cleveland & McGill, 1984；Rayner, 1998；Layered Access / Attention & Trust）。Default: 每张正文图须通过三秒否决测试之一且含明确对比对象。Exceptions: 纯方法/实拍领域按 R03 范例保留必要原始观测图，仍须给选取规则与尺度参照。Check: `check:l1.carrier_assignment`, `check:display.sparse_single_panel`, `check:l1.duplicate_carrier`.
 <!-- /principle -->
 
 ## L2 · 速览层（Skim Layer）
@@ -112,7 +116,7 @@
 ## L3 · 主张诚实性（Claim Integrity）
 
 <!-- principle: craft-claim-integrity -->
-1. **机制解释要么有证据，要么标明推测（Explanation vs speculation）**：结果与讨论中的“因为 / 由于 / 源于 / because / due to”式机制解释，要么指向检验它的图、表、定理或引文，要么明确写成假设或直觉。自问：你会依靠这条解释去预测或构建吗？
+1. **机制解释要么有证据，要么标明推测（Explanation vs speculation）**：结果与讨论中的因果机制解释须指向检验它的图表、定理或引文，否则标明为推测；自问是否敢据此预测或构建（适用于“因为 / 由于 / 源于 / because / due to”式表述）。
    - Derivation: 区分已检验的机制与事后推测（Fidelity / Attention & Trust）。Default: 只列出、不阻塞；每个检查族列一次。Exceptions: 方法节中的设计动机不在此列。Check: `check:integrity.mechanism_unsupported`.
 2. **定理服务于主张（Theorem relevance）**：每条正文定理或命题在记录中写明它支撑的主张；不支撑任何主张的移入附录或删除；非正式陈述加 `[Informal]` 标注。
    - Derivation: 正文只承载主张所需的形式结果（Layered Access）。Default: 有 `theorem_support` 记录时按记录判断，否则把正文中从未被引用的定理列为候选。Exceptions: 读者必须先接受的定义性命题可留在正文，但仍需写明所支撑的主张。Check: `check:integrity.theorem_support`, `check:integrity.orphan_theorem`, `check:integrity.informal_label`.
@@ -129,9 +133,9 @@
 <!-- principle: craft-l3-tone -->
 1. **进攻式减法（Offensive subtraction）**：刻意选的最小设定是探针，不是缺陷。点名它是什么探针、隔离了什么变量、为什么更大的设定会混入干扰；不为它道歉，不写宏大开场，不写“显然”“remarkable”之类的自我评价，删掉“It can be seen that”“本节将介绍”这类空框架。
    - Derivation: 道歉、宏大开场和自夸都是低投入信号，消耗审稿人的信任，却不增加证据（Attention & Trust）。Default: 词表、严重度和可阻断的族见 `config/wording-radar.json`；只有在共享夹具上实测精度达标的词表族默认阻断，其余仅提示。Exceptions: 引用他人原话、讨论措辞本身时，经术语文件的 `radar_allow` 或作者偏好 `radar_allow` 豁免。Check: `check:radar.grand_opening`, `check:radar.apology`, `check:radar.puffery`, `check:radar.empty_frame`.
-2. **局限只写一次，写在会场规定的位置（Limitations once, in place）**：限定主张的局限直白地写一次，放在 `venue_conventions.limitations` 决定的位置（单独一节、讨论段，或主张句内写明适用边界）；不限定任何主张的假想弱点不主动暴露；会场要求的披露一定写。改写语气时不得删掉必需的局限。
+2. **局限只写一次，写在会场规定位置（Limitations once, in place）**：限定主张的局限按 `venue_conventions.limitations` 直白写一次；不主动暴露不限定主张的假想弱点，会场要求必写，改写语气不得删必需局限。
    - Derivation: 先行自曝把读者注意力引向不构成主张边界的弱点，而散落各处的局限又让真正的边界难以找到（Fidelity）。Default: 位置规则见 `config/wording-radar.json` 的 `placement`；位置内的局限句记入报告的 `limitation_statements`，删掉它同时减少语气命中的修订会被自检拒绝。Exceptions: 会场无局限要求且主张不受限时可不写局限。Check: `check:radar.self_exposure`.
-3. **硬动词，概念作主语（Hard verbs, concept as subject）**：让概念或对象作主语，用可检验的动词（`bounds`、`halves`、`removes`、“降低”“排除”），不用“我们发现……”“这表明……”之类的空主语与空动词；手提箱式术语（interpretability、reasoning、generalization、“理解”）和拟人说法在首次出现时给出可测量的操作定义；数字写比值或绝对值，百分数之差写成百分点，只保留可复现的位数。
+3. **硬动词，概念作主语（Hard verbs, concept as subject）**：让概念或对象作主语并配可检验硬动词（`bounds`/`halves`/降低/排除），不用“我们发现”等空框架；手提箱式术语（interpretability、reasoning、generalization、“理解”）和拟人说法在首次出现时给出可测量的操作定义；数字写比值或绝对值，百分数之差写成百分点，只保留可复现的位数。
    - Derivation: 主语和动词承载主张，模糊的主语和拟人动词让读者无法判断主张测量的是什么（Momentary Load / Fidelity）。Default: 手提箱术语每个只在首次出现时提示，已在术语文件中定义或附近有定义的不提示；数字措辞规则见 `config/wording-radar.json`；两族都只提示不阻断。Exceptions: 领域内已有精确定义的术语写入术语文件即可。Check: `check:radar.suitcase_term`, `check:radar.number_phrasing`.
 
 自检规则：在 `craft_contract: "2"` 的工作目录中，阻断族的命中必须改写，或在 `self_check.residual_reasons`（也可用 `selfcheck --residual-reasons`）里按族写一条理由；旧目录中这些命中只提示。
@@ -163,7 +167,7 @@
 取舍决策卡（keep, move or drop）：默认倾向是把每个能想到的扩展、对照和辩护都塞进正文。凡**有争议的条目**——`where` 不是 `main`，或代理提议增删（`change: add|remove`）——先过三道边界问题，再写成作者几秒钟能拍板的决策卡。正文中且无提议改动的条目不需要任何新字段。
 
 1. **必需（`required`）**：缺了它主结论会错、逻辑会断或工作不可复现吗？是则留在论文里并直白陈述（协议前提、超参数、破坏规律的种子及其统计解释，不挑选结果）。
-2. **扩展（`extension`）**：它是"换个指标、协议或规模会怎样"的后续问题吗？是则不进正文：收窄主张范围，按 `venue_conventions.future_work` 的形式提一句，已算出的结果放进 `reserve`。
+2. **扩展（`extension`）**：若只是“换指标/协议/规模会怎样”的后续问题，则不进正文并收窄主张；按 `venue_conventions.future_work` 提一句，已算出的结果放进 `reserve`。
 3. **自损（`self_defeating`）**：它会展示旁支结果胜过核心结果，或主动交代一个不界定任何主张的弱点吗？是则不进论文，有用时留在 `next_paper`。
 
 - 每题答 `yes`、`no` 或 `n/a`，附一行理由，不写长文。按第一个"是"决定抽屉。
