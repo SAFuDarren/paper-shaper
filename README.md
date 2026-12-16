@@ -115,7 +115,7 @@ python3 tests/benchmark_draft_quality.py
 
 | Depth | When to use | Key commands |
 | --- | --- | --- |
-| **1 · Focused question** | Check one decision (diagnose, venue, contribution, narrative, results, strengthening, writing, figures, review, rebuttal) with zero setup. | `plan-task --task TASK --goal TEXT [--domain ...] [--contribution ...] [--venue-type ...]` |
+| **1 · Focused question** | Check one decision (diagnose, venue, contribution, narrative, results, strengthening, writing, figures/carrier allocation, review, rebuttal) with zero setup. | `plan-task --task TASK --goal TEXT [--domain ...] [--contribution ...] [--venue-type ...]` |
 | **2 · Stateless shaping** | Organize a batch of results into packaging, strengthening trade-offs, 2 narrative arcs, and a venue ladder before committing to prose. | `plan-task --task shaping --goal TEXT [...]` |
 | **3 · Existing LaTeX audit & rebuttal** | Audit claims, numbers, runs, citations, multi-file `\input`/`.bib` hygiene, double-blind leaks, notation drift, and build logs; lock bounded edits and verify rebuttals. | `audit DIR --existing --spec audit.json --hygiene [--double-blind] [--notation ...] [--build-log ...] [--render-md]`, `check-edit`, `audit --previous`, `audit-rebuttal --existing` |
 | **4 · Full R01–R08 workflow** | Collaborative planning and authorized writing with frozen receipts and four author checkpoints. The agent follows `next_steps`; `start --prepare` fills known hashes; `submit --render` self-checks and returns the author view. | `init`, `status`, `start --prepare`, `submit --render`, `review`, `authorize` (`help --advanced` for the rest) |

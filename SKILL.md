@@ -22,7 +22,7 @@ metadata:
 | 把成果写成论文 | `init <工作目录> --project-root <项目>`，之后跟随每次返回的 `next_steps`。 |
 | 修改已有 LaTeX 草稿 | `revise-draft <稿件目录> --entry main.tex` 给出四遍修改方案。获授权后按当前遍的 `pass_checklists` 执行，用 `check-edit --pass` 核对范围。 |
 | 拆解一篇范文 | `plan-task --task xray --goal 范文与关注点` |
-| 选图或出图 | `plan-task --task figures --goal 问题 --discover-skills`。选图时给出主张与图型。要出图时把主张、数据和验收要求交给适用的已安装 skill，检查实际成图。 |
+| 决定用文字、表格还是作图 / 出图 | `plan-task --task figures --goal 问题 --discover-skills`。先按 `craft-carrier` 区分正文、表格、数据图与示意图，再选图型或交适用已安装 skill 出图并验图。 |
 | 起草或核对审稿回复 | `plan-task --task rebuttal --goal 问题`。起草按意见与证据逐条组织。只要要求核对实际改动（含起草加核对），就执行[程序审计](references/manuscript-audit.md#check-responses-to-reviewer-comments)，再判断证据是否支持回复。 |
 
 用户只问一个问题时，用对应 `plan-task`。把返回的原则、适用模板和步骤用于当前稿件或成果。审稿逐项给出优先级、稿件位置、判据及最小修正，缺证据的判断标待核。已有证据审计规格时用 `--spec` 代替 `--entry`。有具体首投或备选时，按 `venue_steps` 核对来源，填返回的证据模板，执行 `--venue-evidence` 再给建议。已有投稿评估时，将 `plan-task --task venue` 返回的 `venue_conventions_record` 存为 JSON，并在后续任务传 `--conventions`。

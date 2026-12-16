@@ -182,6 +182,7 @@
     "ladder_guidance": {
       "layer": "L1",
       "principles": [
+        "craft-carrier",
         "craft-l1",
         "craft-displays",
         "assembly"
@@ -224,6 +225,7 @@
     "ladder_guidance": {
       "layer": "L2",
       "principles": [
+        "craft-carrier",
         "craft-l2",
         "craft-displays"
       ]
