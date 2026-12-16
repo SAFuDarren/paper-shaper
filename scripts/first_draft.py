@@ -78,12 +78,40 @@ def outline(files, spec):
     return claims, order
 
 
+def in_body(root, files, entry, location):
+    """Check the primary anchor in reading order, including literal inputs before the appendix."""
+    started = False
+    for chunk in ladder_scan.traverse_latex(root, [entry], files=files):
+        source = chunk["source"]
+        if chunk["in_appendix_at_start"]:
+            break
+        cut = ladder_scan.APPENDIX_RE.search(source)
+        source = source[:cut.start()] if cut else source
+        if not started:
+            prefix, begin, source = source.partition(r"\begin{document}")
+            if not begin:
+                continue
+            started = True
+            source = "\n" * prefix.count("\n") + source
+        source, end, _ = source.partition(r"\end{document}")
+        if chunk["path"] == location["path"]:
+            if "quote" in location:
+                if location["quote"] in source:
+                    return True
+            elif 0 <= location["label_line"] - chunk["start_line"] < len(source.splitlines()):
+                return True
+        if end:
+            break
+    return False
+
+
 def check_preview(root, files, entry, claims, primary, values):
     require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
     require(files.fingerprint(entry) is not None, "missing preview")
     hygiene = ma.hygiene(root, [entry], files=files)
-    report = ladder_scan.scan(root, [entry], all_findings=True, files=files,
-                              thresholds=venue_conventions.effects(values)["thresholds"])
+    diagnostics = selfcheck.run_checks(root, [entry], files=files, conventions=values, include_ladder=True,
+                                       l0_claim=primary["statement"] + " " + primary["scope"])
+    report = diagnostics["reader_scan"]
     ladder = report["ladder"]
     locations = {}
     for key, claim in claims.items():
@@ -91,10 +119,10 @@ def check_preview(root, files, entry, claims, primary, values):
         require(isinstance(use, dict) and use.get("path") in report["checked_tex_files"],
                 key + ": locate the result in the delivered manuscript")
         locations[key] = ma.anchor(files, use)
-    diagnostics = selfcheck.run_checks(root, [entry], files=files, conventions=values,
-                                       l0_claim=primary["statement"] + " " + primary["scope"])
     alerts = [row for row in diagnostics["findings"] if row["check_id"] == "check:l2.scope_shift"]
     missing = [name for name in ("title", "abstract", "sections") if not ladder.get(name)]
+    if not in_body(root, files, entry, locations[primary["id"]]):
+        missing.append("primary_claim_in_main_text")
     issues = {key: rows for key, rows in hygiene.items() if isinstance(rows, list) and rows
               and not key.startswith("checked_")}
     unchecked_citations = not hygiene["bibliographies_complete"] and any(

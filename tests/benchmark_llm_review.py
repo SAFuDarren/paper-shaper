@@ -173,7 +173,7 @@ def run_multifile(reviewer):
                 if guide:
                     report = multifile.audit(root)
                     prompt += "\n\nPaperShaper guidance and current audit:\n" + json.dumps(
-                        {"principles": guide["principles"], "audit": report}, ensure_ascii=False)
+                        {**guide, "audit": report}, ensure_ascii=False)
                 result = call_reviewer(reviewer, prompt)
                 answer, error = review_json(result["review"])
                 trial = {"phase": phase, "parse_error": error,

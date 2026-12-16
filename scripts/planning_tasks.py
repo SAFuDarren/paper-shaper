@@ -104,7 +104,11 @@ def editorial_checks(base, task, contributions):
     if not groups:
         return {}
     rules = read_principles([base / "editorial-practice.md"])
-    return {name: rules["edit-" + name] for name in groups}
+    checks = {name: rules["edit-" + name] for name in groups}
+    if task == "shaping":
+        # The overview already carries four decision steps. Keep just the opening question of each lens.
+        return {key: body.splitlines()[0].partition("：")[2] for key, body in checks.items()}
+    return checks
 
 
 def selected_values(values, allowed, option):

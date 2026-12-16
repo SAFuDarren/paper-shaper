@@ -236,9 +236,8 @@ def readiness_summary(paths):
     if "readiness_checklist" not in paths:
         return {}
     data = load(paths["readiness_checklist"])
-    raw = paths["manuscript"].read_bytes()
     return {"readiness_summary": planning_records.readiness_checklist(
-        data, hashlib.sha256(raw).hexdigest(), manuscript=raw.decode("utf-8-sig"))}
+        data, core.digest(paths["manuscript"]), manuscript=paths["manuscript"])}
 
 
 def delivery_refs(node):

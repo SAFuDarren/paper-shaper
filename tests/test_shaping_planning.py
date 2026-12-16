@@ -154,6 +154,8 @@ class ShapingPlanningTest(unittest.TestCase):
                 with self.subTest(case=case["id"]):
                     plan, length = self.plan(directory, *cli_args(case))
                     self.assertEqual(plan["scope"], "stateless_shaping")
+                    self.assertEqual(set(plan["editorial_checks"]), {"focus", "story"})
+                    self.assertTrue(all(plan["editorial_checks"].values()))
                     self.assertEqual(plan["goal"], case["goal"])
                     self.assertEqual(plan["domains"], list(case["domains"]))
                     self.assertEqual(plan["contributions"], list(case["contributions"]))

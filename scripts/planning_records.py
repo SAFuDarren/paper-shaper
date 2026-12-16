@@ -815,6 +815,7 @@ def readiness_checklist(data, manuscript_sha256, *, manuscript=None):
     seen_categories = set()
     counts = {"yes": 0, "no": 0, "na": 0}
     open_ids, located = [], []
+    lines = None
     for iid, row in items.items():
         label = "readiness_checklist/" + iid
         category = row.get("category")
@@ -825,8 +826,11 @@ def readiness_checklist(data, manuscript_sha256, *, manuscript=None):
         text(row, "question justification", label)
         anchor = row.get("anchor")
         if isinstance(anchor, dict):
-            require(isinstance(manuscript, str), label + ": a quote needs the delivered manuscript")
-            quoted_paragraph(manuscript.splitlines(), anchor.get("quote"))
+            if lines is None:
+                require(manuscript is not None, label + ": a quote needs the delivered manuscript")
+                source = manuscript if isinstance(manuscript, str) else manuscript.read_text(encoding="utf-8-sig")
+                lines = source.splitlines()
+            quoted_paragraph(lines, anchor.get("quote"))
             located.append(iid)
         elif answer in {"yes", "partial"}:
             require(core.nonempty(anchor), label + ": yes or partial requires a manuscript section anchor")

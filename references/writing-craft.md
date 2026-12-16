@@ -2,6 +2,8 @@
 
 本文件按 L0–L4 压缩阶梯组织**生成式规则**（“按此写法一次写对”）及四项统一操作流程（`xray`、`assembly`、`revision-passes`、`compression-failure`）。根模型见 [reader-model.md](reader-model.md)，检查状态与默认阈值见 [config/reader-checks.json](../config/reader-checks.json)。每条规则均注明推导约束（Derivation）、默认阈值（Default）、豁免情形（Exceptions）与对应检查 ID（Check）。
 
+规则索引按任务查找。`edit-*` 见[编辑与成稿](editorial-practice.md)，`rigor` 见[评估方法](evaluation-methods.md)，读者模型见[阅读层次](reader-model.md)，其余按 ID 查本页。
+
 ## L0 · 核心主张与可引用陈述
 
 <!-- principle: craft-l0 -->

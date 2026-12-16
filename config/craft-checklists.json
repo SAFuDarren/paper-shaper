@@ -1,9 +1,9 @@
 {
   "version": "1",
   "cap": 12,
-  "more_hint": "rules by ID: references/writing-craft.md, reader-model.md, evaluation-methods.md, editorial-practice.md",
+  "more_hint": "rule index: references/writing-craft.md",
   "stages": {
-    "R02": {"principles": ["rigor", "edit-focus", "edit-compare"], "conventions": []},
+    "R02": {"principles": ["rigor"], "conventions": []},
     "R03": {"principles": ["xray", "edit-venue"], "conventions": []},
     "R04": {"principles": ["rigor", "craft-l0", "decision-cards", "compression-failure", "edit-story"], "conventions": ["future_work", "limitations"]},
     "R05": {"principles": ["craft-carrier", "craft-l1", "craft-displays"], "conventions": ["figure1_teaser"]},

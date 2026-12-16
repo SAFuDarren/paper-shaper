@@ -277,7 +277,7 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
                severity_threshold="medium", files=None, conventions=None, craft_contract=None,
-               residual_reasons=None, theorem_support=None):
+               residual_reasons=None, theorem_support=None, include_ladder=False):
     """Run all applicable layer checks and produce a digest-bound self-check report.
 
     Template checks (#93) and radar families (#92) apply under craft_contract "2"; claim-integrity families
@@ -384,6 +384,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
     }
     if wording_rep and wording_rep.get("limitation_statements"):
         payload["limitation_statements"] = wording_rep["limitation_statements"]
+    if include_ladder and ladder_rep:
+        payload["reader_scan"] = {k: ladder_rep[k] for k in ("ladder", "checked_tex_files")}
     payload["report_sha256"] = core.packed(payload)
     return payload
 

@@ -82,6 +82,19 @@ class FirstDraft(unittest.TestCase):
         self.assertFalse((self.root / "workflow-state.json").exists())
         self.assertEqual(self.paper.read_text(encoding="utf-8"), PAPER)
 
+    def test_primary_anchor_cannot_hide_in_an_included_appendix(self):
+        brief = self.brief()
+        claim = brief["claims"][0]
+        claim["use"] = {"path": "result.tex", "quote": claim["statement"]}
+        (self.root / "result.tex").write_text(claim["statement"], encoding="utf-8")
+        for marker in ("", "\\appendix\n"):
+            content = PAPER.replace(claim["statement"], marker + r"\input{result}")
+            self.paper.write_text(content, encoding="utf-8")
+            result = self.check(brief, "--entry", self.paper.name)
+            self.assertEqual("primary_claim_in_main_text" in result["missing"], bool(marker))
+            if marker:
+                self.assertEqual(result["action"], "revise")
+
     def test_readback_pins_current_draft_and_checks_judgments(self):
         brief = self.brief()
         self.paper.write_text(PAPER, encoding="utf-8")
