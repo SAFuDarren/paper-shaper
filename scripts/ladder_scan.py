@@ -7,29 +7,19 @@ from pathlib import Path
 import re
 
 import manuscript_audit as ma
+from latex_text import (
+    ABBREV_RE, CITE_TOKEN_RE, CJK_RE, INLINE_MATH_RE, LABEL_TOKEN_RE, MATH_DISPLAY_RE,
+    REF_TOKEN_RE, SENTENCE_SPLIT_RE, WORD_RE, _split_sentences, _strip_latex_commands,
+    _word_and_cjk_counts, reader_text,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATH = ROOT / "config" / "reader-checks.json"
 
 ANCHOR_SENTINEL = "\x00PS_ANCHOR\x00"
-CJK_RE = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]")
-WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9'-]*")
-ABBREV_RE = re.compile(
-    r"\b(?:Fig|Figs|Tab|Tabs|Sec|Secs|Eq|Eqs|Ref|Refs|Prop|Thm|Lem|Def|App|No|Dr|Prof|vs|etc|cf|al|e\.g|i\.e)\.",
-    re.I,
-)
-SENTENCE_SPLIT_RE = re.compile(r"(?:[.!?]+(?:\s+|$)|[。！？]+)")
 SECTION_RE = re.compile(r"\\(section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\s*\{")
 APPENDIX_RE = re.compile(r"\\appendix\b")
-MATH_DISPLAY_RE = re.compile(
-    r"\\begin\{(equation|align|gather|multline|flalign|eqnarray)\*?\}.*?\\end\{\1\*?\}|\\\[.*?\\\]|\$\$.*?\$\$",
-    re.S,
-)
-INLINE_MATH_RE = re.compile(r"(?<!\\)\$[^$\n]+(?<!\\)\$|\\\(.*?\\\)", re.S)
 SI_NUM_RE = re.compile(r"\\(?:SI|num)\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}")
-REF_TOKEN_RE = re.compile(r"\\(?:eq|page|auto|C|c|sub)?ref\*?\s*\{([^{}]+)\}")
-CITE_TOKEN_RE = re.compile(r"\\(?:cite\w*|nocite)\*?(?:\s*\[[^\]]*\])*\s*\{([^{}]+)\}")
-LABEL_TOKEN_RE = re.compile(r"\\label\s*\{([^{}]+)\}")
 PLAIN_NUM_RE = re.compile(r"(?<![A-Za-z0-9_\\])-?\d+(?:\.\d+)?%?(?![A-Za-z0-9_])")
 CTX_NUM_PREFIX_RE = re.compile(
     r"(?:Section|Sec\.|Fig(?:ure)?\.?|Table|Tab\.|Eq(?:uation)?\.?|Theorem|Lemma|Proposition|Assumption|"
@@ -189,34 +179,6 @@ def parse_build_log_pages(root, build_log_path, files=None):
         return int(m.group(1))
     shipouts = [int(x) for x in LOG_PAGE_SHIPOUT_RE.findall(text)]
     return max(shipouts) if shipouts else None
-
-
-def _strip_latex_commands(text):
-    text = MATH_DISPLAY_RE.sub(" ", text)
-    text = INLINE_MATH_RE.sub(" ", text)
-    text = REF_TOKEN_RE.sub(" ", text)
-    text = CITE_TOKEN_RE.sub(" ", text)
-    text = LABEL_TOKEN_RE.sub(" ", text)
-    text = re.sub(r"\\(?:textbf|textit|emph|texttt|textrm|underline|textsc|paragraph)\s*\{([^{}]*)\}", r"\1", text)
-    text = re.sub(r"\\[A-Za-z@]+\*?(?:\[[^\]]*\])?", " ", text)
-    text = re.sub(r"[{}~]", " ", text)
-    return " ".join(text.split())
-
-
-def _word_and_cjk_counts(text):
-    cleaned = _strip_latex_commands(text)
-    cjk = len(CJK_RE.findall(cleaned))
-    words = len(WORD_RE.findall(cleaned))
-    return words, cjk, cleaned
-
-
-def _split_sentences(text):
-    cleaned = _strip_latex_commands(text)
-    if not cleaned:
-        return []
-    protected = ABBREV_RE.sub(lambda m: m.group(0).replace(".", "\x01"), cleaned)
-    parts = [p.replace("\x01", ".").strip() for p in SENTENCE_SPLIT_RE.split(protected) if p.strip()]
-    return parts
 
 
 def _extract_env_blocks(source, env_names):
@@ -422,7 +384,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
 
         if title_rec is None:
             for _, content, rel_line in ma.latex_arguments(source, {"title"}):
-                title_rec = {"path": path, "line": base_line + rel_line - 1, "text": _strip_latex_commands(content)}
+                title_rec = {"path": path, "line": base_line + rel_line - 1, "text": reader_text(content)}
                 break
 
         for blk in _extract_env_blocks(source, ("abstract",)):
@@ -430,7 +392,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                 abstract_rec = {
                     "path": path,
                     "line": base_line + blk["line"] - 1,
-                    "text": _strip_latex_commands(blk["body"]),
+                    "text": reader_text(blk["body"]),
                 }
 
         sec_matches = list(SECTION_RE.finditer(source))
@@ -445,7 +407,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                 sec_line = abs_line(sm.start())
                 slices.append(({
                     "level": sm.group(1),
-                    "title": _strip_latex_commands(title_text or ""),
+                    "title": reader_text(title_text or ""),
                     "path": path,
                     "line": sec_line,
                     "in_appendix": in_app(sec_line),
@@ -513,7 +475,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                     "section_index": sec_idx,
                     "in_appendix": in_app(tline),
                     "page": aux_labels.get(lbl, {}).get("page") if lbl else None,
-                    "text": _strip_latex_commands(blk["body"])[:400],
+                    "text": reader_text(blk["body"])[:400],
                 })
 
             # Floats (figures and tables)
@@ -548,8 +510,8 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                     "section_index": sec_idx,
                     "in_appendix": f_in_app,
                     "page": aux_labels.get(main_lbl, {}).get("page") if main_lbl else None,
-                    "caption": _strip_latex_commands(caption_raw) if caption_raw else None,
-                    "caption_first_sentence": caption_sents[0] if caption_sents else None,
+                    "caption": reader_text(caption_raw) if caption_raw else None,
+                    "caption_first_sentence": reader_text(caption_raw, lead=True) if caption_raw else None,
                     "caption_sentences": len(caption_sents),
                     "graphics_count": graphics_count,
                     "table_rows": rows,
@@ -588,7 +550,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
         if sec["index"] <= 1 and not contributions and re.search(r"intro|overview|引言|绪论", sec["title"], re.I):
             for piece in sec["pieces"]:
                 for lb in _extract_env_blocks(piece["text"], ("itemize", "enumerate")):
-                    items = [_strip_latex_commands(it) for it in re.split(r"\\item\b", lb["body"])[1:]]
+                    items = [reader_text(it) for it in re.split(r"\\item\b", lb["body"])[1:]]
                     if items:
                         contributions.extend(
                             {"path": piece["path"], "line": piece["start_line"] + lb["line"] - 1, "text": it[:240]}
@@ -602,7 +564,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                 "path": sec["path"],
                 "line": sec["line"],
                 "title": sec["title"],
-                "text": _strip_latex_commands(full_body)[:600],
+                "text": reader_text(full_body)[:600],
             }
 
     # Pass 2: Section & paragraph load metrics
@@ -732,7 +694,7 @@ def scan(root, tex_paths, *, aux_path=None, build_log_path=None, notation_ledger
                 est_lines = (pw / words_per_line) + (pc / cjk_per_line)
                 sents = _split_sentences(ptext)
                 if sents and not is_app:
-                    lead_sentences.append({"section": sec["title"], "path": ppath, "line": pline, "text": sents[0]})
+                    lead_sentences.append({"section": sec["title"], "path": ppath, "line": pline, "text": reader_text(ptext, lead=True)})
 
                 lead_raw = re.sub(r"^(?:\s|\\label\{[^}]*\})+", "", ptext)
                 if not is_app and RESULT_REF_LEAD_RE.search(lead_raw):

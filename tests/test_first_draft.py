@@ -82,6 +82,17 @@ class FirstDraft(unittest.TestCase):
         self.assertFalse((self.root / "workflow-state.json").exists())
         self.assertEqual(self.paper.read_text(encoding="utf-8"), PAPER)
 
+    def test_reader_keeps_math_in_claims_and_leads(self):
+        brief = self.brief()
+        text = PAPER.replace("a fixed distribution.", r"a fixed distribution $P_{0}$.", 1)
+        text = text.replace(r"\end{theorem}", r"\[E_n \leq 1/n.\]" + "\n" + r"\end{theorem}")
+        text = text.replace("finite window", r"finite window \(b=2.5\)")
+        self.paper.write_text(text, encoding="utf-8")
+        reader = self.check(brief, "--entry", self.paper.name)["reader"]
+        self.assertIn("$P_{0}$", reader["abstract"])
+        self.assertIn(r"E_n \leq 1/n", reader["main_theorems"][0])
+        self.assertTrue(any(r"\(b=2.5\)" in text for text in reader["lead_sentences"]))
+
     def test_primary_anchor_cannot_hide_in_an_included_appendix(self):
         brief = self.brief()
         claim = brief["claims"][0]
