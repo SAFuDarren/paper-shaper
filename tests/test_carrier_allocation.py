@@ -37,12 +37,12 @@ class CarrierAllocationEntryPointsTest(unittest.TestCase):
             self.assertEqual([p["id"] for p in packet["principles"]],
                              ["figures", "results", "craft-carrier", "craft-displays", "craft-counter-rules"])
             checklist = packet["carrier_checklist"]
-            self.assertEqual(len(checklist), 6)
+            self.assertEqual(len(checklist), 7)
             for item in checklist:
                 self.assertLessEqual(len(item), cc.MAX_LINE)
                 self.assertFalse(item.endswith("…"), item)
             joined = "\n".join(checklist)
-            for marker in ("连贯文字", "数据图", "示意图", "表格", "展示公式", "唯一主载体"):
+            for marker in ("连贯文字", "数据图", "示意图", "表格", "展示公式", "唯一主载体", "一票否决"):
                 self.assertIn(marker, joined)
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
