@@ -23,7 +23,7 @@
 ## 3. 图表与视觉叙事
 
 <!-- principle: figures -->
-每张主图或主表只承载一个明确论点，直接绑定它所支撑的核心主张及数据/代码来源；若删去后不削弱读者理解或证据链，移入附录或舍去。图注必须自洽（self-contained）：读者不回查正文即可读懂坐标轴、单位、误差棒含义、比较对象与核心结论。视觉工艺、尺寸角色、字号缩放与总览表细则见 `writing-craft.md`（`craft-displays`）。[Rougier et al., Ten Simple Rules for Better Figures](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1003833)
+每张主图或主表只承载一个明确论点，直接绑定它所支撑的核心主张及数据/代码来源；若删去后不削弱读者理解或证据链，移入附录或舍去。图注必须自洽（self-contained）：读者不回查正文即可读懂坐标轴、单位、误差棒含义、比较对象与核心结论。基于认知特性的文字、表格、数据图与示意图分配原则见 `writing-craft.md`（`craft-carrier`），视觉工艺、尺寸角色、字号缩放与总览表细则见 `writing-craft.md`（`craft-displays`）。[Rougier et al., Ten Simple Rules for Better Figures](https://journals.plos.org/ploscompbiol/article?id=10.1371/journal.pcbi.1003833)
 <!-- /principle -->
 
 ## 4. 符号与术语一致性

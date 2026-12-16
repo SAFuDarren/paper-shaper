@@ -24,12 +24,29 @@
    - Derivation: 防止图文错位与返工（Layered Access / Fidelity）。Default: R05 冻结 `figure_plan` 且展示项先于 R06/R07 产出核验。Exceptions: 纯综述/观点文章可无数值图表，改以结构对照表或主命题替代。Check: `check:l1.displays_before_prose`.
 3. **按主张角色分配注意力预算（Attention allocation by role）**：核心主张与承重证据占正文主体空间；反驳性检查在正文给结论、细节进附录；旁支结果占极少空间或移出正文。
    - Derivation: 读者注意力稀缺（Attention & Trust）。Default: 任意节篇幅不超过其注意力预算的 1.5×；旁支或防御性节占比不得高于核心节。Exceptions: 方法定义极其复杂的系统/实验论文可在方法节记录显式预算权重。Check: `check:l1.attention_budget`, `check:l1.section_share`.
-4. **写作前为每条证据选定唯一主载体（Planned carrier, no duplication）**：趋势、对比或边界用图（figure）；4 个及以上可比数值或需查表精确值用表（table）；因果、前提与至多 1 个关键数用正文（prose）。同一组数字不在两个载体中重复堆砌。
-   - Derivation: 降低外在认知负荷（Sweller；Momentary Load）。Default: 单段正文 ≤4 个数字；≥4 个可比数值入表；禁止正文复述表中全部数字。Exceptions: 正文可提炼 1 个代表比值/极值并直接指向表号。Check: `check:l1.carrier_assignment`, `check:l1.duplicate_carrier`, `check:l3.numbers_in_prose`.
-5. **展示公式与列表的载体分工（Math & list discipline）**：正文展示公式（display math）承载读者必须看到的定义、关系或定理陈述，长串机械推导移入附录；列表只承载并列条目，因果推导留在连贯散文中。
+4. **写作前按认知通道定唯一主载体（Planned carrier, no duplication）**：趋势与边界用图、多维对齐或≥4数用表、因果与前提用正文，不跨载体重复堆砌（完整认知分工见 `craft-carrier`）。
+   - Derivation: 降低外在认知负荷与冗余效应（Sweller；Momentary Load）。Default: 单段正文 ≤4 个数字；≥4 个可比数值或≥3×2 定性对比入表；禁止正文复述表中全部数字。Exceptions: 正文可提炼 1 个代表比值/极值并直接指向表号。Check: `check:l1.carrier_assignment`, `check:l1.duplicate_carrier`, `check:l3.numbers_in_prose`.
+5. **展示公式与列表的载体分工（Math & list discipline）**：正文展示公式放核心定义与定理、长推导去附录，列表只放并列条目、因果留在散文。
    - Derivation: 防止符号墙与碎片化（Momentary Load）。Default: 连续无正文展示公式 ≤3 个；单节列表词数占比 ≤40%；列表中避免因果连接链。Exceptions: 附录完整证明可放宽连续公式限制；算法伪代码环境不计入普通列表。Check: `check:l3.display_math_run`, `check:l3.list_share`, `check:l3.list_causal`.
 6. **把材料分配到四个抽屉（Drawers within the honesty boundary）**：显式决定每项结果进入 `main`、`appendix`、`reserve`（审稿回复储备）或 `next_paper`。维持结论有效性与可复现性所需的前提必须留在正文。
    - Derivation: 控制篇幅同时守住科学诚实（Fidelity / Attention & Trust）。Default: `placements` 逐项写明抽屉与理由；有效前提不得移出正文。Exceptions: 无豁免——核心有效性前提不可隐藏。Check: `check:l1.drawer_honesty`.
+<!-- /principle -->
+
+## Carrier Allocation · 基于认知特性的载体分配
+
+<!-- principle: craft-carrier -->
+1. **连贯文字承载串行因果与前提**：单路径因果链、前提边界、转折反驳、异常归因与≤3个关键数用正文，禁拆<4数水表、禁为2–3个数画图、禁把因果写成列表。
+   - Derivation: 1D 串行语言通道擅长逻辑限定，且≤3个对象不超工作记忆上限（Cowan, 2001；Momentary Load）。Default: 单段正文 ≤4 个数字；表格数字 <4 个触发水表告警；列表禁载因果链。Exceptions: 极短参数速查表在期刊规范要求下可豁免。Check: `check:l3.numbers_in_prose`, `check:counter.tiny_table`, `check:l3.list_causal`.
+2. **数据图承载2D并行模式与边界**：连续趋势、斜率拐点、分布形态、权衡前沿、相变边界与异常对比用数据图，稀疏单图合并多面板或退回文字与表。
+   - Derivation: 前注意视觉沿公共轴并行解码位置与形状，远快于从数字矩阵心算（Cleveland & McGill, 1984；Layered Access）。Default: 趋势与分布优先数据图；信息稀疏单图列为合并候选。Exceptions: 单调无拐点且仅 2–3 个数时直接一句正文说清。Check: `check:l1.carrier_assignment`, `check:display.sparse_single_panel`.
+3. **示意图只画非线性全局拓扑**：仅当机制存在分支、反馈环、并行交互、跨层映射或复杂证明依赖时画示意图建图式，简单线性流程（A→B→C）直接用文字不画框图。
+   - Derivation: 读者需先建 2D 全局图式挂靠复杂细节，但装饰性线性框图只增视觉噪声并稀释强锚点（Rayner, 1998；Attention & Trust）。Default: 示意图须携带文字难以线性表达的拓扑关系。Exceptions: 跨学科综述首图可在 R03 范例支持下给极简导航图。Check: `check:l1.carrier_assignment`, `check:counter.floats_per_page`.
+4. **表格充当多维对齐的外部内存**：≥4个可比数值、需精确查值、多对象×多维度定性对比（方法/假设/相关工作/记号矩阵）用表，正文表≤8×6、全量网格进附录。
+   - Derivation: 超过 3–4 组块后线性记忆过载，2D 行列网格支持按行查个体、按列比维度（Cowan, 2001；Momentary Load）。Default: ≥4 个可比数值或≥3×2 多维对比入表；正文表 ≤8 行 × 6 列。Exceptions: 综述对比表或期刊规定表格格式可在记录中豁免规模上限。Check: `check:l1.carrier_assignment`, `check:display.table_size`, `check:l3.numbers_in_prose`.
+5. **展示公式与定理块隔离高密度符号**：核心定义、精确形式关系与可引用主定理用独立展示块并配白话直觉与证明要点，长串机械推导移入附录。
+   - Derivation: 视觉块便于速览定位与精确回查，配合直觉可防符号墙（Layered Access / Momentary Load）。Default: 正文连续无解释展示公式 ≤3 个；主定理紧随直觉解释。Exceptions: 附录完整证明块可放宽连续公式限制。Check: `check:l3.display_math_run`, `check:human.theorem_intuition`.
+6. **严守唯一主载体、强锚点与就地自洽**：图表呈模式或对齐、正文只补因果与边界不复述数字，强视觉锚点留给主主张，直接标注与自洽图注消除注意分裂。
+   - Derivation: 消除冗余效应与注意分裂效应，保护审稿人速览窗口的稀缺注意力（Sweller；Rayner, 1998；Fidelity / Attention & Trust）。Default: 禁止正文复述表中 ≥4 个数字；图表优先直接标注、图注首句直陈结论。Exceptions: 超过 6 条曲线导致直接标注重叠时可保留紧凑图例。Check: `check:l1.duplicate_carrier`, `check:display.visual_style_and_labels`, `check:l2.informative_caption_lead`.
 <!-- /principle -->
 
 ## L2 · 速览层（Skim Layer）

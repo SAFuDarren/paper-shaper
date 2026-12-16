@@ -65,6 +65,21 @@ class GenerationTest(unittest.TestCase):
         self.assertEqual(set(report["pass_checklists"]), {"skeleton", "displays", "paragraphs", "sentences"})
         self.assertTrue(any("必需" in line for line in report["pass_checklists"]["skeleton"]["items"]))
 
+    def test_carrier_principles_keep_figure_table_prose_and_schematic_intact(self):
+        blocks = cc.principles()
+        carrier_lines = cc.rule_lines("craft-carrier", blocks)
+        self.assertEqual(len(carrier_lines), 6)
+        for item in carrier_lines:
+            self.assertLessEqual(len(item), cc.MAX_LINE, item)
+            self.assertFalse(item.endswith("…"), item)
+        joined = "\n".join(carrier_lines)
+        for marker in ("连贯文字", "数据图", "示意图", "表格", "展示公式", "唯一主载体"):
+            self.assertIn(marker, joined)
+        l1_carrier = next(line for line in cc.rule_lines("craft-l1", blocks) if "主载体" in line)
+        for token in ("用图", "用表", "用正文"):
+            self.assertIn(token, l1_carrier)
+        self.assertFalse(l1_carrier.endswith("…"), l1_carrier)
+
 
 class PacketChecklistTest(WorkflowFixtures, unittest.TestCase):
     def setUp(self):
