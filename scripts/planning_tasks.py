@@ -196,6 +196,9 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact)
     if checks:
         result["editorial_checks"] = checks
+    if task == "writing":
+        result["next"] = ("For a writing request, draft the requested text now. Check the goal, length, "
+                          "language, protected terms and evidence. Deliver prose first. Templates are defaults.")
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
         if section:

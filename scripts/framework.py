@@ -151,7 +151,9 @@ def main():
             elif args.command == "first-draft":
                 result = first_draft.run(work, args.source, load(args.spec) if args.spec else None, args.entry,
                                          load(args.conventions) if args.conventions else None,
-                                         load(args.readback) if args.readback else None)
+                                         load(args.readback) if args.readback else None, goal=args.goal)
+                if args.compact:
+                    result = first_draft.compact(result)
             elif args.command == "revise-draft":
                 terms_data = load(args.terms) if args.terms else None
                 passes_spec = load(args.passes) if args.passes else None

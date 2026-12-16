@@ -192,6 +192,58 @@ class FirstDraft(unittest.TestCase):
         self.assertEqual(result["action"], "revise")
         self.assertEqual(result["recheck_dependencies"], {"second": ["bound"], "third": ["second"]})
 
+    def test_requested_draft_preserves_goal_limits_and_evidence_in_compact_mode(self):
+        goal = "Write in English. Retain the fixed-distribution condition."
+        starter = self.cli("--source", self.notes.name, "--goal", goal, "--compact")
+        brief = self.brief()
+        brief["goal"] = starter["template"]["goal"]
+        self.assertEqual(brief["goal"], goal)
+        brief["abstract_checks"] = {"max_words": 7, "require": ["fixed distribution"], "forbid": ["universal"]}
+        self.assertEqual(self.check(brief, "--compact")["goal"], goal)
+        self.check(brief, "--goal", "different", code=2)
+        self.paper.write_text(PAPER, encoding="utf-8")
+        args = ["--entry", self.paper.name]
+        full = self.check(brief, *args)
+        short = self.check(brief, *args, "--compact")
+        for key in ("reader", "risks", "missing", "corrections", "abstract_result", "readback_template"):
+            self.assertEqual(full[key], short[key])
+        self.assertEqual(short["abstract_result"]["words"], 7)
+        self.assertNotIn("passages", short["order"][0])
+        self.assertIn("passages", full["order"][0])
+        record = short["readback_template"]
+        record["readings"]["skim_path"].update(problem="Calibration", claim="Bounded", evidence="Theorem",
+                                               quoted_passages=["fixed distribution"], matches_l0=True)
+        record["judgments"][0].update(support="supported", reason="The theorem states the condition")
+        path = self.root / "read.json"
+        args.extend(["--readback", path, "--compact"])
+        for met, exit_code, action in ((None, 2, None), (False, 0, "revise"), (True, 0, "deliver_preview")):
+            record["goal_check"].update(met=met, basis="English body. Condition quoted in abstract.")
+            path.write_text(json.dumps(record), encoding="utf-8")
+            result = self.check(brief, *args, code=exit_code)
+            self.assertEqual(result.get("action"), action)
+        self.assertNotIn("reader", result)
+        self.assertFalse(result["approved"])
+        brief["goal"] = "Write in French."
+        self.assertIn("stale", self.check(brief, *args, code=2)["error"])
+
+    def test_abstract_requirements_override_positive_self_review(self):
+        brief = self.brief()
+        self.paper.write_text(PAPER, encoding="utf-8")
+        args = ["--entry", self.paper.name, "--compact"]
+        for bad in ({"max_words": True}, {"max_words": 0}, {"max_character": 3}, {"require": "text"}):
+            self.check({**brief, "abstract_checks": bad}, code=2)
+        brief["abstract_checks"] = {"max_words": 6, "max_chars": 12, "require": ["missing"], "forbid": ["fixed"]}
+        report = self.check(brief, *args)
+        self.assertEqual(report["action"], "revise")
+        self.assertEqual(len(report["abstract_result"]["failures"]), 4)
+        record = report["readback_template"]
+        record["readings"]["skim_path"].update(problem="Error", claim="Bounded", evidence="Theorem",
+                                               quoted_passages=["fixed distribution"], matches_l0=True)
+        record["judgments"][0].update(support="supported", reason="Synthetic evidence")
+        path = self.root / "read.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(self.check(brief, *args, "--readback", path)["action"], "revise")
+
     def test_no_bypass(self):
         brief = self.brief()
         self.cli("--entry", "preview.tex", code=2)

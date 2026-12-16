@@ -4,6 +4,7 @@ from pathlib import Path
 
 import claim_integrity
 import editorial
+import edit_scope
 import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
@@ -33,18 +34,18 @@ def starter(files, paths):
     }
 
 
-def passages(files, sources, refs):
+def passages(files, sources, refs, line_cache):
     require(isinstance(refs, list) and refs, "each result needs a source passage")
     result = []
     for ref in refs:
         require(isinstance(ref, dict) and ref.get("path") in sources, "use a pinned evidence path")
         path = ref["path"]
-        target = files.path(path)
-        if target.suffix.lower() in project_readers.STRUCTURED_EXTS:
-            lines = project_readers.read_lines(target)
-        else:
-            lines = files.read(path).splitlines()
-        text = ma.passage(lines, ref)
+        if path not in line_cache:
+            target = files.path(path)
+            line_cache[path] = (project_readers.read_lines(target)
+                                if target.suffix.lower() in project_readers.STRUCTURED_EXTS
+                                else files.read(path).splitlines())
+        text = ma.passage(line_cache[path], ref)
         require(text.strip(), "empty source passage")
         result.append({"path": path, "start": ref["start"], "end": ref["end"], "text": text})
     return result
@@ -63,7 +64,7 @@ def outline(files, spec):
         sources.add(pin["path"])
     claims = keyed(spec["claims"], "draft claims")
     require(spec["primary"] in claims, "select a primary claim")
-    order, seen = [], set()
+    order, seen, line_cache = [], set(), {}
     for key, row in claims.items():
         records.text(row, "kind statement scope warrant challenge", key)
         require(row["kind"] in planning_tasks.CONTRIBUTIONS, key + ": unknown contribution kind")
@@ -71,7 +72,7 @@ def outline(files, spec):
         require(isinstance(deps, list) and set(deps) <= seen, key + ": introduce dependencies first")
         step = {"id": key, "kind": row["kind"], "lead": row["statement"], "scope": row["scope"],
                 "depends_on": deps, "warrant": row["warrant"], "challenge": row["challenge"],
-                "passages": passages(files, sources, row["evidence"])}
+                "passages": passages(files, sources, row["evidence"], line_cache)}
         if row.get("comparison") is not None:
             step["comparison"] = claim_integrity.protocol(row["comparison"])
         if row.get("selection") is not None:
@@ -146,6 +147,41 @@ def check_preview(root, files, entry, claims, primary, values):
                     "Never infer approval or semantic support from these checks."}
 
 
+def compact(result):
+    """Trim only the repeated material. All checks and the review digest use the full inputs."""
+    out = {**result, "compact": True}
+    if "locations" in out:
+        out["order"] = [{k: v for k, v in step.items() if k not in {"passages", "warrant", "challenge"}}
+                        for step in result["order"]]
+        out["locations"] = {key: {k: v for k, v in ref.items() if k in {"path", "start", "end"}}
+                            for key, ref in result["locations"].items()}
+        if result["action"] == "deliver_preview":
+            for key in ("reader", "editorial_checks"):
+                out.pop(key, None)
+    return out
+
+
+def abstract_checks(limits, text=None):
+    """Optional checks on extracted text. Word counting uses whitespace-delimited tokens."""
+    require(isinstance(limits, dict) and not set(limits) - {"max_words", "max_chars", "require", "forbid"},
+            "invalid abstract_checks fields")
+    for key in ("require", "forbid"):
+        values = limits.get(key, [])
+        require(isinstance(values, list) and all(core.nonempty(s) for s in values), key + " needs literal strings")
+    for key in ("max_words", "max_chars"):
+        if key in limits:
+            require(type(limits[key]) is int and limits[key] > 0, key + " must be a positive integer")
+    if text is None:
+        return
+    failures = edit_scope.literals(text, limits.get("require", []), limits.get("forbid", []))
+    counts = {"words": len(text.split()), "chars": len(text)}
+    for unit, count in counts.items():
+        key = "max_" + unit
+        if key in limits and count > limits[key]:
+            failures.append({key: limits[key], "actual": count})
+    return {**counts, "failures": failures}
+
+
 def readback(result, digest, claims, record):
     """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
     if record is None:
@@ -155,9 +191,18 @@ def readback(result, digest, claims, record):
                                        "quoted_passages": [], "matches_l0": None}},
             "judgments": [{"id": key, "support": None, "reason": None} for key in claims],
         }
+        if "goal" in result:
+            result["readback_template"]["goal_check"] = {"met": None, "basis": None}
         return result
     require(isinstance(record, dict) and record.get("review_sha256") == digest,
             "stale review, repeat the readback on the current draft and brief")
+    if "goal" in result:
+        check = record.get("goal_check")
+        require(isinstance(check, dict) and type(check.get("met")) is bool and core.nonempty(check.get("basis")),
+                "goal_check needs met and a concrete basis for the requested deliverable")
+        result["goal_check"] = check
+        if not check["met"]:
+            result.update(action="revise", next="Reconcile the draft with the original request and repeat the reading.")
     mismatches = selfcheck.retelling_findings(record)
     reading = record["readings"].get("skim_path")
     require(reading, "retell the skim path before delivery")
@@ -188,7 +233,7 @@ def readback(result, digest, claims, record):
     return result
 
 
-def run(root, sources, spec, entry, conventions=None, review=None):
+def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None):
     require(root.is_dir(), "select an existing project root")
     require(not (root / "workflow-state.json").exists(), "use status to continue this managed workflow")
     require(entry or review is None, "--readback requires --entry")
@@ -198,13 +243,24 @@ def run(root, sources, spec, entry, conventions=None, review=None):
     result = {"mode": "first_draft_preview", "approved": False, "guide": "references/first-draft.md"}
     if spec is None:
         require(not entry, "--entry requires --spec")
-        return {**result, "action": "prepare", "template": starter(files, sources),
+        template = starter(files, sources)
+        if goal is not None:
+            require(core.nonempty(goal), "expected a nonempty goal")
+            template["goal"] = goal
+        return {**result, "action": "prepare", "template": template,
                 "kinds": planning_tasks.CONTRIBUTIONS, "levels": records.ASSESSMENT_LEVELS,
                 "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "prepare", (), compact=True),
-                "next": "Read the guide. Use the actual sources to fill the brief yourself. Run first-draft ROOT "
-                        "--spec BRIEF.json before composing the requested preview."}
+                "next": "Fill the brief from the sources. Keep the requested scope. Run first-draft ROOT "
+                        "--spec BRIEF.json --compact before composing the requested preview."}
     require(not sources, "use the brief's pinned sources without --source")
     claims, order = outline(files, spec)
+    if goal is not None or "goal" in spec:
+        require(core.nonempty(spec.get("goal")) and (goal is None or goal == spec["goal"]),
+                "goal missing or changed, update the brief before drafting")
+        result["goal"] = spec["goal"]
+    if "abstract_checks" in spec:
+        abstract_checks(spec["abstract_checks"])
+        result["abstract_checks"] = spec["abstract_checks"]
     primary = claims[spec["primary"]]
     kinds = list(dict.fromkeys([primary["kind"], *(row["kind"] for row in order)]))
     pending = {k: v for k, v in spec["assessment"].items() if v["status"] != "supported"}
@@ -215,6 +271,11 @@ def run(root, sources, spec, entry, conventions=None, review=None):
                 "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
     if entry:
         result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions)))
+        if "abstract_checks" in spec:
+            checks = abstract_checks(spec["abstract_checks"], result["reader"]["abstract"] or "")
+            result["abstract_result"] = checks
+            if checks["failures"]:
+                result.update(action="revise", next="Repair the abstract within the stated limits and recheck.")
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
         return readback(result, digest, claims, review)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
@@ -222,5 +283,5 @@ def run(root, sources, spec, entry, conventions=None, review=None):
             "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True),
             "conventions": venue_conventions.packet_view(conventions),
             "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
-                    "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex "
+                    "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex --compact "
                     "and repair it before delivery. Keep any unverified novelty and venue promise out."}

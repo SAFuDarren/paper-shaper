@@ -36,6 +36,7 @@ class EditorialRouting(unittest.TestCase):
                 self.assertTrue(all(p["text"] for p in plan["templates"]))
                 self.assertNotIn("selection", plan["editorial_checks"])
         abstract = self.write("abstract", "theory")
+        self.assertIn("draft the requested text", abstract["next"])
         self.assertEqual([p["id"] for p in abstract["principles"]], ["frontmatter", "theory"])
         self.assertEqual(set(abstract["editorial_checks"]), {"abstract"})
         self.assertIn("局部", self.write("proof", "theory")["editorial_checks"]["proof"])

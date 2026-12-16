@@ -26,7 +26,7 @@ PaperShaper 是一个面向跨学科研究者的 Agent Skill 与零依赖 Python
 
 ## 一次请求完成初稿
 
-可以直接说“根据这批成果写一版完整初稿，自己检查并修好再给我”。Agent 按[初稿流程](references/first-draft.md)核对来源、评估五项成稿条件、组织结果并写出独立预览，复读后自行返修。程序检查记录与 LaTeX。默认仍只规划，已有流程保留原作者决策点。
+可以直接说“根据这批成果写一版完整初稿，自己检查并修好再给我”。Agent 按[初稿流程](references/first-draft.md)核对来源、评估五项成稿条件、组织结果并写出独立预览，复读后自行返修。写作要求随初稿保留到复读，程序可核对摘要字数和指定用语。`first-draft --compact` 省去复核时重复的证据长段。默认仍只规划，已有流程保留原作者决策点。
 
 只改某一节时，Agent 先选任务、章节和贡献类型。例如“帮我把这个界写进摘要”可用 `plan-task --task writing --section abstract --contribution theory --goal "说明界的条件" --compact`，只取摘要模板和相关判据。需要例外与依据时，在相同范围内去掉 `--compact`。审稿时 `audit --existing --review` 也支持 `--section`，专项意见聚焦该节，程序仍检查全稿以核对跨节引用。
 

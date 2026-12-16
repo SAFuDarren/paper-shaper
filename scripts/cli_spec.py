@@ -61,6 +61,8 @@ def parser():
         if name in {"packet", "request"}:
             s.add_argument("--max-chars", type=int, default=None)
         if name == "first-draft":
+            s.add_argument("--goal", help="carry the requested deliverable and constraints into the brief")
+            s.add_argument("--compact", action="store_true", help="omit repeated passages after drafting")
             s.add_argument("--source", action="append", default=[], help="pin a root-relative evidence file for a new brief")
             s.add_argument("--spec", type=Path, help="completed author-requested preview brief")
             s.add_argument("--entry", help="check the written root-relative LaTeX preview against the brief")

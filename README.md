@@ -26,7 +26,7 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 
 ## A complete first draft in one request
 
-Ask the agent to draft from the supplied results, check the claims and return an independent preview file. The [first-draft guide](references/first-draft.md) connects source passages, five assessments, a results sequence, prose and a final readback. The agent writes and revises. The local controller validates the records and checks LaTeX. Planning remains the default, and existing author checkpoints are unchanged.
+Ask the agent to draft from the supplied results, check the claims and return an independent preview file. The [first-draft guide](references/first-draft.md) connects source passages, five assessments, a results sequence, prose and a final readback. The agent writes and revises. The local controller checks LaTeX, carries the requested scope into the final reading and can flag abstract length or wording violations. `first-draft --compact` leaves repeated passages out of subsequent checks. Planning remains the default, and existing author checkpoints are unchanged.
 
 For a single section, the agent chooses the task, section and contribution type before requesting details. For instance, `plan-task --task writing --section abstract --contribution theory --goal "State the bound" --compact` returns just the abstract template and relevant checks. Use the same scope without `--compact` for the full rules. On `audit --existing --review`, `--section` focuses the review brief. The scans still follow cross-references throughout the manuscript.
 
