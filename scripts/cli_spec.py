@@ -142,6 +142,7 @@ def parser():
             s.add_argument("--render", action="store_true", help="include the author review Markdown in the response")
         if name == "template":
             s.add_argument("--role", choices=artifact_templates.ROLES, required=True)
+            s.add_argument("--requests", help="rebuttal: root-relative text with complete editor and reviewer requests")
             s.add_argument("--before", help="rebuttal_existing: source-relative original LaTeX draft")
             s.add_argument("--after", help="rebuttal_existing: source-relative revised LaTeX draft")
             s.add_argument("--out", help="create a new WORK-relative JSON file")

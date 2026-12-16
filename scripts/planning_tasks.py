@@ -185,6 +185,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
             "draft": "Draft each response against the actual reviewer comment and evidence.",
             "verify": "When asked to check what changed, run audit-rebuttal. For existing drafts, generate the "
                       "spec with template SOURCE_ROOT --role rebuttal_existing --before OLD --after NEW.",
+            "coverage": "Add --requests REVIEW.txt for the original editor and reviewer text. Split compound points, "
+                        "map every request_id and inspect missing or unassigned lines. Mapping does not prove resolution.",
             "judge": "Read the pinned changes and results returned by the audit and judge what they support. "
                      "Surface missing evidence and pending author decisions.",
         }
