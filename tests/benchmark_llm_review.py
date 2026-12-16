@@ -110,6 +110,7 @@ def review_json(text):
 def score_findings(rows, expected):
     """Match concrete findings to the planted rubric and retain extras for reviewer adjudication."""
     observed = set()
+    pending = []
     unmatched = []
     if not isinstance(rows, list):
         rows = []
@@ -126,9 +127,13 @@ def score_findings(rows, expected):
                       and (defect.quote in quote or (len(quote) >= 8 and quote in defect.quote))]
         if len(candidates) == 1:
             observed.add(candidates[0])
+            pending.append({"location": candidates[0], "finding": row})
         else:
             unmatched.append(row)
+    # Preserve the historical location-only aliases for downstream comparisons.
     return {"hits": sorted(observed), "misses": sorted(expected - observed),
+            "location_hits": sorted(observed), "location_misses": sorted(expected - observed),
+            "diagnosis_hits": None, "pending_diagnoses": pending,
             "out_of_rubric_findings": unmatched}
 
 
@@ -153,7 +158,7 @@ def run_multifile(reviewer):
                              '{"findings": [' + FINDING_SHAPE + "]}. Propose no edits in this review.")
             guide = None
             if arm == "guided":
-                code, guide = _run_cli("plan-task", "--task", "writing", "--goal",
+                code, guide = _run_cli("plan-task", "--task", "review", "--goal",
                                        "Review the scope and results of this synthetic manuscript",
                                        "--contribution", "empirical")
                 if code != 0:

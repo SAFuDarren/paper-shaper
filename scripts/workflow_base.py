@@ -235,8 +235,10 @@ def author_focus(state, work):
 def readiness_summary(paths):
     if "readiness_checklist" not in paths:
         return {}
+    data = load(paths["readiness_checklist"])
+    raw = paths["manuscript"].read_bytes()
     return {"readiness_summary": planning_records.readiness_checklist(
-        load(paths["readiness_checklist"]), core.digest(paths["manuscript"]))}
+        data, hashlib.sha256(raw).hexdigest(), manuscript=raw.decode("utf-8-sig"))}
 
 
 def delivery_refs(node):

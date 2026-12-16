@@ -220,13 +220,39 @@ def _locations(refs, allowed, label):
                 label + ": evidence location is absent from the research map; cite a mapped source")
 
 
+COMPARISON_AXES = ("task", "access", "metric", "resources", "tuning")
+
+
+def protocol(record):
+    """Compare recorded conditions, never the validity of a scientific inference."""
+    require(isinstance(record, dict) and record.get("claim") in ("matched", "scoped"),
+            "protocol needs a matched or scoped claim")
+    axes = record.get("axes")
+    require(isinstance(axes, dict) and all(core.nonempty(k) for k in axes), "protocol needs named axes")
+    different, unknown = [], []
+    for name in dict.fromkeys((*COMPARISON_AXES, *axes)):
+        pair = axes.get(name, [None, None])
+        require(isinstance(pair, list) and len(pair) == 2 and all(x is None or core.nonempty(x) for x in pair),
+                name + ": expected two comparable strings or nulls")
+        if any(x is None or x.strip().casefold() in {"unknown", "unspecified", "?", "n/a", "待核"} for x in pair):
+            unknown.append(name)
+        elif pair[0].strip() != pair[1].strip():
+            different.append(name)
+    if record["claim"] == "matched":
+        require(not different and not unknown,
+                "cannot assert matched conditions, different or unknown: " + ", ".join(different + unknown))
+    else:
+        _text(record, "limit", "scoped comparison")
+    return {"status": "different" if different else "unknown" if unknown else "aligned_as_recorded",
+            "different": different, "unknown": unknown, "claim": record["claim"], "limit": record.get("limit")}
+
+
 def components(plan, claims, craft_contract=None):
     """Validate optional strengthening_plan.components; under craft_contract 2 each needs isolation."""
     rows = plan.get("components")
     if rows is None or rows == []:
         return
     cfg = config()
-    sources = [src for claim in claims.values() for src in claim.get("sources", [])]
     for cid, row in keyed(rows, "strengthening components").items():
         label = "strengthening_plan/components/" + cid
         _text(row, "component", label)
@@ -244,8 +270,12 @@ def components(plan, claims, craft_contract=None):
         if isolation["kind"] == "reason":
             _text(isolation, "reason", label + "/isolation")
         else:
+            sources = [src for key in ids for src in claims[key].get("sources", [])]
             _locations(isolation.get("evidence"), sources, label + "/isolation")
-            _text(isolation, "baseline_tuning", label + "/isolation (state the equal tuning budget for baselines)")
+            if "protocol" in isolation:
+                protocol(isolation["protocol"])
+            else:
+                _text(isolation, "baseline_tuning", label + "/isolation (legacy description only)")
 
 
 def theorem_support(rows, claims, label):
