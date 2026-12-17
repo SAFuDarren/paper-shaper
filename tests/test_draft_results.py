@@ -56,6 +56,9 @@ class DraftResults(unittest.TestCase):
             (END, "discussion", "The error dropped to 0.012 on a held-out test."),
             (END, "discussion", r"We observed an accuracy of 97.5\% in the follow-up."),
             (END, "discussion", "In additional trials, the ordering of the two estimators reversed."),
+            (END, "discussion", "Our experiments show that the effect changes sign."),
+            (END, "discussion", "A follow-up experiment showed the opposite effect."),
+            (END, "discussion", "在另一批样本中，我们发现两组的排序相反。"),
             (END, "discussion", "在额外240个样本上，我们将误差降低了37" + r"\%" + "。"),
             (ABSTRACT, "abstract", r"The model achieved 97.5\% accuracy on a new cohort."),
         ):
@@ -64,7 +67,7 @@ class DraftResults(unittest.TestCase):
                 outcome = self.scan(text)
                 candidate, = outcome["quantitative_results"]["candidates"]
                 self.assertEqual(candidate["section"], region)
-                self.assertEqual(candidate["kind"], "qualitative" if "reversed" in sentence else "quantitative")
+                self.assertEqual(candidate["kind"], "qualitative" if not any(char.isdigit() for char in sentence) else "quantitative")
                 self.assertEqual(candidate["path"], "preview.tex")
                 self.assertEqual(candidate["line"], text.splitlines().index(sentence) + 1)
                 self.assertEqual(outcome["action"], "revise")
@@ -86,6 +89,9 @@ class DraftResults(unittest.TestCase):
             "The synthetic trials fixed the input count at 240 cases.",
             "An accuracy check used 240 validation cases.",
             "If the ordering reverses in future tests, the expected gains would be conditional.",
+            "The sample size was chosen to minimize the risk of error.",
+            "A risk of measurement error exists in all experiments.",
+            "In future experiments, we will test whether the ranking reverses.",
             "We measured the error across 20 runs.",
             "In a trial of 100 queries we measured the time needed for each request.",
             r"An earlier study achieved 37\% accuracy \cite{prior}.",
@@ -150,6 +156,21 @@ class DraftResults(unittest.TestCase):
         item_review = {"id": compatible["id"], "disposition": "restatement", "claim": "ranking",
                        "basis": "The second trial and reversal correspond to the same preceding result."}
         self.assertEqual(self.review(after, checks=[item_review])["action"], "deliver_preview")
+
+    def test_explicit_section_role_extends_review_beyond_standard_headings(self):
+        section = r"\section{What this means for deployment}"
+        paper = PAPER.replace(DISCUSSION, section)
+        text = paper.replace(END, "A follow-up experiment showed the opposite effect.\n" + END)
+        old = self.scan(text)
+        self.assertEqual(old["quantitative_results"]["candidates"], [])
+        self.brief["late_sections"] = [{"path": "preview.tex", "title": "What this means for deployment"}]
+        scoped = self.scan(text)
+        item, = scoped["quantitative_results"]["candidates"]
+        self.assertEqual(item["kind"], "qualitative")
+        self.assertEqual(self.review(scoped)["action"], "revise")
+        self.brief["late_sections"][0]["title"] = "A draft heading no longer present"
+        bad = self.fixture.check(self.brief, "--entry", "preview.tex", "--compact", code=2)
+        self.assertIn("current main-text section titles", bad["error"])
 
     def test_opposite_direction_with_same_numbers_cannot_be_cleared_as_a_restatement(self):
         orig = r"The error declined by 37\% in the controlled trial."

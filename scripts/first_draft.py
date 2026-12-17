@@ -302,7 +302,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
             if requirements["unverified"] or requirements["conflicts"]:
                 result.update(action="revise", next="Resolve the unverified or conflicting abstract requirements "
                               "in the brief before delivering the preview.")
-        candidates = draft_results.collect(root, entry, files, result["locations"], claims)
+        candidates = draft_results.collect(root, entry, files, result["locations"], claims,
+                                           late_sections=spec.get("late_sections", []))
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
         require(review is None or isinstance(review, dict) and review.get("review_sha256") == digest,
                 "stale review, repeat the readback on the current draft and brief")

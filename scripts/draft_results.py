@@ -14,9 +14,10 @@ LATE_SECTION = re.compile(r"\b(?:discussion|conclusions?|implications|concluding
                           r"|讨论|结论|启示|结语|结果解读", re.I)
 DECREASE = re.compile(r"\b(?:reduc\w*|decreas\w*|declin\w*|dropp\w*|drop|fall\w*|fell|lower\w*)\b"
                       r"|降(?:低|至|为|到)|减少|下降", re.I)
-INCREASE = re.compile(r"\b(?:increas\w*|rais\w*|ris\w*|rose|grew|higher)\b|提高|提升|增加|上升|升至", re.I)
+INCREASE = re.compile(r"\b(?:increas\w*|rais\w*|ris(?:e|es|en|ing)|rose|grew|higher)\b|提高|提升|增加|上升|升至", re.I)
 REVERSAL = re.compile(r"\b(?:revers\w*|flipp\w*|flip|switch\w* (?:the )?(?:sign|order|rank\w*)|"
-                      r"changed sign)\b|反转|翻转|逆转|由正转负|由负转正", re.I)
+                      r"chang(?:e[sd]?|ing) (?:the )?sign|(?:opposite|opposing) (?:effect|direction|ordering|rank\w*))\b"
+                      r"|反转|翻转|逆转|由正转负|由负转正|(?:排序|次序|次第|效应|趋势|方向)(?:完全)?相反", re.I)
 OUTCOME_OTHER = re.compile(r"\b(?:improv\w*|outperform\w*|achiev\w*|gain\w*|yield\w*|"
                            r"reach\w*|remain\w*)\b|超过|达到|改善|优于", re.I)
 OBSERVATION = re.compile(r"\b(?:observ\w*|found|measured|detect\w*|record\w*|confirm\w*|show(?:ed|s))\b"
@@ -37,13 +38,29 @@ VERB_VALUE = re.compile(r"\b(?:was|were|is|are|equal(?:led|s)?|measured at|stood
 CONTEXT = re.compile(r"\b(?:design target|threshold setting|hypothes\w*|expected|target\w*|would|may|could|"
                      r"planned|goal|analysis setting|simulat\w*\s+scenari\w*)\b|"
                      r"目标|假设|阈值设为|预计|计划|预期|可能", re.I)
+FUTURE_TEST = re.compile(r"\b(?:will|plan to|intend to|propose to|aim to|should)\s+(?:"
+                         r"test|evaluate|examine|determine|investigate|measure|study|assess|explore|verify)\b"
+                         r"|(?:将(?:来)?|计划|拟|有待)(?:在.{0,12}中)?(?:测试|检验|验证|考察|测量)", re.I)
 HYPOTHESIS = re.compile(r"^(?:we hypothesi[sz]e|we expect|if\b|suppose\b|assuming\b|"
                         r"假设|如果|若|我们(?:假设|预期))", re.I)
 
 
-def pieces(root, entry, files):
-    """Read ordered main-text fragments, retaining the parent section across literal inputs."""
-    in_document, in_abstract, section = False, False, ""
+def requested_sections(rows):
+    require(isinstance(rows, list), "late_sections needs a list of manuscript path and heading records")
+    chosen = set()
+    for row in rows:
+        require(isinstance(row, dict) and core.nonempty(row.get("path")) and core.nonempty(row.get("title")),
+                "late_sections needs a manuscript path and section title")
+        selector = (row["path"], " ".join(row["title"].split()))
+        require(selector not in chosen, "duplicate late_sections locator")
+        chosen.add(selector)
+    return chosen
+
+
+def pieces(root, entry, files, requested):
+    """Read main-text fragments in order, retaining section roles across literal inputs."""
+    in_document, in_abstract, section_roles = False, False, {}
+    matched = set()
     for chunk in ls.traverse_latex(root, [entry], files=files):
         if chunk["in_appendix_at_start"]:
             break
@@ -56,25 +73,33 @@ def pieces(root, entry, files):
             if m.start() < cursor:
                 continue
             if in_document:
-                yield fragment(chunk, source, cursor, m.start(), in_abstract, section)
+                yield fragment(chunk, source, cursor, m.start(), in_abstract, any(section_roles.values()))
             cursor = m.end()
             command = m.group()
             if "document" in command:
                 in_document = command.startswith(r"\begin")
                 if not in_document:
+                    require(requested <= matched, "late_sections must locate current main-text section titles")
                     return
             elif "abstract" in command:
                 in_abstract = command.startswith(r"\begin")
             else:
                 heading, cursor = ma.latex_group(source, cursor - 1, "}")
-                if command.startswith(r"\section"):
-                    section = lt.reader_text(heading or "")
+                level = 3 if command.startswith(r"\subsubsection") else 2 if command.startswith(r"\subsection") else 1
+                title = lt.reader_text(heading or "")
+                selector = (chunk["path"], title)
+                if selector in requested:
+                    require(selector not in matched, "late_sections pathname and title must locate one heading")
+                    matched.add(selector)
+                section_roles = {k: role for k, role in section_roles.items() if k < level}
+                section_roles[level] = selector in requested or bool(LATE_SECTION.search(title))
         if in_document:
-            yield fragment(chunk, source, cursor, len(source), in_abstract, section)
+            yield fragment(chunk, source, cursor, len(source), in_abstract, any(section_roles.values()))
+    require(requested <= matched, "late_sections must locate current main-text section titles")
 
 
-def fragment(chunk, source, start, end, in_abstract, section):
-    region = "abstract" if in_abstract else "discussion" if LATE_SECTION.search(section) else "body"
+def fragment(chunk, source, start, end, in_abstract, late_section):
+    region = "abstract" if in_abstract else "discussion" if late_section else "body"
     return region, chunk["path"], chunk["start_line"] + source.count("\n", 0, start), source[start:end]
 
 
@@ -160,10 +185,11 @@ def compatible_reporting(text, established, kind):
     return bool(english(text) & english(established) or cjk(text) & cjk(established))
 
 
-def collect(root, entry, files, locations, claims):
+def collect(root, entry, files, locations, claims, *, late_sections=()):
     """Record candidate locations and earlier body passages for each dated reading."""
     output, body, claim_body = [], {}, {}
-    for index, (region, path, first_line, snippet) in enumerate(pieces(root, entry, files)):
+    chosen = requested_sections(late_sections) if late_sections != () else set()
+    for index, (region, path, first_line, snippet) in enumerate(pieces(root, entry, files, chosen)):
         if region == "body":
             for key, loc in locations.items():
                 if key in claim_body or loc["path"] != path:
@@ -178,7 +204,7 @@ def collect(root, entry, files, locations, claims):
             kind = result_kind(text)
             if not kind:
                 continue
-            if HYPOTHESIS.search(text):
+            if HYPOTHESIS.search(text) or (FUTURE_TEST.search(text) and not OBSERVATION.search(text)):
                 continue
             cited = bool(ls.CITE_TOKEN_RE.search(raw))
             if cited and ATTRIBUTED.search(text) and not SELF.search(text):
