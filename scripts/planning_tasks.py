@@ -46,15 +46,22 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
-REVIEW_ARTICLE_REQUEST = re.compile(
-    r"\b(?:write|draft|compose|prepare)\s+(?:(?:an?|the|our|this)\s+)?(?:full\s+|complete\s+)?"
-    r"(?:(?:systematic|scoping|narrative|umbrella|rapid)\s+review\b|review\s+(?:article|paper|manuscript)\b)"
-    r"|(?:写|撰写|起草|撰稿)\s*(?:一(?:篇|份|版))?\s*(?:完整的?)?\s*"
-    r"(?:系统(?:性)?|范围|叙述性|文献)?综述(?:论文|文章|稿件)?(?!方法|技术|工具)"
-    r"|(?:这|该|本)篇(?:系统(?:性)?|范围|叙述性|文献)?综述(?!方法|技术|工具)[^。！？]{0,14}(?:怎么|如何|该|要)[^。！？]{0,6}(?:写|改|组织)"
-    r"|\bhow\s+(?:should|can|do)\s+(?:i|we)\s+(?:write|structure|revise)\s+(?:this|our)\s+"
-    r"(?:systematic review|scoping review|review article|review paper)\b", re.I
+REVIEW_ARTICLE_NAMES = r"(?:systematic|scoping|narrative|umbrella|rapid)\s+review|review\s+(?:article|paper|manuscript)"
+REVIEW_ARTICLE_ZH = (
+    r"(?:系统(?:性)?|范围|叙述性|文献)?综述"
+    r"(?!(?:检索|筛选|评估|评价|综合)?(?:方法|技术|算法|工具|基准|模型))(?:论文|文章|稿件)?"
 )
+REVIEW_ARTICLE_REQUEST = re.compile(
+    rf"\b(?:write|draft|compose|prepare|outline|structure|plan)\s+(?:(?:an?|the|my|our|this)\s+)?(?:full\s+|complete\s+)?"
+    rf"(?:(?:an?\s+)?outline\s+(?:of|for)\s+(?:(?:an?|the|my|our|this)\s+)?)?"
+    rf"(?:{REVIEW_ARTICLE_NAMES})\b(?!\s+(?:(?:search|screening|evaluation)\s+)?(?:methods?|tools?|algorithms?|benchmarks?)\b)"
+    rf"|(?:写|撰写|起草|撰稿)\s*(?:一(?:篇|份|版))?\s*(?:完整的?)?\s*{REVIEW_ARTICLE_ZH}"
+    rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
+    rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
+    rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
+    re.I,
+)
+REVIEW_OUTLINE_REQUEST = re.compile(r"大纲|提纲|纲要|框架|\b(?:outline|structure|plan)\b", re.I)
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
@@ -152,6 +159,7 @@ def reporting_topics(task, section, domains, goal):
             ("odd", r"(?ai:\b(?:agent|individual)[ -]based model(?:s|ling|ing)?\b)|主体模型|个体模型"),
             ("trace", r"(?ai:\bmechanistic ecolog(?:ical|y) model(?:s|ling|ing)?\b)|生态机理模型|机理生态模型"),
             ("prisma-supplement", r"(?ai:\bPRISMA\b|\b(?:systematic|scoping) review\b)|系统(?:性)?综述|范围综述"),
+            ("named-template", r"(?ai:\bstepFD\b)|社区(?:附录|补充材料|报告)模板"),
         )
         return tuple(topic for topic, cue in model_types if re.search(cue, goal))
     if task not in {"writing", "review", "diagnose", "strengthening"} or section not in {None, "methods"}:
@@ -173,6 +181,17 @@ def reporting_topics(task, section, domains, goal):
                 and re.search(r"(?ai:\bdeep learning\b)|深度学习", goal)):
             rules.append("bioimage-report")
     return tuple(dict.fromkeys(rules))
+
+
+def venue_topics(contributions, venue_types, goal):
+    """Choose additional evaluation questions from the stated contribution, target or task."""
+    topics = []
+    if "tool" in contributions or re.search(r"(?ai:\bNature Methods\b)|方法(?:论文|稿)|工具稿", goal):
+        topics.append("venue-methods")
+    if "flagship-letter" in venue_types or re.search(
+            r"(?ai:\bPRL\b|\bPhysical Review Letters\b)|旗舰短文|物理快报", goal):
+        topics.append("venue-letter")
+    return topics
 
 
 def selected_values(values, allowed, option):
@@ -246,13 +265,20 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if section:
         result["section"] = section
+    topics = (venue_topics(contributions, venue_types, goal) if task == "venue"
+              else reporting_topics(task, section, domains, goal))
     checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact,
-                              reporting=reporting_topics(task, section, domains, goal))
+                              reporting=topics)
     if checks:
         result["editorial_checks"] = checks
     if task == "writing":
-        result["next"] = ("For a writing request, draft the requested text now. Check the goal, length, "
-                          "language, protected terms and evidence. Deliver prose first. Templates are defaults.")
+        if section == "review-article" and REVIEW_OUTLINE_REQUEST.search(goal):
+            result["deliverable"] = "outline"
+            result["next"] = ("Return the requested review outline with scope, synthesis questions, evidence needs "
+                              "and any applicable checkpoints. Expand to manuscript prose only when requested.")
+        else:
+            result["next"] = ("For a writing request, draft the requested text now. Check the goal, length, "
+                              "language, protected terms and evidence. Deliver prose first. Templates are defaults.")
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
         if section:

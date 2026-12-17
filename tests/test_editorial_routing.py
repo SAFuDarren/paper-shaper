@@ -70,6 +70,48 @@ class EditorialRouting(unittest.TestCase):
         self.assertEqual([t["id"] for t in yes["templates"]], ["craft-template-synthesis"])
         self.assertNotIn("review-scope", no["editorial_checks"])
 
+    def test_review_outline_does_not_replace_explicit_scope_or_start_manuscript(self):
+        for goal in ("给系统综述定个大纲", "Outline a systematic review article",
+                     "Draft an outline for our review article"):
+            plan = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
+            self.assertEqual((plan["section"], plan["deliverable"]), ("review-article", "outline"))
+            self.assertIn("Expand to manuscript prose only when requested", plan["next"])
+        for goal in ("写一篇综述检索方法的原创论文", "Draft an article on systematic review search methods",
+                     "Write a systematic review search tool"):
+            control = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
+            self.assertNotIn("section", control)
+        scoped = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
+                                     "--goal", "给系统综述定个大纲", "--compact"))
+        self.assertEqual(scoped["section"], "supplement")
+
+    def test_venue_and_rebuttal_keep_scoped_decision_rules_in_compact_output(self):
+        methods = json.loads(self.cli("plan-task", "--task", "venue", "--goal",
+                                      "按 Nature Methods 评估方法论文够不够验证", "--compact"))
+        self.assertIn("资助开放要求", methods["editorial_checks"]["venue"])
+        self.assertIn("可控模拟与实际数据", methods["editorial_checks"]["venue-methods"])
+        self.assertNotIn("venue-letter", methods["editorial_checks"])
+        letter = json.loads(self.cli("plan-task", "--task", "venue", "--goal", "PRL 初筛",
+                                     "--compact"))
+        self.assertIn("解决关键问题", letter["editorial_checks"]["venue-letter"])
+        plain = json.loads(self.cli("plan-task", "--task", "venue", "--goal", "选刊建议", "--compact"))
+        self.assertEqual(set(plain["editorial_checks"]), {"venue"})
+        reply = json.loads(self.cli("plan-task", "--task", "rebuttal", "--goal", "回复审稿修改", "--compact"))
+        for marker in ("逐字保留原意见", "标记版和清洁版", "另附给编辑的说明"):
+            self.assertIn(marker, reply["editorial_checks"]["reply"])
+
+    def test_named_supplement_and_general_workflow_get_applicable_checks(self):
+        plan = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
+                                   "--goal", "用 stepFD 核补充材料", "--compact"))
+        self.assertIn("来源、版本", plan["editorial_checks"]["named-template"])
+        control = self.write("supplement", "empirical", "--compact")
+        self.assertNotIn("named-template", control["editorial_checks"])
+        benchmark = self.write("methods", "benchmark", "--domain", "cs-ai-systems", "--compact")
+        self.assertIn("划分、基准", benchmark["editorial_checks"]["selection"])
+        self.assertIn("试跑多步工作流", benchmark["editorial_checks"]["reuse"])
+        resources = self.write("methods", "empirical", "--domain", "bio-med", "--compact")
+        terms = resources["editorial_checks"]["resource-report"]
+        self.assertTrue(all(s in terms for s in ("PRO-MaP", "EQUATOR", "DOI")))
+
     def test_readback_inherits_selected_study_and_method_checks(self):
         readback = editorial.groups("readback", ["empirical", "tool"],
                                      features={"discussion"}, reporting=("dome",))
