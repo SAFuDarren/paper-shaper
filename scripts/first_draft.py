@@ -5,6 +5,7 @@ from pathlib import Path
 import claim_integrity
 import editorial
 import draft_constraints
+import draft_results
 import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
@@ -161,7 +162,15 @@ def compact(result):
     return out
 
 
-def readback(result, digest, claims, record):
+def add_result_checks(result, candidates, review):
+    pending = draft_results.decisions(candidates, review)
+    result["quantitative_results"] = {"candidates": candidates, "pending": pending}
+    if pending:
+        result.update(action="revise", next="Move each newly supported result into the main results and register "
+                      "its source, remove unsupported results, or resolve the listed candidates in the readback.")
+
+
+def readback(result, digest, claims, record, candidates):
     """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
     if record is None:
         result["readback_template"] = {
@@ -172,6 +181,10 @@ def readback(result, digest, claims, record):
         }
         if "goal" in result:
             result["readback_template"]["goal_check"] = {"met": None, "basis": None}
+        if candidates:
+            result["readback_template"]["result_checks"] = [
+                {"id": row["id"], "disposition": None, "basis": None} for row in candidates]
+        add_result_checks(result, candidates, None)
         return result
     require(isinstance(record, dict) and record.get("review_sha256") == digest,
             "stale review, repeat the readback on the current draft and brief")
@@ -195,6 +208,7 @@ def readback(result, digest, claims, record):
     for key, row in judgments.items():
         records.text(row, "reason", key)
         require(row.get("support") in {"supported", "partial", "conflict", "unknown"}, key + ": invalid support")
+    add_result_checks(result, candidates, record)
     unresolved = [key for key, row in judgments.items() if row["support"] != "supported"]
     affected = {}
     for key, claim in claims.items():  # outline already verified a topological order
@@ -266,8 +280,9 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
             if requirements["unverified"] or requirements["conflicts"]:
                 result.update(action="revise", next="Resolve the unverified or conflicting abstract requirements "
                               "in the brief before delivering the preview.")
+        candidates = draft_results.collect(root, entry, files, result["locations"], claims)
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
-        return readback(result, digest, claims, review)
+        return readback(result, digest, claims, review, candidates)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
             "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True),
