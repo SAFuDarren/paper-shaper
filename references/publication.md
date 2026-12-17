@@ -24,6 +24,8 @@ After permission is confirmed, audit within the allowed bundle. Respect actual A
 
 Read in passes. Restate the question and strongest valid conclusion. Compare the critical claim against the evidence, code if authorized and safe to run, and the supplement. When replay is out of scope or infeasible, record what you checked and what you could not. Before delivery, verify objections and look for attribution or evaluation bias. In the author-facing report, give a neutral summary and separate validity-critical requests from optional improvements. Place confidential editorial recommendations, concerns about policy or misconduct, and information about conflicts in a separate editor-only note. Do not include unverified accusations. Follow the venue's approval and credit procedures for joint review.
 
+To join a reviewer pool, use the venue's published application channel and prepare relevant expertise, experience or a short CV, availability, and the scope of any competing interests. Obtain the editor's permission before reviewing with a mentor and request appropriate recognition under the journal's policy. If the venue supports voluntary credit through ORCID or a similar service, check anonymity and confidentiality first and let each reviewer authorize their own registration.
+
 ## Related manuscripts and submission
 
 Run `publication --task submission` for its template. Populate `venue_evidence` using the same scope and sources as `plan-task --task venue --venue-evidence`. An official rule carries applicable requirements. A comparable paper shows one practice. Check the publisher and actual editorial process, the funder's access requirements, repository rights, and policy for preprints, disclosures and parallel formal submissions.
