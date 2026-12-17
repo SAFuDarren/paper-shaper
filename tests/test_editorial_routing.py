@@ -36,8 +36,8 @@ class EditorialRouting(unittest.TestCase):
                 self.assertTrue(all(p["text"] for p in plan["templates"]))
                 self.assertNotIn("selection", plan["editorial_checks"])
         abstract = self.write("abstract", "theory")
-        self.assertIn("draft the requested text", abstract["next"])
-        self.assertEqual([p["id"] for p in abstract["principles"]], ["frontmatter", "theory"])
+        self.assertIn("Draft the requested text", abstract["next"])
+        self.assertEqual([p["id"] for p in abstract["principles"]], ["theory"])
         self.assertEqual(set(abstract["editorial_checks"]), {"abstract"})
         self.assertIn("局部", self.write("proof", "theory")["editorial_checks"]["proof"])
         mixed = self.write("results", "empirical", "--contribution", "causal", "--compact")
@@ -86,6 +86,80 @@ class EditorialRouting(unittest.TestCase):
         scoped = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
                                      "--goal", "给系统综述定个大纲", "--compact"))
         self.assertEqual(scoped["section"], "supplement")
+
+    def test_ordinary_scoped_writing_without_explicit_section(self):
+        for task, goal, section, deliverable in (
+            ("writing", "根据结果写一个简短的英文摘要，最多65词，只要四句。", "abstract", None),
+            ("writing", "Draft a 65-word abstract from the results.", "abstract", None),
+            ("writing", "Draft the abstract based on the outline.", "abstract", None),
+            ("writing", "给我这篇稿子的 methods 列个提纲", "methods", "outline"),
+            ("writing", "帮我想几个标题", "title", None),
+            ("writing", "请写一下引言", "intro", None),
+            ("revise", "把引理的证明写清楚", "proof", None),
+            ("writing", "不要给我写提纲，只交摘要正文。", "abstract", None),
+            ("writing", "不要给我提纲，直接写出引言。", "intro", None),
+            ("writing", "I need a methods section, just the outline.", "methods", "outline"),
+            ("writing", "Could you give me an outline for the methods section?", "methods", "outline"),
+            ("writing", "帮我想想这里的摘要怎么写", "abstract", "approach"),
+            ("revise", "帮我改这篇论文的讨论末段，不用改结果。", "discussion", None),
+            ("revise", "Just rewrite the discussion, don't edit the results.", "discussion", None),
+            ("revise", "把结果的第一段改一下，保留所有数值", "results", None),
+            ("review", "Check the introduction against the results.", "intro", None),
+        ):
+            with self.subTest(task=task, goal=goal):
+                plan = json.loads(self.cli("plan-task", "--task", task, "--goal", goal,
+                                          "--contribution", "empirical", "--compact"))
+                self.assertEqual(plan.get("section"), section)
+                self.assertEqual(plan.get("deliverable"), deliverable)
+                if section == "discussion":
+                    self.assertIn("discussion", plan["editorial_checks"])
+                    self.assertIn("preserve protected meaning", plan["next"])
+                if deliverable:
+                    self.assertIn("Stop at", plan["next"])
+
+    def test_scope_guards_and_abstract_requirement_precedence(self):
+        for goal in (
+            "Write the abstract and introduction",
+            "写摘要和引言，长度都要短",
+            "写一篇原创论文，摘要控制在65词内",
+            "Draft a complete manuscript. Write the abstract in 65 words.",
+            "Rework the paragraph containing 'draft the abstract'.",
+            "Write an abstract mathematical proof",
+            "Write a proof-of-concept paper",
+        ):
+            with self.subTest(goal=goal):
+                plan = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
+                self.assertNotIn("section", plan)
+        goal = ("按这组结果写摘要，最多65词，只要四句，要用 ‘guided threshold’，"
+                "不要用 ‘unprecedented’，只给正文。")
+        plan = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal,
+                                   "--contribution", "empirical", "--compact"))
+        self.assertEqual([rule["id"] for rule in plan["principles"]], ["empirical"])
+        self.assertEqual(set(plan["editorial_checks"]), {"abstract"})
+        self.assertEqual([t["id"] for t in plan["templates"]], ["craft-template-abstract"])
+        self.assertNotIn("一句", plan["templates"][0]["text"])
+        self.assertIn("保留会改变推断的条件", plan["editorial_checks"]["abstract"])
+        for marker in ("before template defaults", "count words or sentences", "required or forbidden wording"):
+            self.assertIn(marker, plan["next"])
+        self.assertLess(len(json.dumps(plan, ensure_ascii=False, separators=(",", ":")).encode("utf-8")), 3600)
+        override = json.loads(self.cli("plan-task", "--task", "writing", "--section", "title",
+                                       "--goal", goal, "--compact"))
+        self.assertEqual(override["section"], "title")
+
+    def test_whole_paper_outline_or_approach_is_advice(self):
+        for goal, expected in (
+            ("先别动正文，帮我捋下论文的故事", "approach"),
+            ("不要替我写正文，看看怎么讲这篇文章的故事。", "approach"),
+            ("请只给全篇的写作计划，不写正文。", "approach"),
+            ("Give me an outline for the paper.", "outline"),
+        ):
+            with self.subTest(goal=goal):
+                plan = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
+                self.assertNotIn("section", plan)
+                self.assertEqual(plan["deliverable"], expected)
+                self.assertIn("prewrite", plan["editorial_checks"])
+                self.assertEqual([p["id"] for p in plan["principles"]], ["argument"])
+                self.assertNotIn("Draft the requested text", plan["next"])
 
     def test_venue_and_rebuttal_keep_scoped_decision_rules_in_compact_output(self):
         methods = json.loads(self.cli("plan-task", "--task", "venue", "--goal",

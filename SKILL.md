@@ -15,10 +15,10 @@ metadata:
 
 明确要求写作即授权起草所要求的范围，遵守已有审批和作者专写段落。默认交独立预览，原稿改动、投稿和作者审批另按授权。只问思路或问题时只规划或只读审查。
 
-- **“帮我写个英文摘要，120 词内”** → `plan-task --task writing --section abstract --goal "实际要求" --contribution 类型 --compact`。一次取所需原则和模板，直接写该节。无需建项目或启动全文流程。
+- **“帮我写个英文摘要，120 词内”** → `plan-task --task writing --section abstract --goal "实际要求" --contribution 类型 --compact`。取该节规则即可。只要提纲或思路时按要求交付。
 - **“用这些结果给我写一篇论文”** → 按[初稿流程](references/first-draft.md)用 `first-draft 项目 --source 材料 --goal "写作要求" --compact`（敏感要求写入本地简报，勿放入命令行），自行准备评估、写完整稿、核稿和返修。只在缺少决定性信息且无法收窄时集中问一次。
 - **“把这版全文改好”** → LaTeX 用 `revise-draft 目录 --entry main.tex --compact`，按 `pass_checklists` 分遍修改，用 `check-edit --pass` 守住编辑边界。
-- **只改标题或写综述及其大纲** → 写作任务指定 `--section title` 或 `--section review-article`。只要大纲时按证据综合规划。
+- **只改一节** → `plan-task --task revise --section 节名 --goal "实际要求" --compact`。对照原文只动该节。
 - **“分阶段一起写，每步给我看”** → `init 工作目录 --project-root 项目`，见下方正式流程。
 
 写作前提取读者、语言、篇幅、文体、投稿要求、必留与禁写内容。未指定的沿用已有稿件和作者选择。先写可核查的结果和关键条件，再组织证据、解释与边界。全文最后写标题和摘要。模板只作默认，用户要求与已核投稿规定冲突时指出冲突，不擅自改变主张。
@@ -32,7 +32,7 @@ metadata:
 - 作图用 `plan-task --task figures --goal 问题 --compact --discover-skills`，先判图、表或文字，再选图型、出图和验图。
 - 回审用 `plan-task --task rebuttal --goal 问题`。涉及核改动时按[回审核查](references/manuscript-audit.md#check-responses-to-reviewer-comments)跑 `audit-rebuttal`，对照原意见和前后版本。
 
-只写或只审一节时选 `--section`。按需传 `--contribution` 和 `--domain`，选项见命令帮助。先用 `--compact`，遇到例外再展开同一范围。
+已知只处理一节就直接传 `--section`。综述或其大纲选 `review-article`。按需传 `--contribution` 和 `--domain`，选项见命令帮助。先用 `--compact`，遇到例外再展开同一范围。
 
 ## 受托审稿、投稿与发表后的事项
 

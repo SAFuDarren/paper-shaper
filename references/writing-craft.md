@@ -216,12 +216,12 @@
 
 <!-- principle: craft-template-abstract -->
 **摘要句子角色（Abstract sentence roles）**：摘要陈述结果，而不是罗列研究了哪些主题。
-- [abstract_shape=context_first] Template: 背景一句 → 缺口一句 → 贡献一句（核心主张）→ 证据一到两句（定理或实验结论）→ 意义一句。
-- [abstract_shape=results_first] Template: 首句即主结果 → 方法一句 → 证据一到两句 → 背景与缺口一句 → 意义一句。
+- [abstract_shape=context_first] Template: 从问题与缺口进入，再写带条件的主结果、决定性证据及影响。篇幅紧时合并背景与缺口，按要求安排句数和句序。
+- [abstract_shape=results_first] Template: 首句即主结果。接关键条件和证据，补读懂该结果所需的背景与影响，按要求安排句数和句序。
 - [abstract_numbers=none] Template: 不放数字，用定性比较陈述结果。
 - [abstract_numbers=one_or_two] Template: 只放一到两个最能支撑核心主张的数字。
 - [abstract_numbers=several] Template: 可放若干数字，每个紧跟它支撑的结论。
-- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；句子角色固定后各层主张才能对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
+- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；稳定的证据角色使各层主张对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
 - Default: `venue_conventions.abstract_shape` 与 `venue_conventions.abstract_numbers`。
 - Exceptions: 期刊规定结构化摘要时按其小标题分段，句子角色映射到对应小标题。
 - Check: `check:l2.cross_layer_consistency`；“陈述结果而非主题”由人工核对。
@@ -230,7 +230,7 @@
 <!-- principle: craft-template-intro -->
 **引言形状（Introduction shape）**：引言回答读者依次会问的问题。
 - [intro_shape=five_point_with_contributions] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；随后接贡献列表。
-- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献写进第五段散文，各带指针。
+- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献在引言收束时写进连贯正文，各带指针。
 - [intro_shape=results_first] Template: 首段即主结果及证据 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 与已有工作的差别 → 路线。
 - Derivation: 审稿人在引言前两页决定立场；说清“朴素方法为何失败”才能让贡献显得必要而非显然（Attention & Trust）。Source: Widom；Peyton Jones。
 - Default: `venue_conventions.intro_shape`。

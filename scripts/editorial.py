@@ -9,9 +9,9 @@ class Section(NamedTuple):
 
 
 SECTIONS = {
-    "title": Section(("frontmatter",), ("title",), ("title",)),
+    "title": Section((), ("title",), ("title",)),
     "review-article": Section(("frontmatter", "argument"), ("synthesis",), ("synthesis", "review-scope", "credit")),
-    "abstract": Section(("frontmatter",), ("abstract",), ("abstract",)),
+    "abstract": Section((), ("abstract",), ("abstract",)),
     "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
     "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
     "methods": Section(("exposition", "notation"), ("methods", "notation"), ("reuse",)),
@@ -41,10 +41,12 @@ KIND_CHECKS = {
 UNIT_NAMES = {
     "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
-    "标题": "title", "题目": "title", "综述": "review-article", "讨论": "discussion",
+    "标题": "title", "题目": "title", "题名": "title", "综述": "review-article", "讨论": "discussion",
     "implications": "discussion", "discussion-and-future-work": "discussion", "讨论与展望": "discussion",
     "appendix": "supplement", "附录": "supplement", "补充材料": "supplement",
-    "supplementary-information": "supplement", "supporting-information": "supplement",
+    "supplementary-information": "supplement", "supplementary-material": "supplement",
+    "supplementary-materials": "supplement", "supporting-information": "supplement",
+    "result": "results",
 }
 
 
@@ -59,8 +61,8 @@ def unit_section(unit):
 
 def principles(task, general, kinds, section):
     if section:
-        if task not in {"writing", "review"}:
-            raise ValueError("--section requires a writing or review task")
+        if task not in {"writing", "review", "revise"}:
+            raise ValueError("--section requires a writing, review or revise task")
         return SECTIONS[section].principles
     if task != "writing" or not kinds:
         return general
@@ -91,7 +93,8 @@ def groups(task, kinds, *, section=None, features=None, reporting=()):
                 names.append(feature)
     if not section and task in {"review", "readback"} and features and "discussion" in features:
         names.append("discussion")
-    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "readback", "results"} and (
+    if (task in {"writing", "review", "diagnose", "strengthening", "first-draft", "readback", "results"}
+        or (task == "revise" and section)) and (
             not section or section in {"methods", "results", "discussion"}):
         if MEASURED.intersection(kinds):
             names.append("compare")
