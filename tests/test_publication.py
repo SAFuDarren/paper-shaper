@@ -1,0 +1,238 @@
+"""Synthetic CLI tests for role-specific review and publication decisions."""
+from copy import deepcopy
+from datetime import date, timedelta
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+CLI = Path(__file__).resolve().parents[1] / "scripts" / "framework.py"
+PAPER = r"\documentclass{article}\begin{document}\section{Results}A bounded result.\end{document}"
+TODAY = date.today().isoformat()
+POLICY = {"url": "https://example.org/policy", "rule": "Synthetic scoped authorization.", "checked_on": TODAY}
+
+
+class PublicationTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="review fixture ")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def cli(self, *args, code=0):
+        result = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
+                                capture_output=True, encoding="utf-8", cwd=self.root, timeout=30)
+        self.assertEqual(result.returncode, code, result.stderr or result.stdout)
+        return json.loads(result.stderr if code == 2 else result.stdout)
+
+    def record(self, task):
+        return self.cli("publication", "--task", task)["template"]
+
+    def evaluate(self, task, data, *extra, code=0):
+        return self.cli("publication", "--task", task, "--record", self.write(data), *extra, code=code)
+
+    def write(self, data):
+        path = self.root / "decisions.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    @staticmethod
+    def attest(data):
+        for item in data["checks"].values():
+            item.update(status="yes", basis="Synthetic corroborating metadata.")
+
+    def test_plan_routes_author_and_invited_review_before_discovery(self):
+        for goal in ("期刊邀请我评审一篇文章", "我刚收到审稿邀请", "I have a review invitation.",
+                     "期刊请我当审稿人，帮我看看能不能接", "我是期刊的审稿人，要给这篇未公开的稿子提意见",
+                     "I was invited to review it for a journal"):
+            with self.subTest(goal=goal):
+                result = self.cli("plan-task", "--task", "review", "--goal", goal,
+                                  "--conventions", "absent.json", "--discover-skills",
+                                  "--project-root", "absent")
+                self.assertEqual(result["task"], "review-intake")
+                self.assertNotIn("recommended_capabilities", result)
+        for goal in ("我的论文收到外审意见，帮我看看。", "我的稿子想请你模拟外审"):
+            result = self.cli("plan-task", "--task", "review", "--goal", goal, "--compact")
+            self.assertIn("review_steps", result)
+            self.assertNotIn("publication", result)
+
+    def test_invited_audit_fails_closed_before_bundle_access(self):
+        bundle = self.root / "nonexistent"
+        flags = ["audit", bundle, "--existing", "--review", "--entry", "main.tex",
+                 "--review-role", "invited", "--compact"]
+        missing = self.cli(*flags, "--render-md", code=1)
+        self.assertEqual(missing["manuscript_access"], "blocked")
+        record = self.record("review-intake")
+        record.update(scope={"invitation_id": "synthetic", "venue": "Mock venue", "track": "Methods",
+                             "bundle": str(bundle), "entry": "main.tex", "mode": "local_agent"},
+                      policy=POLICY)
+        self.attest(record)
+        checks = record["checks"]
+        checks["agent_use_authorized"]["status"] = "no"
+        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        self.assertIn("agent_use_authorized", blocked["needs_action"])
+        checks["agent_use_authorized"]["status"] = "yes"
+        checks["co_review_authorized"]["status"] = "unknown"
+        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        self.assertIn("co_review_authorized", blocked["unresolved"])
+        checks["co_review_authorized"]["status"] = "not_applicable"
+        record["policy"] = dict(POLICY, valid_until=(date.today() - timedelta(days=1)).isoformat())
+        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        self.assertIn("current_review_policy", blocked["unresolved"])
+        record["policy"] = POLICY
+        bundle.mkdir()
+        (bundle / "main.tex").write_text(PAPER, encoding="utf-8")
+        record["scope"]["entry"] = "another.tex"
+        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        self.assertIn("scope.entry_mismatch", blocked["needs_action"])
+        record["scope"]["entry"] = "main.tex"
+        checks["co_review_authorized"]["status"] = "yes"
+        allowed = self.cli(*flags, "--review-intake", self.write(record))
+        self.assertTrue(allowed["review_intake"]["local_review_permitted_as_recorded"])
+        self.assertFalse(allowed["review_intake"]["external_tool_permission"])
+        author = self.cli("audit", bundle, "--existing", "--review", "--entry", "main.tex", "--compact")
+        self.assertNotIn("review_intake", author)
+        self.assertEqual(allowed["review_brief"], author["review_brief"])
+
+    def submission(self):
+        spec = self.record("submission")
+        self.attest(spec)
+        profile = spec["venue_evidence"]["profiles"][0]
+        scope = {"venue": "Test Journal", "year": "2026", "track": "Methods", "submission_type": "article"}
+        profile.update(id="target", scope=scope)
+        for source in profile["sources"]:
+            source.update(scope=scope, status="current", url="https://example.org/venue",
+                          checked_on=TODAY, applicability="Synthetic criteria for the exact track.")
+        spec["venue_evidence"]["as_of"] = TODAY
+        spec["method_first_required"] = False
+        spec["manuscripts"] = [
+            {"id": "method", "work_id": "method", "status": "preprint", "validation": "confirmed"},
+            {"id": "finding", "work_id": "finding", "status": "under_review", "venue_profile_id": "target",
+             "method_dependency": "method"},
+            {"id": "mirror", "work_id": "finding", "status": "pre_inquiry", "venue_profile_id": "target"},
+        ]
+        return spec
+
+    def test_submission_preprint_inquiry_overlap_and_matching_venue(self):
+        spec = self.submission()
+        self.assertEqual(self.evaluate("submission", spec)["status"], "recorded")
+        spec["manuscripts"][2]["status"] = "planned"
+        proposed = self.evaluate("submission", spec)
+        self.assertEqual(proposed["status"], "unresolved")
+        self.assertFalse(proposed["related_active_submissions"][0]["both_under_review"])
+        spec["manuscripts"][2]["status"] = "under_review"
+        conflict = self.evaluate("submission", spec)
+        self.assertEqual(conflict["status"], "needs_action")
+        self.assertTrue(conflict["related_active_submissions"][0]["same_work"])
+        spec["exceptions"] = [{"id": "approval", "manuscripts": ["finding", "mirror"],
+                               "authorization": "Synthetic written authorization from the editors.", "policy": POLICY}]
+        self.assertEqual(self.evaluate("submission", spec)["status"], "recorded")
+        spec["manuscripts"][2]["venue_profile_id"] = "unrelated"
+        self.assertIn("mirror: target venue evidence", self.evaluate("submission", spec)["unresolved"])
+        spec["method_first_required"] = True
+        self.assertIn("finding: cited method still unpublished", self.evaluate("submission", spec)["needs_action"])
+        for goal in ("我想同时投两本期刊", "I want to submit the same study to two journals at once"):
+            plan = self.cli("plan-task", "--task", "venue", "--goal", goal, "--compact")
+            self.assertEqual(plan["publication"]["task"], "submission")
+            self.assertIn("venue_evidence", plan)
+
+    def test_approval_and_redaction_apply_to_the_exact_version(self):
+        spec = self.record("responsibility")
+        self.attest(spec)
+        spec["version_id"] = "draft-v2"
+        spec["authors"] = [{"id": "contributor", "roles": ["Analysis", "Writing"],
+                            "accountability": "Analysis", "approved_version_id": "draft-v1"}]
+        self.assertIn("contributor: version approval", self.evaluate("responsibility", spec)["unresolved"])
+        spec["authors"][0]["approved_version_id"] = "draft-v2"
+        self.assertEqual(self.evaluate("responsibility", spec, "--version-id", "draft-v2")["status"], "recorded")
+        self.assertIn("different version", self.evaluate("responsibility", spec, "--version-id",
+                                                         "draft-v3", code=2)["error"])
+        reply = self.record("public-reply")
+        self.attest(reply)
+        reply["version_id"] = "response-v1"
+        reply["checks"]["public_redaction"]["status"] = "no"
+        self.assertIn("public_redaction", self.evaluate("public-reply", reply)["needs_action"])
+        self.assertIn("reply_evidence_mode", self.evaluate("public-reply", reply)["unresolved"])
+        for goal in ("这次公开回信，帮我逐条核对。", "这些意见会公开，帮我审核回复信"):
+            plan = self.cli("plan-task", "--task", "rebuttal", "--goal", goal)
+            self.assertEqual(plan["publication"]["task"], "public-reply")
+            self.assertIn("rebuttal_steps", plan)
+
+    def test_public_reply_requires_a_current_rebuttal_report_or_manual_mapping(self):
+        spec = self.record("public-reply")
+        self.attest(spec)
+        spec.update(version_id="response-v1", review_mode="audit_rebuttal")
+        self.assertIn("current_rebuttal_report_and_target", self.evaluate("public-reply", spec)["unresolved"])
+
+        for name, content in [("a.tex", "Old"), ("b.tex", "New"), ("review.txt", "Editor: Scope?")]:
+            (self.root / name).write_text(content, encoding="utf-8")
+        template = self.cli("template", self.root, "--role", "rebuttal_existing",
+                            "--before", "a.tex", "--after", "b.tex", "--requests", "review.txt")
+        row = {"id": "reply", "request_ids": ["L1"], "comment": "Editor: Scope?",
+               "kind": "explanation", "response": "The bounds hold only at fixed scale."}
+        template["comments"] = [row]
+        local_spec = self.root / "rebuttal.json"
+        report_path = self.root / "rebuttal-report.json"
+        digest = sha256((self.root / "b.tex").read_bytes()).hexdigest()
+        compare = ["--rebuttal-report", report_path, "--target-sha256", digest]
+
+        def redo():
+            local_spec.write_text(json.dumps(template), encoding="utf-8")
+            report = self.cli("audit-rebuttal", self.root, "--existing", "--spec", local_spec)
+            report_path.write_text(json.dumps(report), encoding="utf-8")
+            return report
+
+        report = redo()
+        first = self.evaluate("public-reply", spec, *compare)
+        self.assertIn("rebuttal_items_open", first["unresolved"])
+        self.assertIn("rebuttal_report_changed", first["needs_action"])
+        self.assertNotIn("The bounds hold only at fixed scale.", json.dumps(first))
+        row["author_decision"] = {"decision": "resolved", "quote": "Approved synthetic reply.",
+                                  "message_ref": "test only", "review_sha256": report["comments"][0]["review_sha256"]}
+        redo()
+        checked = self.evaluate("public-reply", spec, *compare)
+        spec["rebuttal_audit_sha256"] = checked["reply_evidence"]["rebuttal_audit_sha256"]
+        self.assertEqual(self.evaluate("public-reply", spec, *compare)["status"], "recorded")
+        stale = self.evaluate("public-reply", spec, "--rebuttal-report", report_path, "--target-sha256", "0" * 64)
+        self.assertIn("revised_manuscript_changed", stale["needs_action"])
+        spec.update(review_mode="manual", manual_review={"version_id": "response-v1", "original_ref": "editor note",
+                    "requests": [{"id": "scope", "request_location": "p1", "reply_location": "p2",
+                                  "basis": "Synthetic cross-check of the revised calculation.", "status": "checked"}]})
+        self.assertEqual(self.evaluate("public-reply", spec)["status"], "recorded")
+        spec["manual_review"]["version_id"] = "response-v0"
+        self.assertIn("current_original_request_mapping", self.evaluate("public-reply", spec)["unresolved"])
+
+    def test_correction_traces_version_specific_impact_and_uncertainty(self):
+        spec = self.record("correction")
+        spec.update(version_id="published-v1",
+                    items=[{"id": "A", "location": "Table 1"},
+                           {"id": "B", "location": "Conclusion", "depends_on": ["A"], "central": True},
+                           {"id": "C", "location": "Figure 1", "depends_on": ["B"]},
+                           {"id": "D", "location": "Appendix table"},
+                           {"id": "E", "location": "Section 4"}],
+                    errors=[{"id": "e1", "item": "A", "status": "confirmed", "evidence": "Synthetic sign reversal"},
+                            {"id": "e2", "item": "E", "status": "suspected", "evidence": "Pending synthetic replay"}])
+        assessment = self.evaluate("correction", spec, "--version-id", "published-v1")
+        self.assertEqual(assessment["action"], "seek_editorial_decision_on_reliability")
+        self.assertEqual(assessment["recheck_dependents"], ["B", "C"])
+        self.assertEqual(assessment["suspected_or_dependent"], ["E"])
+        self.assertEqual(assessment["no_recorded_dependency"], ["D"])
+        self.assertFalse(assessment["executed"])
+        self.assertEqual(assessment["send_status"], "requires_authorization")
+        typo = deepcopy(spec)
+        typo["errors"] = [dict(typo["errors"][0], severity="typographic", impact_basis="Label spelling only.")]
+        self.assertEqual(self.evaluate("correction", typo)["action"], "prepare_typographic_correction")
+        uncertain = deepcopy(spec)
+        uncertain["errors"][0]["status"] = "suspected"
+        self.assertEqual(self.evaluate("correction", uncertain)["action"], "investigate")
+        plan = self.cli("plan-task", "--task", "review", "--goal", "这篇文章已经发表，数据分析有误，怎么更正？")
+        self.assertEqual(plan["task"], "correction")
+        outreach = self.record("outreach")
+        self.attest(outreach)
+        outreach["version_id"] = "published-v1"
+        outreach["checks"]["version_public"]["status"] = "unknown"
+        self.assertIn("version_public", self.evaluate("outreach", outreach)["unresolved"])
+        plan = self.cli("plan-task", "--task", "writing", "--goal", "我想把刚发表的结果写个解读帖")
+        self.assertEqual(plan["task"], "outreach")

@@ -24,6 +24,8 @@ PaperShaper is a cross-disciplinary agent skill and zero-dependency Python contr
 
 ---
 
+For an invited peer review, related submissions, author responsibilities, a public reply or a correction, use the scoped [publication tasks](references/publication.md). Confirm review permission before opening a confidential manuscript.
+
 ## A complete first draft in one request
 
 Ask the agent to draft from the supplied results, check the claims and return an independent preview file. The [first-draft guide](references/first-draft.md) connects source passages, five assessments, a results sequence, prose and a final readback. The agent writes and revises. The local controller checks LaTeX, carries the requested scope into the final reading and can flag abstract length or wording violations. `first-draft --compact` leaves repeated passages out of subsequent checks. Planning remains the default, and existing author checkpoints are unchanged.

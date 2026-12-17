@@ -8,6 +8,7 @@ import first_draft
 import rebuttal_audit
 import planning_tasks
 import planning_records
+import publication
 import review_render
 import revise_draft
 import next_steps
@@ -49,6 +50,10 @@ def workflow_next_steps(work, command, result, result_path=None):
 
 
 def plan_command(args):
+    publication_task = publication.route(args.task, args.goal, getattr(args, "review_role", None),
+                                         getattr(args, "publication_task", None))
+    if publication_task in {"review-intake", "correction", "outreach"}:
+        return publication.packet(publication_task)
     compact = bool(getattr(args, "compact", False))
     result = planning_tasks.packet(
         ROOT / "references", args.task, args.goal, args.contribution,
@@ -68,7 +73,7 @@ def plan_command(args):
             result["venue_conventions_record"] = record
     if args.task in writing_templates.load_config()["plan_tasks"]:
         templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
-                                                section=args.section)
+                                                section=result.get("section"))
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates
@@ -86,7 +91,24 @@ def plan_command(args):
         proj = args.project_root.expanduser().resolve() if args.project_root else None
         result["recommended_capabilities"] = discover_for_task(args.task, args.skill_root, project_root=proj)
         result["skill_routing_note"] = "pointers only; external skills are never loaded or auto-executed"
+    if publication_task:
+        result["publication"] = publication.packet(publication_task)
     return result
+
+
+def check_invited_audit(args):
+    """Check the intake before resolving project files, audit specs, or providers."""
+    if args.command != "audit" or (args.review_role != "invited" and not args.review_intake):
+        return None
+    entry = args.entry
+    if not args.work or not args.review or not entry or any(
+            (args.spec, args.previous, args.terms, args.conventions, args.aux,
+             args.notation, args.build_log)):
+        raise WorkflowError("invited audit needs --existing --review --entry and a self-contained approved bundle")
+    if not args.existing:
+        raise WorkflowError("invited audit requires --existing to avoid unrelated workflow state")
+    record = load(args.review_intake) if args.review_intake else None
+    return publication.packet("review-intake", record, work=args.work, entry=entry)
 
 
 def main():
@@ -95,7 +117,10 @@ def main():
     try:
         if sys.version_info < (3, 9) and args.command != "doctor":
             raise WorkflowError("Python 3.9 or newer is required; run doctor with the intended interpreter")
-        if args.command == "doctor":
+        invited = check_invited_audit(args)
+        if invited is not None and not invited.get("local_review_permitted_as_recorded"):
+            result = {**invited, "ok": False, "manuscript_access": "blocked"}
+        elif args.command == "doctor":
             result = doctor(args.work.expanduser().resolve() if args.work else None)
         elif args.command == "help" and not args.advanced:
             result = {"core_commands": CORE_COMMANDS,
@@ -103,7 +128,7 @@ def main():
                                     "each step is a runnable command with only the author's reply or your file paths left to fill.",
                       "more": "help --advanced lists every command and the detailed contracts"}
         elif args.command == "help":
-            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "plan-task"],
+            result = {"commands": ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "plan-task", "publication"],
                       "next_steps": "init, status, start, validate, submit, review, authorize and reopen (and packet when it returns a status) return next_steps: runnable commands in order; replace only the listed placeholders with the author's actual reply or your file paths",
                       "craft_checklist": "Under craft_contract 2, R02-R08 packets carry craft_checklist: at most 12 imperative lines for the stage's layer, with a reference when items exceed the budget; revise-draft returns one per pass. Follow these rules while planning or drafting",
                       "result_contract": "form emits the current result schema; artifacts are work-relative; inputs are project-relative",
@@ -122,10 +147,17 @@ def main():
                       "decision_cards": "Under craft_contract 2, an R04 placement outside main or with change add|remove answers boundary.required/extension/self_defeating (yes|no|n/a with a one-line reason) and carries card {recommendation, rule, tradeoff{benefit,risk,wording}, options[{where,label}]}; adding to main needs required=yes. submit derives the card choices; an unanswered card keeps its recommendation. revise-draft --decisions FILE puts cards in the pass-1 plan",
                       "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--compact] [--passes FILE] plans or verifies the four-pass revision flow with check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
+                      "publication": "publication --task TASK [--record JSON] validates scoped decision metadata. "
+                                     "Invited audit validates --review-intake JSON before resolving the reviewed bundle.",
                       "relocation": "copy records and project files, run relocate --project-root NEW [--provider CAPABILITY=PATH], then add --apply after PASS",
                       "capability_request": "request --capability CAP --goal TEXT --material-id ID --output-role supporting_note --output notes/result.json [--blind] [--image PATH]; emits a small handoff, never executes a model/skill or approves",
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
+        elif args.command == "publication":
+            result = publication.packet(args.task, load(args.record) if args.record else None,
+                                        version_id=args.version_id,
+                                        rebuttal_report=load(args.rebuttal_report) if args.rebuttal_report else None,
+                                        target_sha256=args.target_sha256)
         elif args.command == "plan-task":
             result = plan_command(args)
         elif args.command == "discover" and args.stateless:
@@ -143,6 +175,8 @@ def main():
             if args.work is None:
                 raise WorkflowError(args.command + " requires a WORK directory (or --stateless for discover)")
             work = args.work.expanduser().resolve()
+            if invited is not None and work != args.work.expanduser().absolute():
+                raise WorkflowError("invited audit must use the declared canonical bundle path")
             if args.command == "init":
                 result = init(work, args.project_root.expanduser().resolve(),
                               author_voice=args.author_voice, ladder_v2=args.ladder_v2,
@@ -166,6 +200,8 @@ def main():
                 )
             elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution or args.section):
                 result = audit_manuscript(None, work, args)
+                if invited is not None:
+                    result["review_intake"] = invited
             elif args.command == "audit-rebuttal" and args.existing:
                 result = rebuttal_audit.audit_existing(work, load(args.spec))
             elif args.command == "template":
@@ -217,7 +253,7 @@ def main():
         if (args.command in NEXT_STEP_COMMANDS and isinstance(result, dict) and "chars" not in result
                 and "next_steps" not in result and "error" not in result):
             result["next_steps"] = workflow_next_steps(work, args.command, result, getattr(args, "result", None))
-        if args.command == "audit" and args.render_md:
+        if args.command == "audit" and args.render_md and result.get("manuscript_access") != "blocked":
             print(review_render.render_audit_response(result), end="")
             return 0
         print(json.dumps(result, ensure_ascii=False, indent=2))

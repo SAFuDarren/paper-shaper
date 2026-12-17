@@ -1,0 +1,47 @@
+# Manuscript review and publication decisions
+
+Use the relevant task when the user is preparing an invited review, handling an unusual submission, documenting author responsibilities, releasing a public response, or correcting a published record. The ordinary author-side review and writing routes remain available. The templates use metadata, and the commands never call external services. A recorded judgment needs a concrete basis. Read the current rules applying to the role, venue, track and document version. A validated record reports internal checks of the supplied judgments. The responsible person verifies the facts and owns any approval.
+
+~~~sh
+python scripts/framework.py publication --task review-intake
+python scripts/framework.py publication --task review-intake --record intake.json
+~~~
+
+Run a task without a record to obtain its template. Fields with status use `yes`, `no`, `unknown` or `not_applicable` where the check permits it. Use a short source location or rationale in `basis`. For any check that depends on policy, record the provision that applies to the particular action and the date it was checked. Keep author and editor decisions distinct. `recorded` means the required metadata is present and consistent as recorded.
+
+## Invited peer review
+
+When invited to review someone else's submitted manuscript, begin with the invitation and publisher instructions. Check expertise and time, potential conflicts, the confidentiality of all material, and authorization to involve contributors and use the specific tool. Record the official provision or the editor's explicit authorization, its date, scope and any expiry. Policy may differ for local manuscript processing, online tools, writing assistance and review-content generation. Read the scope before deciding. If authorization to process the submission is unknown, obtain clarification from the editor using nonsensitive metadata. Reviewers with conflicts or limited capacity should raise that with the editor before proceeding.
+
+The intake JSON should contain invitation metadata only. Set `scope.mode` to `local_agent` only if the confirmed policy and authorization permit that use. Declare the canonical local bundle path and its exact root-relative entry. A co-reviewer, including a junior colleague, needs specific authorization and appropriate acknowledgment if applicable. Use `not_applicable` for `co_review_authorized` for a single authorized reviewer. Include `valid_until` when a rule or appointment expires. A review grant applies to the specified bundle and entry.
+
+~~~sh
+python scripts/framework.py audit BUNDLE --existing --review --entry main.tex --compact \
+  --review-role invited --review-intake intake.json
+~~~
+
+After permission is confirmed, audit within the allowed bundle. Respect actual AI, privacy and data-handling terms before using any agent or tool, including the host itself. The CLI rejects a missing or unresolved record before resolving the bundle or consuming an audit specification. Nothing in the record grants use of additional tools, network access, file transfer or manuscript upload. The invited audit expects a self-contained bundle and the declared entry without auxiliary audit specs. Keep restricted input and reports out of project discovery, external services and shared logs.
+
+Read in passes. Restate the question and strongest valid conclusion. Compare the critical claim against the evidence, code if authorized and safe to run, and the supplement. When replay is out of scope or infeasible, record what you checked and what you could not. Before delivery, verify objections and look for attribution or evaluation bias. In the author-facing report, give a neutral summary and separate validity-critical requests from optional improvements. Place confidential editorial recommendations, concerns about policy or misconduct, and information about conflicts in a separate editor-only note. Do not include unverified accusations. Follow the venue's approval and credit procedures for joint review.
+
+## Related manuscripts and submission
+
+Run `publication --task submission` for its template. Populate `venue_evidence` using the same scope and sources as `plan-task --task venue --venue-evidence`. An official rule carries applicable requirements. A comparable paper shows one practice. Check the publisher and actual editorial process, the funder's access requirements, repository rights, and policy for preprints, disclosures and parallel formal submissions.
+
+Fill `manuscripts` with stable IDs, `work_id`, stage `status` and `venue_profile_id` when under formal review. Use one ID per manuscript stage of interest and the same work ID for active submissions of the same scientific work. Pre-inquiries and public preprints do not count as active formal submissions in the program. Record common data, results or passages using consistent IDs in `shared_material`. Missing input can hide overlap. Compare scope, data and claims manually. Address concerns about prior availability and novelty with the applicable official criteria and the target editor when needed.
+
+A discovery can name `method_dependency`. Assign the method record a separate `validation` status of `confirmed` when supported. Record whether the target actually requires the method to be published first as `method_first_required`, or leave it null until checked. Cite applicable source and exceptions instead of assuming one journal's convention elsewhere. Exception rows identify both manuscript IDs in `manuscripts`, an `authorization` reference and `policy` evidence with `url`, `rule`, `checked_on` and an optional `valid_until`. Judges should also assess validation breadth, fair benchmarks and transfer for method papers, inference for a discovery, and broad significance or decisive advance for a short communication.
+
+## Author responsibilities and public replies
+
+Use `responsibility` when preparing declarations or checking readiness. Use one version identifier consistently. When checking a revision, pass that identifier as `--version-id` in addition to the record. Capture a separate row for each author with `id`, `roles`, `accountability` and `approved_version_id`. Check role attribution and ordering with the people involved. Document source and material permissions for reused passages and figures. Compare related manuscripts for overlap and cite prior work accurately. Check adverse results and reasons for exclusion. Record permitted tool purpose and input scope, verify output and citations, and check which disclosures apply. Do not enter private contributor records or sensitive material into shared prompts.
+
+Use regular rebuttal and `audit-rebuttal` to check scientific responses, cited revisions and original requests. Use `public-reply` for release preparation. Separate public and editor-only files, cite the locations of changes, and confirm approved redaction and reuse permissions for the actual version. When permission to reuse a visual is unavailable, use an appropriate source reference or an independently prepared illustration if allowed. If several comments share an answer, keep the cross-reference for each original point. An appeal should identify a consequential error or procedural issue, cite specific evidence and make a bounded request through the applicable editorial route.
+
+For a LaTeX revision, set `review_mode` to `audit_rebuttal` and provide a fresh report from `audit-rebuttal` with `--rebuttal-report` and the exact current target digest with `--target-sha256`. The first decision check returns the observed `rebuttal_audit_sha256`. Record that digest only after checking the version, original requests and response decisions, then rerun. The result surfaces missing request coverage and open replies. For a non-LaTeX revision, set `review_mode` to `manual`. Record `manual_review.version_id`, `original_ref`, and a list `requests` with each `id`, `request_location`, `reply_location`, `basis`, and `status` of `checked` or `open`. Check the completeness of the list against the original before recording the result. Keep the report, originals and reply decisions local.
+
+## Post-publication correction and outreach
+
+Use `correction` for a released version. Put claims, figures or other items in `items` with `id`, exact public `location`, `depends_on` IDs and optional boolean `central`. Each `errors` row has `id`, `item`, `status` of `confirmed` or `suspected`, and an `evidence` description or traceable reference. Follow the returned dependencies and recheck items where links may be missing. Add an affected item's individual `version_id` if it belongs to a different public version. Set an error's `severity` to `typographic` and supply an `impact_basis` only after checking that it changes no inference. A substantive or uncertain issue may affect dependencies, and those dependencies are candidates for review. Preserve original drafts, records and correction history. Prepare evidence, impact and remaining uncertainties for coauthors and editors. Decisions and publication procedures depend on current policy and the seriousness of the error. The metadata supports preparing a correction or requesting an editorial determination when a central conclusion is affected.
+
+Use `outreach` for a public explanation of a released paper or correction. Check the source version, actual permissions, outcome and uncertainty. Prepare a short draft and a source link for author approval. Any public action must follow separate authorization.
