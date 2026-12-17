@@ -74,6 +74,14 @@ ENGLISH_GLOSS = re.compile(r"（[^（）]*[A-Za-z][^（）]*）$")
 FIRST_CLAUSE = re.compile(r"^(.+?)(?:[；。]|(?<=[.;])\s|$)")
 
 
+def editorial_rule_lines(body):
+    """Condense curated rules by removing markup and source notes, retaining the entire instruction."""
+    return [
+        f"{ENGLISH_GLOSS.sub('', title.strip())}：{rest.strip()}"
+        for title, rest in NUMBERED_RULE.findall(body)
+    ]
+
+
 def compact_text(text):
     """Distill a principle block into concise actionable rules for --compact mode (#120)."""
     rules = NUMBERED_RULE.findall(text)
@@ -121,9 +129,9 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
     rules = read_principles([base / "editorial-practice.md"])
     checks = {name: rules["edit-" + name] for name in groups}
     if task == "shaping":
-        return {key: body.splitlines()[0].partition("：")[2] for key, body in checks.items()}
+        return {key: editorial_rule_lines(body)[0].partition("：")[2] for key, body in checks.items()}
     if compact:
-        return {key: compact_text(body) for key, body in checks.items()}
+        return {key: "\n".join("- " + line for line in editorial_rule_lines(body)) for key, body in checks.items()}
     return checks
 
 

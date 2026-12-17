@@ -32,6 +32,24 @@ class GenerationTest(unittest.TestCase):
         for name, view in cc.for_passes().items():
             self.assertLessEqual(len(view["items"]), config["cap"], name)
 
+    def test_editorial_conditions_survive_compact_and_staged_guidance(self):
+        blocks = cc.principles()
+        checks = cc.planning_tasks.editorial_checks(
+            cc.ROOT / "references", "review", ["benchmark"], compact=True
+        )
+        self.assertIn("另换一组输入试用", checks["reuse"])
+        self.assertIn("预设、探索和事后调整", checks["selection"])
+        for key, body in blocks.items():
+            if not key.startswith("edit-"):
+                continue
+            for _, instruction in cc.planning_tasks.NUMBERED_RULE.findall(body):
+                self.assertTrue(any(instruction in rule for rule in cc.rule_lines(key, blocks)), key)
+        stage = cc.for_stage("R08")
+        self.assertIn("references/editorial-practice.md", stage["more"])
+        result = {}
+        cc.reserve(result, stage)
+        self.assertIn("references/editorial-practice.md", result["craft_checklist"]["more"])
+
     def test_unknown_or_ruleless_principles_fail_loudly(self):
         with self.assertRaisesRegex(ValueError, "unknown principle"):
             cc.rule_lines("no-such-principle")
