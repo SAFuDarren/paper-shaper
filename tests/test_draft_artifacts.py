@@ -79,7 +79,10 @@ class DraftArtifacts(unittest.TestCase):
         same, = out["figure_reuse_candidates"]
         self.assertEqual(same["kind"], "same_bytes")
         self.assertEqual([item["target"] for item in same["uses"]], ["left.svg", "right.svg"])
-        self.assertEqual(out["status"], "clean")
+        self.assertEqual(out["status"], "issues_found")
+        self.assertEqual(out["figure_reuse_status"], "review_required")
+        self.assertEqual(out["unresolved_hyperlinks"], [])
+        self.assertEqual(out["duplicate_hypertargets"], [])
         packet = self.preview()
         self.assertEqual(packet["figure_reuse"]["pending"], [same["id"]])
         self.assertEqual(self.review(packet)["action"], "revise")
@@ -90,7 +93,10 @@ class DraftArtifacts(unittest.TestCase):
         self.assertFalse(accepted["approved"])
         (self.fixture.root / "right.svg").write_bytes(image(level=231))
         self.assertIn("stale review", self.review(packet, reuse=rationale, code=2)["error"])
-        self.assertEqual(self.audit()["figure_reuse_candidates"], [])
+        clean = self.audit()
+        self.assertEqual(clean["figure_reuse_candidates"], [])
+        self.assertEqual(clean["figure_reuse_status"], "clear")
+        self.assertEqual(clean["status"], "clean")
         self.assertEqual(self.review(self.preview())["action"], "deliver_preview")
 
     def test_external_paths_remain_outside_scope(self):

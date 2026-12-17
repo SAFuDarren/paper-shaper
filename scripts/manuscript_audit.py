@@ -723,6 +723,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
         "duplicate_labels": duplicate_labels,
         "missing_figures": missing_figures,
         "figure_reuse_candidates": repeated_figures,
+        "figure_reuse_status": "review_required" if repeated_figures else "clear",
         "unresolved_hyperlinks": unresolved_links,
         "duplicate_hypertargets": duplicate_destinations,
         "missing_includes": missing_includes,
@@ -732,7 +733,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
         result["double_blind_risks"] = blind_risks
     result["status"] = ("issues_found" if any((unresolved_refs, unresolved_citations, draft_markers,
                                             duplicate_labels, missing_figures, missing_includes, blind_risks,
-                                            unresolved_links, duplicate_destinations,
+                                            unresolved_links, duplicate_destinations, repeated_figures,
                                             unreferenced_displays, bib_findings["duplicate_bib_keys"],
                                             bib_findings["incomplete_bib_entries"]))
                         else "clean")
