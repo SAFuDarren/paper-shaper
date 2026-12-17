@@ -239,13 +239,21 @@
 <!-- /principle -->
 
 <!-- principle: craft-template-title -->
-**题名草拟（Title）**。
+**题名草拟（Title）**
 - Template: 确定对象和带范围的结果 → 找实际使用的关键词 → 给出简短的候选题名 → 逐项核正文主张和投稿限制。
+- Derivation: 题名是检索和速览入口，读者需要尽早看到可核验的结论范围。见 `edit-title`。
+- Default: 提供两个短候选并推荐能够保留对象和条件的一个。
+- Exceptions: 投稿渠道要求固定题名结构或形式时按已核规则改写。
+- Check: `check:l2.cross_layer_consistency` 提示范围差异，检索词与期刊要求由作者核实。
 <!-- /principle -->
 
 <!-- principle: craft-template-synthesis -->
-**综述组织（Review article）**。
+**综述组织（Review article）**
 - Template: 研究问题与选文边界 → 可查的证据对照 → 主要一致与分歧 → 按假设归纳原因 → 未决范围与下一步。
+- Derivation: 证据对照解释差异来源，能将文献枚举转成可核的综合结论。见 `edit-review-scope` 与 `edit-synthesis`。
+- Default: 先交代综述类型及检索、纳入、排除的范围，再按问题聚类。
+- Exceptions: 系统与范围综述按各自适用的检索、筛选和报告标准，不把定向选文视作系统覆盖。
+- Check: 按证据表核查选文记录与争议的原文位置，综合力度由作者判断。
 <!-- /principle -->
 
 <!-- principle: craft-template-contributions -->
