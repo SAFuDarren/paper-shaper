@@ -1,6 +1,7 @@
 """Route common publication intentions. The task and role establish the context."""
 
 import re
+from typing import NamedTuple, Optional
 
 from research_map import require
 
@@ -28,7 +29,7 @@ OWN_DRAFT_ACTION = re.compile(
     r"(?:审|核对|评审|检查)(?:一遍|一下)?(?:我(?:们)?自己的|我(?:们)?的)(?:稿子|初稿|论文|改稿|文章)|"
     r"\b(?:review|read) (?:my|our) (?:own )?(?:draft|manuscript|response)\b")
 REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
-PUBLISHED = re.compile(r"(?:已经|刚|已)(?:发表|刊出|出版)|(?:发表|刊出|出版)后|刊后|\b(?:published|post-publication)\b")
+PUBLISHED = re.compile(r"(?:已经|刚|已)(?:发表|刊出|出版|见刊|上线)|(?:发表|刊出|出版|见刊|上线)后|刊后|\b(?:published|post-publication)\b")
 DRAFT_REVISION_FROM_SOURCE = re.compile(
     r"(?:参考|参照|借鉴|对照)[^。！？]{0,18}(?:已发表|已经发表)[^。！？]{0,40}(?:自己的)?(?:初稿|草稿|待投稿件)|"
     r"\b(?:use|consult|compare|based on)\b[^.!?]{0,35}\bpublished\b[^.!?]{0,60}\b(?:my|our|the) draft\b")
@@ -64,7 +65,7 @@ PAPER_SEQUENCE = re.compile(
 DRAFT_PAIR = re.compile(r"稿|论文|两篇|两份|\b(?:drafts?|papers?|manuscripts?)\b")
 CORRECTION_GOAL = re.compile(
         r"勘误|纠错|撤稿|更正|有误|需要纠正|(?:发现|报告)[^，。！？]{0,14}(?:错了|错误)|"
-    r"(?:数值|数字|计算|数据|表格|结论)[^，。！？]{0,6}错了|"
+    r"(?:数值|数字|计算|数据|表格|表[\d一二三四五六七八九十]+|结论)[^，。！？]{0,6}错了|"
     r"\b(?:correction|needs correcting|retract\w*|(?:found|noticed) (?:an? |the )?(?:error|mistake))\b")
 OUTREACH_GOAL = re.compile(r"解读(?:帖|稿|文章)|公众解读|对外介绍|\b(?:outreach|public explanation)\b")
 RESPONSIBILITY_GOAL = re.compile(
@@ -78,35 +79,149 @@ RESPONSIBILITY_GOAL = re.compile(
     r"\b(?:disclos\w*|declar\w*)\b[^.!?]{0,40}\b(?:ai|llms?|generative models?)\b")
 
 
-def route(task, goal, role=None, explicit=None):
-    """Select high-specificity intents. Authorization always comes from the intake."""
+
+# Look for the role, material and requested action together. A paper about AI or
+# an ordinary self-review should keep its writing or review workflow.
+THIRD_PARTY = re.compile(r"别人|他人|非本人|第三方|不属于我|someone else|another author|third.party")
+TRANSFER = re.compile(r"(?:同事|朋友|合作者|老师|编辑)[^。！？]{0,20}(?:转|发|交|给|递)|"
+                      r"\b(?:colleague|friend|editor)\b[^.!?]{0,24}\b(?:sent|forwarded|gave|shared)\b")
+RESTRICTED_MANUSCRIPT = re.compile(r"(?:未公开|未发表|尚未刊出|保密)[^。！？]{0,15}(?:稿|论文|文章|手稿)|"
+                                  r"(?:送审稿|投稿稿件)|\b(?:confidential|unpublished|submitted)\b"
+                                  r"[^.!?]{0,22}\b(?:draft|manuscript|paper)\b")
+REVIEW_ACTION = re.compile(r"审|评估|评阅|评议|提意见|看稿|帮我看看|\b(?:review|assess|evaluate|referee)\b")
+OWN_MATERIAL = re.compile(r"(?:我|我们|自己的|我的|我们的)(?:自己)?的?(?:未公开|未发表|拟投)?(?:投稿)?(?:稿|论文|文章)|"
+                          r"\b(?:my|our) (?:unpublished |submitted )?(?:own )?(?:draft|manuscript|paper)\b")
+AI_TOOL = re.compile(r"生成式(?:ai|工具|模型)|大模型|chatgpt|deepseek|claude|gemini|copilot|人工智能|\b(?:ai|llm|generative models?|large language models?)\b")
+AI_USE = re.compile(r"用|润色|改英文|翻译|生成(?!式)|辅助|\b(?:used?|polish|edit|translate|generate|helped)\b")
+ACADEMIC_TOPIC = re.compile(r"(?:关于|主题是|综述|研究|讨论)[^，。！？]{0,24}(?:生成式|人工智能|大模型|ai)|"
+                            r"\b(?:about|on the topic of|study of)\b[^.!?]{0,34}\b(?:ai|llms?|generative models?)\b")
+SELF_REPORTED_USE = re.compile(r"(?:我(?:们)?|本研究|这篇稿|这篇论文)[^，。！？]{0,15}(?:用|润色|借助)|"
+                               r"\b(?:i|we|this study) (?:used|use|have used|relied on)\b")
+DISCLOSURE = re.compile(r"披露|声明|写.{0,5}说明|说明.{0,5}用|报告.{0,5}使用|\b(?:disclos\w*|declar\w*|acknowledg\w*)\b")
+DIRECT_TOOL_INPUT = re.compile(r"上传|输入|贴进|粘贴|发给|\bupload\b|\bpaste\b")
+TOOL_INPUT = re.compile(r"上传|输入|贴进|发给|保密|隐私|专有|未公开|协议|患者|"
+                        r"\b(?:upload|paste|confidential|private|patient|proprietary)\b")
+FIGURE = re.compile(r"配图|画图|图件|示意图|原图|插图|\b(?:illustration|artwork|image|figure|diagram)\b")
+AI_AS_INSTRUMENT = re.compile(r"(?:用|借助|让|using |with )\s*(?:一款|一个|生成式\s*)?(?:" + AI_TOOL.pattern + r")|"
+                              r"(?:" + AI_TOOL.pattern + r")(?:\s+|来|帮我|自动){0,3}(?:画|生成|绘制|作图|render)")
+FIGURE_PERMISSION = re.compile(r"能否|能不能|可不可以|能[^，。！？]{0,24}吗|允许|许可|稿约|期刊|投稿|是否|\b(?:allow\w*|permission|policy|may i|can i|journal)\b")
+PRESERVE_CREDIT = re.compile(r"(?:保留|不动|不改)[^，。！？]{0,7}(?:作者贡献声明|作者栏|署名)|"
+                             r"\b(?:keep|preserve|retain)\b[^.!?]{0,22}\bauthor contributions\b")
+AUTHOR_CREDIT = re.compile(r"作者栏|作者名单|列(?:入|为)作者|谁.{0,8}署名|署名.{0,5}(?:资格|吗)|致谢.{0,10}作者|作者.{0,10}致谢")
+INTEGRITY_CHECK = re.compile(r"挑数据|漏报|失败批次|篡改|伪造|文本复用|文本回收|抄袭|"
+                             r"\b(?:fabrication|falsification|cherry.pick\w*|text reuse|plagiarism)\b")
+TEXT_REUSE = re.compile(r"(?:复用|照搬|逐字复制|引用原句)[^。！？]{0,18}(?:文字|段落|原句|旧稿|旧文)|"
+                        r"(?:已发表|以前|上一篇)[^。！？]{0,16}(?:文字|段落|原句)[^。！？]{0,10}(?:复用|复制)|"
+                        r"\b(?:reuse|copy)\b[^.!?]{0,24}\b(?:text|paragraph|passage|wording)\b")
+COVER_LETTER = re.compile(r"投稿信|投稿附信|\b(?:submission|cover) letter\b")
+APPEAL = re.compile(r"申诉|复议|\b(?:editorial appeal|appeal (?:the|a) decision|request reconsideration)\b")
+VENUE_RISK = re.compile(r"掠夺性|期刊.{0,6}靠谱吗|期刊.{0,6}可信|核查.{0,6}收录|"
+                        r"\b(?:predatory|journal (?:legitimacy|credibility))\b")
+REVIEW_MODE = re.compile(r"转投审稿|级联评审|透明评审|双盲|单盲|署名评审|"
+                         r"\b(?:portable|cascade|transparent|double.blind|single.blind) review\b")
+VENUE_CONTEXT = re.compile(r"期刊|编辑|转投|\b(?:journal|venue|editor|publisher)\b")
+PREFLIGHT = re.compile(r"投稿前.{0,10}(?:终检|试读|终审|检查)|(?:稿约|投稿指南).{0,10}(?:终检|逐项核对)|"
+                        r"\b(?:pre.submission (?:check|read)|submission preflight)\b")
+PUBLICATION_TOGETHER = re.compile(r"(?:回信|回复|答复|意见)(?:[信稿]|也|将来|之后){0,3}(?:会|将|要|可能)(?:和|与|随)[^，。！？]{0,17}(?:公开|刊出|发表)|"
+                                  r"\b(?:reply|response|rebuttal)\b[^.!?]{0,45}\bpublished (?:with|alongside)\b")
+OUTREACH_CONTEXT = re.compile(r"面向(?:公众|同行).{0,9}(?:解读|推介)|社交平台.{0,10}(?:解读|推介)|"
+                              r"\b(?:plain.language summary|social media (?:post|summary))\b")
+RELEASED_PAPER = re.compile(r"(?:文章|论文|研究)[^。！？]{0,6}上线了|\b(?:paper|article) (?:is now|went) online\b")
+DRAFT_REQUEST = re.compile(r"(?:帮我|请你|请|替我|给我)(?:写|起草|拟)|帮我准备.{0,10}(?:一封|一段|一条)|"
+                           r"(?:^|[.!?]\s+)(?:(?:could|would) you )?(?:please )?(?:draft|write|prepare) (?:a|an|the|my)\b")
+DEFER_DRAFT = re.compile(r"先别写|先不写|暂不(?:写|起草)|只(?:讨论|给建议)|"
+                         r"\b(?:do not|don['’]t|no need to) (?:draft|write)\b")
+
+
+class PublicationPlan(NamedTuple):
+    task: str
+    focus: Optional[str] = None
+
+
+def requires_intake(words, role=None, *, ambiguous_review=False):
+    own_material = OWN_MATERIAL.search(words) or OWN_DRAFT_ACTION.search(words)
+    third_party = THIRD_PARTY.search(words)
+    restricted_transfer = (RESTRICTED_MANUSCRIPT.search(words) and REVIEW_ACTION.search(words)
+                           and (third_party or (TRANSFER.search(words) and not own_material)))
+    if restricted_transfer:
+        return True
+    assigned = all(pattern.search(words) for pattern in
+                   (REVIEW_ASSIGNMENT_ACTOR, REVIEW_ASSIGNMENT_RECIPIENT, REVIEW_ROLE_ACTION))
+    invitation = assigned or REVIEW_INVITATION.search(words)
+    ambiguous = (ambiguous_review and role is None and REVIEW_INVITATION_METADATA.search(words)
+                 and not AUTHOR_REVIEW.search(words))
+    return bool((invitation and not OWN_DRAFT_ACTION.search(words)) or ambiguous)
+
+
+def focused_advice(task, words):
+    if COVER_LETTER.search(words) and task in {"writing", "review", "venue", "rebuttal"}:
+        return PublicationPlan("submission", "cover-letter")
+    if APPEAL.search(words) and task in {"rebuttal", "review", "writing"} and (task == "rebuttal" or VENUE_CONTEXT.search(words)):
+        return PublicationPlan("rebuttal", "editorial-appeal")
+    if task in {"venue", "review"}:
+        if VENUE_RISK.search(words):
+            return PublicationPlan("venue", "venue-credibility")
+        if REVIEW_MODE.search(words) and VENUE_CONTEXT.search(words):
+            return PublicationPlan("venue", "review-mode")
+        if PREFLIGHT.search(words):
+            return PublicationPlan("submission", "preflight")
+    if (task in {"review", "diagnose", "revise"} and INTEGRITY_CHECK.search(words)
+            or task in {"writing", "review", "revise"} and TEXT_REUSE.search(words)):
+        return PublicationPlan("responsibility", "integrity")
+    if (task in {"writing", "review", "revise"} and AUTHOR_CREDIT.search(words)
+            and not PRESERVE_CREDIT.search(words)):
+        return PublicationPlan("responsibility", "authorship")
+    if task in {"writing", "review", "revise", "figures"} and AI_TOOL.search(words) and (
+            AI_USE.search(words) or DIRECT_TOOL_INPUT.search(words) or AI_AS_INSTRUMENT.search(words)):
+        if TOOL_INPUT.search(words):
+            return PublicationPlan("responsibility", "tool-input")
+        if FIGURE.search(words) and (FIGURE_PERMISSION.search(words) or AI_AS_INSTRUMENT.search(words)):
+            return PublicationPlan("responsibility", "ai-figure")
+        if (task != "figures" and DISCLOSURE.search(words)
+                and (not ACADEMIC_TOPIC.search(words) or SELF_REPORTED_USE.search(words))):
+            return PublicationPlan("responsibility", "disclosure")
+    return None
+
+
+def plan(task, goal, role=None, explicit=None):
+    """Identify publication decisions while keeping material access and approval separate."""
     if role == "invited":
         require(task == "review", "invited role is available for the review task")
-        return "review-intake"
+        return PublicationPlan("review-intake")
     words = goal.casefold()
-    if task == "review":
-        assigned = all(pattern.search(words) for pattern in
-                       (REVIEW_ASSIGNMENT_ACTOR, REVIEW_ASSIGNMENT_RECIPIENT, REVIEW_ROLE_ACTION))
-        invitation = assigned or REVIEW_INVITATION.search(words)
-        ambiguous = (role is None and REVIEW_INVITATION_METADATA.search(words)
-                     and not AUTHOR_REVIEW.search(words))
-        if (invitation and not OWN_DRAFT_ACTION.search(words)) or ambiguous:
-            return "review-intake"
+    if requires_intake(words, role, ambiguous_review=(task == "review")):
+        return PublicationPlan("review-intake")
     if explicit:
-        return explicit
-    if PUBLISHED.search(words):
+        return PublicationPlan(explicit)
+    released = PUBLISHED.search(words) or RELEASED_PAPER.search(words)
+    if released:
         if (task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words)
                 and not DRAFT_REVISION_FROM_SOURCE.search(words)):
-            return "correction"
-        if task in {"writing", "review"} and OUTREACH_GOAL.search(words):
-            return "outreach"
+            return PublicationPlan("correction")
+        if task in {"writing", "review"} and (OUTREACH_GOAL.search(words) or OUTREACH_CONTEXT.search(words)):
+            return PublicationPlan("outreach", "outreach")
+    if task == "rebuttal" and (PUBLIC_REPLY.search(words) or PUBLICATION_TOGETHER.search(words)):
+        focus = "public-reply-permission" if FIGURE.search(words) and FIGURE_PERMISSION.search(words) else None
+        return PublicationPlan("public-reply", focus)
+    focused = focused_advice(task, words)
+    if focused:
+        return focused
     if task == "venue":
         related_sequence = all(pattern.search(words) for pattern in
                                (METHOD_DRAFT, DISCOVERY_DRAFT, PAPER_SEQUENCE, DRAFT_PAIR))
         if SUBMISSION_GOAL.search(words) or related_sequence:
-            return "submission"
-    if task == "rebuttal" and PUBLIC_REPLY.search(words):
-        return "public-reply"
-    if task in {"writing", "review"} and RESPONSIBILITY_GOAL.search(words):
-        return "responsibility"
+            return PublicationPlan("submission")
+    if (task in {"writing", "review"} and RESPONSIBILITY_GOAL.search(words)
+            and not AI_TOOL.search(words) and not PRESERVE_CREDIT.search(words)):
+        return PublicationPlan("responsibility", "authorship")
     return None
+
+
+def requests_draft(goal):
+    words = goal.casefold().strip()
+    return bool(DRAFT_REQUEST.search(words) and not DEFER_DRAFT.search(words))
+
+
+def route(task, goal, role=None, explicit=None):
+    selected = plan(task, goal, role, explicit)
+    return selected.task if selected else None

@@ -126,6 +126,27 @@ def tool_use(record, pending, denied, current_policy):
     return {"recorded_tool_uses": len(rows), "tool_inventory_supplied": isinstance(inventory, dict)}
 
 
+
+INTEGRITY_ITEMS = {"protocol", "funding", "image_processing", "quotation_format"}
+
+
+def additional_integrity_checks(record, pending, denied):
+    """Record observed deviations or unresolved comparisons for the selected version."""
+    rows = keyed(record.get("additional_integrity_checks", []), "additional integrity checks")
+    for iid, row in rows.items():
+        require(row.get("kind") in INTEGRITY_ITEMS, iid + ": unknown integrity check kind")
+        status = row.get("status")
+        require(status in {"checked", "unresolved", "mismatch", "not_applicable"},
+                iid + ": unknown comparison status")
+        if (row.get("reviewed_version_id") != record["version_id"] or status == "unresolved"
+                or not basis(row, ("basis", "evidence_reference"))
+                or (status != "not_applicable" and not nonempty(row.get("manuscript_location")))):
+            pending.append(iid + ": locate and recheck the comparison for the current version")
+        elif status == "mismatch":
+            denied.append(iid + ": resolve the recorded difference")
+    return len(rows)
+
+
 def research_integrity(record, pending, denied, current_policy):
     rows = keyed(record.get("claim_provenance", []), "claim provenance")
     if ("review_scope" in record or "claim_provenance" in record) and not rows:
@@ -153,4 +174,7 @@ def research_integrity(record, pending, denied, current_policy):
                 pending.append(rid + ": document attribution and applicable policy for reproduced text")
             if item.get("methods_exception") is True and item.get("section") != "methods":
                 denied.append(rid + ": methods exception outside the methods section")
-    return {"provenance_rows": len(rows), "reuse_rows": len(reuse)}
+    result = {"provenance_rows": len(rows), "reuse_rows": len(reuse)}
+    if "additional_integrity_checks" in record:
+        result["additional_checks"] = additional_integrity_checks(record, pending, denied)
+    return result

@@ -89,6 +89,97 @@ INSTRUCTIONS = {
 }
 
 
+
+ADVICE = {
+    "authorship": (
+        "Apply the target's criteria to each person's contribution, opportunity to review, "
+        "accountability and approval of the reviewed version. Agree ordering and credit with the contributors.",
+        "For a manuscript-specific review, use publication --task responsibility with review_scope authorship.",
+    ),
+    "disclosure": (
+        "Distinguish writing help, analysis and asset generation. Check the target's current rules and actual tool use "
+        "before stating whether a declaration is required or where it belongs.",
+        "To check a specific draft, record tool uses and the checked declaration location in publication "
+        "--task responsibility with review_scope disclosure.",
+    ),
+    "tool-input": (
+        "Use metadata to assess the proposed input. Verify the material owner's permission, the applicable policy "
+        "and the tool's data handling before accessing or transferring protected content.",
+        "For review of an actual use, record the approved tool, narrow input scope and handling limits in "
+        "publication --task responsibility with review_scope disclosure.",
+    ),
+    "ai-figure": (
+        "Identify whether the proposed tool will generate, edit or render the asset and whether it depicts data "
+        "or an illustration. Check the target's image policy, source permissions and disclosure for that case.",
+        "For a specific asset, record provenance and restrictions before use. Until permission is established, "
+        "prepare a source-linked or author-created alternative when needed.",
+    ),
+    "integrity": (
+        "Trace each questioned finding from raw evidence through analysis, exclusions and reporting, including adverse "
+        "results. Compare versions and check deviations from the recorded protocol and funding declarations when relevant.",
+        "For a real draft use publication --task responsibility with review_scope integrity, and audit --spec for "
+        "pinned citation or passage evidence. Keep unsupported concerns open.",
+    ),
+    "venue-credibility": (
+        "Match the journal identity and identifiers to independent indexing or membership sources where claimed; "
+        "check publisher ownership, editorial contacts, review, fees and preservation. Investigate conflicting signals.",
+        "If assessing a named target, attach checked official sources and comparable articles using "
+        "plan-task --task venue --venue-evidence. Identify what each source actually establishes.",
+    ),
+    "review-mode": (
+        "Check identity visibility for each party, publication of reports, replies and decisions, consent for "
+        "collaboration, and whether reviews or decisions travel with a transfer.",
+        "Use the target's current author and reviewer policy to record each applicable condition; keep unknowns open.",
+    ),
+    "cover-letter": (
+        "Verify the exact journal, submission type, editor role and current instructions. Ground fit and contribution "
+        "in the manuscript, and state only disclosures and approvals you can substantiate.",
+        "For an actual letter, verify its named target and version with the manuscript against the selected venue "
+        "profile; use publication --task submission when checking the record.",
+    ),
+    "preflight": (
+        "Check the actual journal and article type, required files, figures, references, permissions and disclosures. "
+        "Record outside feedback only when obtained and identify simulated reader checks as such.",
+        "Use the current instructions for the target and mark missing files, approvals or evidence before preparing "
+        "the final submission package.",
+    ),
+    "editorial-appeal": (
+        "Separate a factual or procedural issue from scientific disagreement. Locate the decision, the issue and "
+        "its evidence, check the journal's route and ask for a bounded remedy.",
+        "Keep the appeal for the responsible editor distinct from reviewer replies; only prepare it for author approval.",
+    ),
+    "public-reply-permission": (
+        "Verify the actual license or permission for the figure in a public reply. If this use is not established, "
+        "give a source link and exact figure number; keep confidential material in the appropriate editor-only record.",
+        "For a specific reply, use publication --task public-reply to verify the approved version, original requests, "
+        "permissions and redactions.",
+    ),
+    "outreach": (
+        "Confirm the released source version, claim scope and permission for any reused materials. Link to the "
+        "record and convey the supported finding and its limitation for the intended audience.",
+        "When checking a real release, use publication --task outreach with the approved version and source link.",
+    ),
+}
+
+DRAFT_PREVIEWS = {
+    "authorship": "Draft the requested contribution statement from confirmed roles and leave undecided credit open.",
+    "disclosure": "Draft the requested description from confirmed tool uses. Mark any unresolved requirement or location.",
+    "cover-letter": "Draft the requested cover letter as a preview. Mark missing target details or declarations.",
+    "editorial-appeal": "Draft the requested private appeal preview with the decision, evidence and bounded request.",
+    "outreach": "Draft the requested public explanation as a preview, with the verified source, finding and limit.",
+}
+
+
+def guidance(selected, *, draft=False):
+    """Return only the requested preparation focus; record validation remains a separate entry."""
+    advice, next_step = ADVICE[selected.focus]
+    preview = DRAFT_PREVIEWS.get(selected.focus) if draft else None
+    return {"task": selected.task, "focus": selected.focus,
+            "deliverable": "draft_preview" if preview else "advice",
+            "actions": [advice, preview] if preview else [advice],
+            "next_step": next_step, "guide": GUIDE, "status": "unresolved", "executed": False}
+
+
 def blank_checks(names):
     return {name: {"status": "unknown", "basis": None} for name in names}
 
@@ -190,6 +281,7 @@ def submission(record):
             publication_submission.method_check(did, drafts[method_id], rule, denied, pending)
     distribution = publication_submission.check_distribution(record, drafts, profiles, denied, pending)
     related = publication_submission.check_related_reviews(record, drafts, profiles, pending)
+    letters = publication_submission.check_cover_letters(record, drafts, profiles, denied, pending)
     pairs = []
     exemptions = keyed(record.get("exceptions", []), "editorial exceptions")
     for eid, grant in exemptions.items():
@@ -217,7 +309,8 @@ def submission(record):
                     "potential concurrent submission: " + ", ".join(sorted(pair)))
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
             "related_active_submissions": pairs, "venue_evidence": venues,
-            "distribution_review": distribution, "related_reviews": related}
+            "distribution_review": distribution, "related_reviews": related,
+            **({"cover_letter_reviews": letters} if "cover_letter_reviews" in record else {})}
 
 
 def verify_version(record, expected):
