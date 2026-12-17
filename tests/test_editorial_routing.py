@@ -147,6 +147,16 @@ class EditorialRouting(unittest.TestCase):
                                        "--goal", goal, "--compact"))
         self.assertEqual(override["section"], "title")
 
+    def test_recognized_explicit_section_aliases_use_the_same_guidance(self):
+        for alias, section in (("introduction", "intro"), ("引言", "intro"), ("related work", "related-work")):
+            with self.subTest(alias=alias):
+                plan = json.loads(self.cli("plan-task", "--task", "revise", "--section", alias,
+                                           "--goal", "Retain the example on the known domain.", "--compact"))
+                self.assertEqual(plan["section"], section)
+                if section == "intro":
+                    self.assertIn("确认演示与结论前提可同时成立", plan["editorial_checks"]["focus"])
+                    self.assertIn("缺证明或对照时缩小结论", plan["editorial_checks"]["focus"])
+
     def test_whole_paper_outline_or_approach_is_advice(self):
         for goal, expected in (
             ("先别动正文，帮我捋下论文的故事", "approach"),

@@ -96,10 +96,10 @@ def section_from(text):
         for match in pattern.finditer(text):
             if any(add.match(text, match.end()) for add in ADDITIONAL_UNIT):
                 return None
-            label = re.sub(r"\s+", "-", match["unit"].lower())
-            if label == "abstract" and ABSTRACT_COMPOUND.match(text, match.end()):
+            section = editorial.section_name(match["unit"])
+            if section == "abstract" and ABSTRACT_COMPOUND.match(text, match.end()):
                 continue
-            sections.add(editorial.UNIT_NAMES.get(label, label))
+            sections.add(section)
     sections.intersection_update(editorial.SECTIONS)
     return sections.pop() if len(sections) == 1 else None
 

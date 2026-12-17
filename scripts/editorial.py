@@ -50,14 +50,18 @@ UNIT_NAMES = {
 }
 
 
+def section_name(label):
+    """Normalize a section name and resolve a documented alias."""
+    key = "-".join(label.lower().split())
+    return UNIT_NAMES.get(key, key)
+
+
 def unit_section(unit):
     """Use exact unit labels. Unknown or conflicting section names keep stage defaults."""
     if not isinstance(unit, dict):
         return None
-    labels = (str(unit.get(k) or "").strip().lower().replace(" ", "-") for k in ("id", "title"))
-    known = {UNIT_NAMES.get(label, label) for label in labels} & SECTIONS.keys()
+    known = {section_name(str(unit.get(k) or "")) for k in ("id", "title")} & SECTIONS.keys()
     return next(iter(known)) if len(known) == 1 else None
-
 
 def principles(task, general, kinds, section):
     if section:

@@ -26,7 +26,8 @@ CORE_COMMANDS = {
 
 
 def add_evidence_scope(parser):
-    parser.add_argument("--section", choices=editorial.SECTIONS, help="focus writing, revision or review on one unit")
+    parser.add_argument("--section", type=editorial.section_name, choices=editorial.SECTIONS,
+                        help="focus on one unit; recognizable names such as introduction also work")
     parser.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
     parser.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
