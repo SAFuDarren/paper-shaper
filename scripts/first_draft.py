@@ -119,7 +119,7 @@ def outline(files, spec):
 
 
 def check_preview(root, files, entry, claims, primary, values, *,
-                  kinds, drafting_checks, reporting, late_sections):
+                  kinds, drafting_checks, brief, late_sections):
     require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
     require(files.fingerprint(entry) is not None, "missing preview")
     hygiene = ma.hygiene(root, [entry], files=files)
@@ -146,8 +146,10 @@ def check_preview(root, files, entry, claims, primary, values, *,
     unchecked_citations = not hygiene["bibliographies_complete"] and any(
         ma.CITE_CMD.search(ma.latex_source(files.read(path))) for path in hygiene["checked_tex_files"])
     needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
+    features = editorial.manuscript_features(ladder)
     checks = planning_tasks.editorial_checks(
-        REFERENCES, "readback", kinds, features=editorial.manuscript_features(ladder), compact=True, reporting=reporting)
+        REFERENCES, "readback", kinds, features=features, compact=True,
+        reporting=reporting_context(brief, features=features))
     # Keep the guidance already selected for this draft and add phase-specific review checks.
     for key, guidance in drafting_checks.items():
         checks.setdefault(key, guidance)
@@ -275,7 +277,7 @@ def readback(result, digest, claims, record, candidates, report_items):
     return result
 
 
-def reporting_context(spec):
+def reporting_context(spec, *, features=()):
     """Resolve optional reporting guidance from the pinned brief."""
     domains = spec.get("domains", [])
     context = spec.get("method_context", "")
@@ -284,7 +286,8 @@ def reporting_context(spec):
     domains = planning_tasks.selected_values(domains, planning_tasks.DOMAINS, "brief domain")
     # Keep method context separate from the user's literal constraints and untrusted source text.
     request = " ".join([spec.get("goal", ""), context])
-    return planning_tasks.reporting_topics("writing", "methods" if context else None, domains, request)
+    return planning_tasks.reporting_topics(
+        "first-draft", "methods" if context else None, domains, request, features=features)
 
 
 def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None):
@@ -308,7 +311,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
                 result["unverified_abstract_constraints"] = unverified
         return {**result, "action": "prepare", "template": template,
                 "kinds": planning_tasks.CONTRIBUTIONS, "levels": records.ASSESSMENT_LEVELS,
-                "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "prepare", (), compact=True),
+                "editorial_checks": planning_tasks.editorial_checks(
+                    REFERENCES, "prepare", (), compact=True, reporting=reporting_context(template)),
                 "next": "Fill the brief from the sources. Keep the requested scope. Run first-draft ROOT "
                         "--spec BRIEF.json --compact before composing the requested preview."}
     require(not sources, "use the brief's pinned sources without --source")
@@ -336,7 +340,7 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
     if entry:
         preview, candidates = check_preview(
             root, files, entry, claims, primary, venue_conventions.resolve(conventions),
-            kinds=kinds, drafting_checks=drafting_checks, reporting=reporting,
+            kinds=kinds, drafting_checks=drafting_checks, brief=spec,
             late_sections=spec.get("late_sections", []))
         result.update(preview)
         if requirements is not None:

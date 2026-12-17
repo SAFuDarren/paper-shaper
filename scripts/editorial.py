@@ -18,6 +18,7 @@ SECTIONS = {
     "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
     "results": Section(("results", "craft-carrier", "craft-l3-argument"), ("paragraph",), ("story",)),
     "discussion": Section(("argument", "craft-l3-tone"), ("discussion",), ("discussion", "adverse")),
+    "caption": Section(("craft-displays",), (), ("display",)),
     "supplement": Section(("notation",), ("notation",), ("supplement",)),
 }
 OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
@@ -43,7 +44,10 @@ UNIT_NAMES = {
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
     "标题": "title", "题目": "title", "题名": "title", "综述": "review-article", "讨论": "discussion",
     "implications": "discussion", "discussion-and-future-work": "discussion", "讨论与展望": "discussion",
+    "caption": "caption", "captions": "caption", "figure-caption": "caption", "figure-legend": "caption",
+    "图注": "caption", "图例": "caption", "图例说明": "caption",
     "appendix": "supplement", "附录": "supplement", "补充材料": "supplement",
+    "支持信息": "supplement", "补充信息": "supplement",
     "supplementary-information": "supplement", "supplementary-material": "supplement",
     "supplementary-materials": "supplement", "supporting-information": "supplement",
     "result": "results",
