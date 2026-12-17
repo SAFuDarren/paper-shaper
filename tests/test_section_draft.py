@@ -116,6 +116,54 @@ class SectionDraft(unittest.TestCase):
         self.assertEqual(mixed["writing_requirements"]["checks"], {})
         self.assertTrue(mixed["writing_requirements"]["unverified"])
 
+    def test_prose_bound_to_the_requested_section_enforces_its_wording(self):
+        cases = (
+            ("abstract", '摘要正文最多6词。摘要正文必须包含“paired shifts”，禁止“significant”。',
+             "paired shifts", "significant"),
+            ("results", '请写英文结果段，结果段正文必须保留“paired trials”，不能说“superior”。',
+             "paired trials", "superior"),
+            ("abstract", 'The body of the abstract must include “paired shifts” and exclude “significant”.',
+             "paired shifts", "significant"),
+        )
+        for section, goal, required, forbidden in cases:
+            with self.subTest(section=section, goal=goal):
+                plan = self.call(goal, section=section)
+                checks = plan["writing_requirements"]["checks"]
+                self.assertEqual(checks["require"], [required])
+                self.assertEqual(checks["forbid"], [forbidden])
+                bad = self.readback(f"We report {forbidden} outcomes.", goal, section=section, code=1)
+                self.assertEqual(bad["constraint_status"], "revise")
+                self.assertIn({"missing_text": required}, bad["constraint_result"]["failures"])
+                self.assertIn({"unexpected_text": forbidden}, bad["constraint_result"]["failures"])
+                passed = self.readback(f"We used {required}.", goal, section=section)
+                self.assertEqual(passed["constraint_status"], "passed")
+
+    def test_bare_body_stays_unverified_and_full_manuscript_body_is_out_of_scope(self):
+        for section, goal in (
+            ("abstract", '只要一个英文摘要，不超过 62 词，正文必须包含 “paired shifts”，禁止 “significant”。'),
+            ("results", '只写一段英文结果，正文必须保留“paired trials”。'),
+        ):
+            with self.subTest(section=section):
+                packet = self.call(goal, section=section)
+                spec = packet["writing_requirements"]
+                self.assertTrue(spec["unverified"])
+                self.assertNotIn("require", spec["checks"])
+                receipt = self.readback("The output has neither phrase.", goal, section=section, code=1)
+                self.assertEqual(receipt["constraint_status"], "unverified")
+        for goal in (
+            '只改摘要，正文不要动，摘要正文最多6词。',
+            '整篇稿件正文最多1词，摘要正文最多6词，必须保留“paired shifts”。',
+            '引言正文必须包含“attribution”。摘要最多6词。',
+            'The manuscript body must include “attribution”. The abstract has at most 6 words.',
+            'The abstract has at most 6 words. The main body must include “attribution”.',
+        ):
+            with self.subTest(goal=goal):
+                planned = self.call(goal)
+                self.assertEqual(planned["writing_requirements"]["checks"].get("max_words"), 6)
+                self.assertFalse(planned["writing_requirements"]["unverified"])
+                self.assertNotIn("attribution", planned["writing_requirements"]["checks"].get("require", []))
+                self.assertEqual(self.readback("We used paired shifts.", goal)["constraint_status"], "passed")
+
     def test_revision_uses_same_requested_constraints(self):
         goal = "Modify the abstract. Retain \"paired trials\" and use at most 4 words."
         normal = self.readback("Use paired trials.", goal)

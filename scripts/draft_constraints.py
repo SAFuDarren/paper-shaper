@@ -274,6 +274,47 @@ def pattern_text(clause):
     return BODY_ONLY.sub(" ", STRUCTURE_SERIES.sub(" ", text))
 
 
+AMBIGUOUS_BODY = "ambiguous-body"
+BODY_LABELS = {"body", "正文"}
+BODY_SUFFIX = re.compile(r"\s*(?:['’]s|的)?\s*(?:章节|部分|段落?|节|section(?:['’]s)?)?\s*的?\s*", re.I)
+BODY_PREFIX = re.compile(r"\s+of\s+(?:the\s+)?", re.I)
+FULL_BODY = re.compile(
+    r"(?:整篇(?:论文|文章|稿件)?|全文|全稿|论文|文章|稿件)\s*的?\s*$"
+    r"|\b(?:main|(?:paper|manuscript|article)(?:['’]s)?(?:\s+main)?)\s*$",
+    re.I,
+)
+SECTION_SUBJECT = re.compile(r"\s*(?:(?:the|a|an|this|our|my)\s+|(?:本|该|此|这(?:个|段|节|篇)))?\s*", re.I)
+
+
+def section_scope(text):
+    """Distinguish the named section's prose, whole-manuscript body, and bare body."""
+    matches = list(SECTION_MENTION.finditer(text))
+    if not matches:
+        return set()
+    prefix = text[:matches[0].start()]
+    if not (
+        SECTION_SUBJECT.fullmatch(prefix) or FULL_BODY.search(prefix) or PHRASE_WRITING.search(prefix) or
+        any(SCOPE_PREPOSITION.search(text[:match.start()]) for match in matches) or
+        BOUND_CUE.search(text) or JOINT_SCOPE.search(text)
+    ):
+        return set()
+    labels = [match[0].casefold() for match in matches]
+    scoped = set()
+    for index, (label, match) in enumerate(zip(labels, matches)):
+        if label not in BODY_LABELS:
+            scoped.add(SECTION_KEYS[label])
+        elif ((index > 0 and labels[index - 1] not in BODY_LABELS
+               and BODY_SUFFIX.fullmatch(text[matches[index - 1].end():match.start()]))
+              or (index + 1 < len(matches) and labels[index + 1] not in BODY_LABELS
+                  and BODY_PREFIX.fullmatch(text[match.end():matches[index + 1].start()]))):
+            continue
+        elif FULL_BODY.search(text[:match.start()]):
+            scoped.add("other")
+        else:
+            scoped.add(AMBIGUOUS_BODY)
+    return scoped
+
+
 def focused(goal, section):
     """Resolve requirements for an already selected section without applying unrelated section limits."""
     limits, unverified = {}, []
@@ -282,18 +323,13 @@ def focused(goal, section):
         if not clause:
             continue
         text = pattern_text(clause)
-        matches = list(SECTION_MENTION.finditer(text))
-        # Treat section labels as instructions, not incidental prose such as "report the methods".
-        explicit = {SECTION_KEYS[m[0].casefold()] for m in matches} if matches and (
-            not text[:matches[0].start()].strip() or PHRASE_WRITING.search(text[:matches[0].start()]) or
-            any(SCOPE_PREPOSITION.search(text[:match.start()]) for match in matches) or
-            BOUND_CUE.search(text) or JOINT_SCOPE.search(text)
-        ) else set()
+        explicit = section_scope(text)
         if explicit:
             scoped = explicit
-        if section not in scoped:
+        if section not in scoped and AMBIGUOUS_BODY not in scoped:
             continue
-        blocked = len(scoped) > 1 or bool(WHITESPACE_REQUIRED.search(text) or PER_CANDIDATE.search(text))
+        blocked = (AMBIGUOUS_BODY in scoped or len(scoped) > 1
+                   or bool(WHITESPACE_REQUIRED.search(text) or PER_CANDIDATE.search(text)))
         added, unknown = clause_limits(clause, text, blocked, separate_han=True)
         merge(limits, added)
         if unknown:
