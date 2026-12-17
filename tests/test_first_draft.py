@@ -124,6 +124,68 @@ class FirstDraft(unittest.TestCase):
             if marker:
                 self.assertEqual(result["action"], "revise")
 
+    def test_abstract_only_primary_blocks_even_a_positive_readback(self):
+        brief = self.brief()
+        claim = brief["claims"][0]["statement"]
+        text = (PAPER.split(r"\section", 1)[0]
+                .replace("Calibration reduces error for a fixed distribution.", claim)
+                + "\\section{Setup}\n\\end{document}\n")
+        self.paper.write_text(text, encoding="utf-8")
+        args = ["--entry", self.paper.name]
+        full = self.check(brief, *args)
+        short = self.check(brief, *args, "--compact")
+        self.assertEqual(full["missing"], short["missing"])
+        self.assertIn("primary_claim_in_main_text", short["missing"])
+        self.assertEqual(full["readback_template"], short["readback_template"])
+        record = short["readback_template"]
+        record["readings"]["skim_path"].update(problem="Error", claim="Fixed only", evidence="Theorem",
+                                               matches_l0=True, quoted_passages=[claim])
+        record["judgments"][0].update(support="supported", reason="Synthetic support judgment")
+        path = self.root / "reading.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        result = self.check(brief, *args, "--readback", path, "--compact")
+        self.assertEqual(result["action"], "revise")
+        self.assertFalse(result["approved"])
+
+    def test_primary_anchor_follows_environments_across_literal_inputs(self):
+        brief = self.brief()
+        claim = brief["claims"][0]
+        child = self.root / "result.tex"
+        label = r"\label{fixed:claim}"
+        for form in ("quote", "label"):
+            if form == "quote":
+                claim["use"] = {"path": child.name, "quote": claim["statement"]}
+            else:
+                claim["use"] = {"path": child.name, "label": "fixed:claim", "start": 1, "end": 1}
+            child.write_text(claim["statement"] + label, encoding="utf-8")
+            include = r"\input{result}"
+            for env in ("abstract", "abstract*"):
+                abstract = f"\\begin{{{env}}}{include}\\end{{{env}}}"
+                text = PAPER.replace(claim["statement"], "Unrelated remark.")
+                text = text.replace(r"\begin{abstract}", abstract + "\n" + r"\begin{abstract}")
+                self.paper.write_text(text, encoding="utf-8")
+                with self.subTest(anchor=form, abstract=env):
+                    result = self.check(brief, "--entry", self.paper.name)
+                    self.assertIn("primary_claim_in_main_text", result["missing"])
+            body = PAPER.replace(claim["statement"], include).replace("A fixed window controls drift", "What changes")
+            self.paper.write_text(body, encoding="utf-8")
+            with self.subTest(anchor=form, abstract=False):
+                result = self.check(brief, "--entry", self.paper.name)
+                self.assertNotIn("primary_claim_in_main_text", result["missing"])
+            if form == "label":
+                claim["use"]["path"] = self.paper.name
+                claim["use"].update(start=8, end=8)
+                # A line range that overlaps the main text cannot turn the abstract label into a body anchor.
+                same_line = PAPER.replace(
+                    r"\end{abstract}", label + r"\end{abstract} Unrelated remark.")
+                self.paper.write_text(same_line, encoding="utf-8")
+                missing = self.check(brief, "--entry", self.paper.name)["missing"]
+                self.assertIn("primary_claim_in_main_text", missing)
+                self.paper.write_text(same_line.replace(
+                    label + r"\end{abstract}", r"\end{abstract}" + label), encoding="utf-8")
+                missing = self.check(brief, "--entry", self.paper.name)["missing"]
+                self.assertNotIn("primary_claim_in_main_text", missing)
+
     def test_readback_pins_current_draft_and_checks_judgments(self):
         brief = self.brief()
         self.paper.write_text(PAPER, encoding="utf-8")
@@ -230,6 +292,8 @@ class FirstDraft(unittest.TestCase):
         self.assertEqual(short["abstract_result"]["words"], 7)
         self.assertNotIn("passages", short["order"][0])
         self.assertIn("passages", full["order"][0])
+        self.assertEqual(short["order"][0]["evidence"], brief["claims"][0]["evidence"])
+        self.assertEqual(short["locations"]["bound"]["sha256"], full["locations"]["bound"]["sha256"])
         record = short["readback_template"]
         record["readings"]["skim_path"].update(problem="Calibration", claim="Bounded", evidence="Theorem",
                                                quoted_passages=["fixed distribution"], matches_l0=True)
@@ -245,6 +309,45 @@ class FirstDraft(unittest.TestCase):
         self.assertFalse(result["approved"])
         brief["goal"] = "Write in French."
         self.assertIn("stale", self.check(brief, *args, code=2)["error"])
+
+    def test_compact_drafting_keeps_writing_directions_and_pinned_evidence(self):
+        passage = "Synthetic fixed-window passage. " * 120
+        self.notes.write_text(passage + "\n", encoding="utf-8")
+        brief = self.brief()
+        primary = brief["claims"][0]
+        for index, kind in enumerate(("tool", "negative", "theory", "theory", "theory", "theory")):
+            brief["claims"].append(dict(primary, id=f"claim-{index}", kind=kind, depends_on=[primary["id"]]))
+        full = self.check(brief)
+        short = self.check(brief, "--compact")
+        self.assertEqual(full["writing_path"], short["writing_path"])
+        self.assertEqual(list(short["writing_path"]["result_forms"]), ["theory", "tool", "negative"])
+        self.assertEqual(short["editorial_checks"], full["editorial_checks"])
+        self.assertEqual(short["source_pins"], brief["sources"])
+        for row, complete, compact in zip(brief["claims"], full["order"], short["order"]):
+            self.assertEqual(compact["evidence"], row["evidence"])
+            self.assertEqual(compact["warrant"], row["warrant"])
+            self.assertEqual(compact["challenge"], row["challenge"])
+            self.assertEqual(compact["depends_on"], row["depends_on"])
+            self.assertEqual(complete["passages"][0]["text"], passage)
+        self.assertLess(len(json.dumps(short)), len(json.dumps(full)) // 2)
+        self.assertNotIn(passage, json.dumps(short))
+
+    def test_compact_drafting_keeps_whole_short_excerpts_once_within_budget(self):
+        lines = [f"{index}: " + "Synthetic passage. " * 48 for index in range(6)]
+        self.notes.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        brief = self.brief()
+        first = brief["claims"][0]
+        first["evidence"] += [{"path": self.notes.name, "start": line, "end": line} for line in range(2, 7)]
+        primary = dict(first, id="primary", depends_on=["bound"], evidence=[first["evidence"][0]])
+        brief["claims"].append(primary)
+        brief["primary"] = "primary"
+        short = self.check(brief, "--compact")
+        premise, conclusion = short["order"]
+        self.assertEqual(conclusion["passages"][0]["text"], lines[0])
+        self.assertEqual(premise["evidence"], first["evidence"])
+        texts = [ref["text"] for step in short["order"] for ref in step["passages"]]
+        self.assertEqual(texts, lines[1:4] + lines[:1])
+        self.assertLessEqual(sum(map(len, texts)), 4000)
 
     def test_abstract_requirements_override_positive_self_review(self):
         brief = self.brief()
