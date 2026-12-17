@@ -81,6 +81,8 @@ class EditorialRouting(unittest.TestCase):
         self.assertTrue({"dome", "aime", "transparency", "resource-report", "stat-report", "analysis-plan",
                          "selection", "release", "reuse"} <= checks.keys())
         self.assertIn("独立单位", checks["stat-report"])
+        self.assertIn("零假设、检验统计量、参考分布和前提", checks["stat-report"])
+        self.assertIn("版本化数据、预处理和分析命令", checks["stat-report"])
         self.assertIn("排除规则", checks["analysis-plan"])
         self.assertIn("许可", checks["release"])
         self.assertIn("报告透明度", checks["transparency"])

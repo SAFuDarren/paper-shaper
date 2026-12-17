@@ -12,7 +12,7 @@
     "R08": {"principles": ["rigor", "revision-passes", "craft-l2", "craft-l3-tone", "craft-claim-integrity", "craft-l4", "edit-appraise", "edit-adverse", "edit-responsibility", "edit-correction-impact"], "conventions": ["limitations", "future_work", "abstract_numbers", "abstract_shape"]}
   },
   "passes": {
-    "skeleton": {"principles": ["decision-cards", "rigor", "craft-l0", "craft-l1", "edit-adverse", "edit-reader-repair"], "conventions": ["future_work", "limitations"]},
+    "skeleton": {"principles": ["decision-cards", "rigor", "craft-l0", "craft-l1", "edit-adverse", "edit-reader-repair"], "priority": {"edit-reader-repair": 2}, "conventions": ["future_work", "limitations"]},
     "displays": {"principles": ["craft-carrier", "craft-displays", "craft-l1", "edit-display"], "priority": {"craft-carrier": 4}, "conventions": ["figure1_teaser"]},
     "paragraphs": {"principles": ["craft-template-paragraph", "craft-l2", "craft-l3-paragraphs", "craft-counter-rules"], "conventions": ["paragraph_lines", "section_titles"]},
     "sentences": {"principles": ["craft-l3-tone", "craft-l3-sentences", "craft-template-notation"], "conventions": ["citation_style", "voice"]}

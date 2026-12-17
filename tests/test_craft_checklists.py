@@ -84,6 +84,8 @@ class GenerationTest(unittest.TestCase):
         skeleton = report["pass_checklists"]["skeleton"]
         self.assertTrue(any("必需" in line for line in skeleton["items"]))
         self.assertTrue(any("复述不出主张" in line for line in skeleton["items"]))
+        self.assertTrue(any("读者对主题提不起兴趣" in line for line in skeleton["items"]))
+        self.assertEqual(len(cc.rule_lines("edit-reader-repair")), 9)
         self.assertIn("references/editorial-practice.md", skeleton["more"])
 
     def test_carrier_principles_keep_figure_table_prose_and_schematic_intact(self):
