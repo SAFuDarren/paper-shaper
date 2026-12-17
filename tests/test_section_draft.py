@@ -3,13 +3,12 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 
+from framework_cli_fixture import run_framework
 
-CLI = Path(__file__).resolve().parents[1] / "scripts" / "framework.py"
+
 GOAL = ("用英文按背景–方法–结果–结论四句写一个摘要，最多65词，"
         "必须包括“paired trials”，不能说“superior”，只交正文。")
 
@@ -22,10 +21,10 @@ class SectionDraft(unittest.TestCase):
         self.draft = self.root / "单节 text.txt"
 
     def call(self, goal, *flags, section="abstract", task="writing", code=0):
-        cmd = [sys.executable, "-B", str(CLI), "plan-task", "--task", task, "--goal", goal, "--compact", *flags]
+        cmd = ["plan-task", "--task", task, "--goal", goal, "--compact", *flags]
         if section:
             cmd.extend(["--section", section])
-        done = subprocess.run(cmd, cwd=self.root, capture_output=True, text=True, encoding="utf-8", timeout=45)
+        done = run_framework(*cmd, cwd=self.root)
         self.assertEqual(done.returncode, code, done.stderr or done.stdout)
         return json.loads(done.stderr if code == 2 else done.stdout)
 

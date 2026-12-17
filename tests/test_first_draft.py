@@ -6,8 +6,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "scripts" / "framework.py"
+from framework_cli_fixture import CLI, run_framework
 
 PAPER = r"""\documentclass{article}
 \newtheorem{theorem}{Theorem}
@@ -40,8 +39,7 @@ class FirstDraft(unittest.TestCase):
         self.spec = self.root / "brief.json"
 
     def cli(self, *flags, code=0):
-        p = subprocess.run([sys.executable, "-B", str(CLI), "first-draft", str(self.root), *map(str, flags)],
-                           capture_output=True, encoding="utf-8", timeout=40, cwd=self.root)
+        p = run_framework("first-draft", self.root, *flags, cwd=self.root)
         self.assertEqual(p.returncode, code, p.stderr or p.stdout)
         return json.loads(p.stderr if code == 2 else p.stdout)
 

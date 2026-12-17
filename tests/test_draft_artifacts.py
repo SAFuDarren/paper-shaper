@@ -2,11 +2,11 @@
 
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 
+
+from framework_cli_fixture import run_framework
 import test_first_draft as fixtures
 
 
@@ -27,9 +27,8 @@ class DraftArtifacts(unittest.TestCase):
         self.fixture.paper.write_text(text, encoding="utf-8")
 
     def audit(self):
-        cmd = [sys.executable, "-B", str(fixtures.CLI), "audit", str(self.fixture.root),
-               "--existing", "--review", *self.args]
-        result = subprocess.run(cmd, encoding="utf-8", capture_output=True, check=True, timeout=40)
+        result = run_framework("audit", self.fixture.root, "--existing", "--review", *self.args)
+        result.check_returncode()
         return json.loads(result.stdout)["hygiene"]
 
     def preview(self):

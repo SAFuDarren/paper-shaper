@@ -1,14 +1,12 @@
 """Route only the checks and templates needed for the current decision."""
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 
+from framework_cli_fixture import run_framework
+
 ROOT = Path(__file__).resolve().parents[1]
-CLI = ROOT / "scripts" / "framework.py"
-sys.path.insert(0, str(CLI.parent))
 
 import editorial
 import craft_checklists
@@ -18,8 +16,7 @@ import planning_tasks
 
 class EditorialRouting(unittest.TestCase):
     def cli(self, *args, code=0):
-        p = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
-                           encoding="utf-8", capture_output=True, timeout=30)
+        p = run_framework(*args)
         self.assertEqual(p.returncode, code, p.stderr or p.stdout)
         return p.stderr if code else p.stdout
 

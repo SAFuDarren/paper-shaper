@@ -1,6 +1,7 @@
 """Synthetic CLI tests for role-specific review and publication decisions."""
 from copy import deepcopy
 from datetime import date, timedelta
+from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -9,7 +10,8 @@ import sys
 import tempfile
 import unittest
 
-CLI = Path(__file__).resolve().parents[1] / "scripts" / "framework.py"
+from framework_cli_fixture import CLI, run_framework
+
 PAPER = r"\documentclass{article}\begin{document}\section{Results}A bounded result.\end{document}"
 TODAY = date.today().isoformat()
 POLICY = {"url": "https://example.org/policy", "rule": "Synthetic scoped authorization.", "checked_on": TODAY}
@@ -21,9 +23,12 @@ class PublicationTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
 
-    def cli(self, *args, code=0):
-        result = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
-                                capture_output=True, encoding="utf-8", cwd=self.root, timeout=30)
+    def cli(self, *args, code=0, process=False):
+        if process:
+            result = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
+                                    capture_output=True, encoding="utf-8", cwd=self.root, timeout=30)
+        else:
+            result = run_framework(*args, cwd=self.root)
         self.assertEqual(result.returncode, code, result.stderr or result.stdout)
         return json.loads(result.stderr if code == 2 else result.stdout)
 
@@ -79,40 +84,41 @@ class PublicationTest(unittest.TestCase):
         self.assertIn("review_steps", own)
 
     def test_invited_audit_fails_closed_before_bundle_access(self):
+        cli = partial(self.cli, process=True)
         bundle = self.root / "nonexistent"
         flags = ["audit", bundle, "--existing", "--review", "--entry", "main.tex",
                  "--review-role", "invited", "--compact"]
-        missing = self.cli(*flags, "--render-md", code=1)
+        missing = cli(*flags, "--render-md", code=1)
         self.assertEqual(missing["manuscript_access"], "blocked")
-        record = self.record("review-intake")
+        record = cli("publication", "--task", "review-intake")["template"]
         record.update(scope={"invitation_id": "synthetic", "venue": "Mock venue", "track": "Methods",
                              "bundle": str(bundle), "entry": "main.tex", "mode": "local_agent"},
                       policy=POLICY)
         self.attest(record)
         checks = record["checks"]
         checks["agent_use_authorized"]["status"] = "no"
-        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        blocked = cli(*flags, "--review-intake", self.write(record), code=1)
         self.assertIn("agent_use_authorized", blocked["needs_action"])
         checks["agent_use_authorized"]["status"] = "yes"
         checks["co_review_authorized"]["status"] = "unknown"
-        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        blocked = cli(*flags, "--review-intake", self.write(record), code=1)
         self.assertIn("co_review_authorized", blocked["unresolved"])
         checks["co_review_authorized"]["status"] = "not_applicable"
         record["policy"] = dict(POLICY, valid_until=(date.today() - timedelta(days=1)).isoformat())
-        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        blocked = cli(*flags, "--review-intake", self.write(record), code=1)
         self.assertIn("current_review_policy", blocked["unresolved"])
         record["policy"] = POLICY
         bundle.mkdir()
         (bundle / "main.tex").write_text(PAPER, encoding="utf-8")
         record["scope"]["entry"] = "another.tex"
-        blocked = self.cli(*flags, "--review-intake", self.write(record), code=1)
+        blocked = cli(*flags, "--review-intake", self.write(record), code=1)
         self.assertIn("scope.entry_mismatch", blocked["needs_action"])
         record["scope"]["entry"] = "main.tex"
         checks["co_review_authorized"]["status"] = "yes"
-        allowed = self.cli(*flags, "--review-intake", self.write(record))
+        allowed = cli(*flags, "--review-intake", self.write(record))
         self.assertTrue(allowed["review_intake"]["local_review_permitted_as_recorded"])
         self.assertFalse(allowed["review_intake"]["external_tool_permission"])
-        author = self.cli("audit", bundle, "--existing", "--review", "--entry", "main.tex", "--compact")
+        author = cli("audit", bundle, "--existing", "--review", "--entry", "main.tex", "--compact")
         self.assertNotIn("review_intake", author)
         self.assertEqual(allowed["review_brief"], author["review_brief"])
 
