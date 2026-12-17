@@ -22,14 +22,15 @@ SECTIONS = {
 }
 OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
 MEASURED = OBSERVATIONAL_OR_EXPERIMENTAL | {"tool"}
+DRAFT_CHECKS = ("story", "prose", "credit", "title", "abstract")
 TASK_CHECKS = {
     "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
     "shaping": ("focus", "story"), "results": ("story",),
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
     "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
     "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
-    "prepare": ("focus", "prewrite", "adverse"), "first-draft": ("story", "prose", "credit", "title", "abstract"),
-    "readback": ("appraise", "adverse"),
+    "prepare": ("focus", "prewrite", "adverse"), "first-draft": DRAFT_CHECKS,
+    "readback": ("appraise", "adverse", *DRAFT_CHECKS),
 }
 KIND_CHECKS = {
     "theory": ("proof",), "empirical": ("selection",), "causal": ("mechanism",),

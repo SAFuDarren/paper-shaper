@@ -121,7 +121,28 @@ class EditorialRouting(unittest.TestCase):
         self.assertTrue({"compare", "selection", "reuse", "stat-report", "analysis-plan", "release",
                          "dome", "discussion"} <= set(readback))
         theory = editorial.groups("readback", ["theory"], features=set())
-        self.assertEqual(set(theory), {"appraise", "adverse", "proof"})
+        self.assertEqual(set(theory), {"appraise", "adverse", "proof", *editorial.DRAFT_CHECKS})
+
+    def test_first_draft_retains_all_selected_writing_rules_for_all_contributions(self):
+        import test_first_draft as drafts
+
+        for kind in planning_tasks.CONTRIBUTIONS:
+            with self.subTest(contribution=kind):
+                example = drafts.FirstDraft()
+                example.setUp()
+                try:
+                    brief = example.brief()
+                    brief["claims"][0]["kind"] = kind
+                    before = example.check(brief, "--compact")
+                    self.assertEqual(before["action"], "draft")
+                    example.paper.write_text(drafts.PAPER, encoding="utf-8")
+                    after = example.check(brief, "--entry", example.paper.name, "--compact")
+                    self.assertTrue({"title", "abstract", "credit"} <= after["editorial_checks"].keys())
+                    for group, text in before["editorial_checks"].items():
+                        self.assertEqual(after["editorial_checks"].get(group), text, group)
+                    self.assertFalse({"display", "supplement"} & after["editorial_checks"].keys())
+                finally:
+                    example.doCleanups()
 
     def test_section_discussion_requires_previously_reported_evidence(self):
         for task in ("writing", "review"):
@@ -213,7 +234,8 @@ class EditorialRouting(unittest.TestCase):
             self.assertTrue(set(keys) <= checks.keys())
             self.assertTrue(all(checks.values()))
         self.assertEqual(editorial.groups("prepare", ()), ("focus", "prewrite", "adverse"))
-        self.assertEqual(set(editorial.groups("readback", (), features=set())), {"appraise", "adverse"})
+        self.assertEqual(set(editorial.groups("readback", (), features=set())),
+                         {"appraise", "adverse", *editorial.DRAFT_CHECKS})
         self.assertIn("supplement", editorial.groups("readback", (), features={"supplement"}))
         self.assertNotIn("proof", editorial.groups("rebuttal", ["theory"]))
 
