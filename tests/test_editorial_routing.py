@@ -93,7 +93,7 @@ class EditorialRouting(unittest.TestCase):
             ("writing", "Draft a 65-word abstract from the results.", "abstract", None),
             ("writing", "Draft the abstract based on the outline.", "abstract", None),
             ("writing", "给我这篇稿子的 methods 列个提纲", "methods", "outline"),
-            ("writing", "帮我想几个标题", "title", None),
+            ("writing", "帮我想三个英文标题，每个不超过十个词。", "title", None),
             ("writing", "请写一下引言", "intro", None),
             ("revise", "把引理的证明写清楚", "proof", None),
             ("writing", "不要给我写提纲，只交摘要正文。", "abstract", None),
@@ -149,6 +149,8 @@ class EditorialRouting(unittest.TestCase):
     def test_whole_paper_outline_or_approach_is_advice(self):
         for goal, expected in (
             ("先别动正文，帮我捋下论文的故事", "approach"),
+            ("先不要写论文，帮我理清楚文章的故事线。", "approach"),
+            ("先别写，讨论一下怎么安排。", "approach"),
             ("不要替我写正文，看看怎么讲这篇文章的故事。", "approach"),
             ("请只给全篇的写作计划，不写正文。", "approach"),
             ("Give me an outline for the paper.", "outline"),

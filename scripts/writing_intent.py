@@ -14,7 +14,7 @@ EN_LABEL = rf"(?P<unit>{EN_UNIT})(?![\w-])"
 ABSTRACT_COMPOUND = re.compile(r"\s+(?:algebra|analysis|concept|mathematical|model|proof|reasoning)\b", re.I)
 ZH_TRAIL = r"(?:的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段))?"
 ZH_MODIFIER = (r"(?:(?:(?:这|该|本)篇(?:论文|文章|稿件|稿子)?|我(?:们)?)的\s*)?"
-               r"(?:(?:一?(?:段|份|版|个|节)|这(?:一?段|一?节|一?版|个)|几(?:个|版|条)|该)\s*)?"
+               r"(?:(?:一?(?:段|份|版|个|节)|这(?:一?段|一?节|一?版|个)|[几二两三四五六七八九十0-9]+(?:个|版|条)|该)\s*)?"
                r"(?:(?:简短|简洁|精简|正式|结构式|英文|中文)的?\s*)*")
 EN_MODIFIER = (r"(?:(?:only|just|a|an|the|my|our|this|short|brief|concise|structured|english|chinese|"
                r"\d+[- ](?:word|sentence|character))\s+)*")
@@ -69,7 +69,8 @@ APPROACH = re.compile(
 )
 
 NO_PROSE = re.compile(
-    r"(?:不要|不用|别|暂不|先不|不必)(?:替我|帮我|给我)?\s*(?:写|起草|改)\s*(?:正式)?(?:正文|成稿|全文|全稿)|"
+    r"(?:不要|不用|别|暂不|先不|不必)(?:替我|帮我|给我)?\s*(?:写|起草|改)\s*(?:正式)?"
+    r"(?:正文|成稿|全文|全稿|论文|文章|(?=[，,。.!！？?；;]|$))|"
     r"\b(?:do not|don't|don't yet|without)\s+(?:write|draft|writing|drafting)\s+"
     r"(?:(?:the|any|full|final)\s+)*(?:prose|text|draft|manuscript|paper)\b",
     re.I,
