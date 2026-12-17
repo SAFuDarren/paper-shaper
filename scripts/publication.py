@@ -2,10 +2,12 @@
 from collections import deque
 from datetime import date
 import os
-import re
 from urllib.parse import urlsplit
 
 import planning_records
+import publication_responsibility
+import publication_submission
+from publication_intent import route
 from research_map import keyed, require
 from workflow_state import nonempty, packed
 
@@ -32,9 +34,13 @@ INSTRUCTIONS = {
         "Confirm expertise, time, relevant conflicts, confidentiality, and authorization for each co-reviewer "
         "and for the specific agent/tool and data handling. An author or editor decides unresolved items.",
         "After permission, reread the claims, sources, statistics and supplement. Record whether approved code "
-        "could be checked and what was rerun. Verify every objection for accuracy, specificity and bias.",
+        "could be checked and what was rerun. For a tool, try an approved minimal input, verify install steps, "
+        "expected output and tolerance, note access or setup barriers, and test an independent input when permitted. "
+        "Verify every objection for accuracy, specificity and bias.",
         "Give authors a neutral summary and separate major and minor issues. Keep recommendations, confidential "
-        "conflicts and concerns for the editor in a distinct deliverable. Disclose authorized contributions as applicable.",
+        "conflicts and concerns for the editor in a distinct deliverable. Disclose authorized joint review "
+        "contributions to the editor. Check the venue's opt-in process for reviewer invitations or contribution "
+        "records, including what public credit may reveal before sharing it.",
     ),
     "submission": (
         "Separate planned submission, pre-inquiry, public preprint, and active formal review. Use the current "
@@ -43,6 +49,15 @@ INSTRUCTIONS = {
         "scientific evidence will withstand peer review. Keep published exemplars separate from official rules.",
         "Compare related drafts by shared claims, data and text. Check method validation and publication as "
         "separate facts. Record policy-dependent timing, any required disclosures and editorial exceptions.",
+        "For concurrent related drafts, ask whether the same venue or publisher offers coordinated review. "
+        "For distinct venues, identify the related draft and version each editor must see. Verify specific disclosure "
+        "and attachment requirements, and ask for written exceptions where applicable.",
+        "Before a pre-inquiry, confirm allowed materials such as a concise summary or abstract, parallel inquiry "
+        "policy and whether a public preprint must be disclosed in the cover letter. A pre-inquiry does not "
+        "authorize a formal submission.",
+        "Compare method details already disclosed in a discovery paper against the proposed method paper. "
+        "If remaining novelty is insufficient, consolidate or plan new validation, workflows or application evidence "
+        "that changes the contribution. Check venue criteria before treating prior disclosure as disqualifying.",
         "For a method, check distinct novelty, characterization, controls, fair benchmarks and transfer across "
         "relevant scenarios. For a discovery, check the inference and dependence on validated methods. For a "
         "short communication, check the problem advanced, its interest beyond the immediate specialty, and "
@@ -50,11 +65,17 @@ INSTRUCTIONS = {
     ),
     "responsibility": (
         "Record each contributor's actual work, accountable author commitments, ordering rationale and version "
-        "approval. Use the target's authorship or role scheme if applicable. Leave approval to each author.",
+        "approval. Match each person to contributions, drafting or revision, approval and responsibility under "
+        "the target's policy. Check omitted contributors and shared first authors. Keep model or tool use in "
+        "disclosures, and leave sign-off to humans who can accept responsibility.",
         "Trace key claims, cited text and reused material to sources. Recheck adverse results and exclusions. "
-        "Verify attribution, licensing and any applicable text-reuse policy. Request evidence for unclear claims.",
+        "Compare original records with the versioned analysis and reported results, including all exclusions "
+        "and unfavorable outcomes. Compare the actual old and new text. Cite the source and rewrite close "
+        "patchwork. For reproduced text, check attribution, licensing and any methods-specific exception only "
+        "where it actually applies.",
         "Record each tool use, input permission, retention or sharing restrictions, output verification and "
-        "required disclosure. Keep restricted material outside unapproved tools.",
+        "required disclosure and its location under the current policy. Review the factual statements and trace "
+        "citations to the original sources. Keep restricted material outside unapproved tools.",
     ),
     "public-reply": (
         "Use audit-rebuttal to map the original editor and reviewer requests to evidence and exact revisions. "
@@ -62,7 +83,8 @@ INSTRUCTIONS = {
         "Keep restricted evidence and editor-only content out of the public draft. Confirm permission for each "
         "reused visual or passage, or use a permitted source reference. Verify redaction in the final version.",
         "For an appeal, isolate the consequential factual or procedural error, cite the record, state the requested "
-        "reconsideration and check the venue's route. If a request cannot be met, explain the scope and evidence.",
+        "reconsideration and check the venue's route. If a request cannot be met, explain the scope and evidence. "
+        "Verify the exact locations in the clean manuscript and whether the venue also requires a marked version.",
     ),
     "correction": (
         "Identify the exact public version, verified error and evidence. Preserve originals. Trace downstream "
@@ -109,6 +131,7 @@ def check_status(denied, pending):
 def policy(record, today=None):
     if not record:
         return False
+    require(isinstance(record, dict), "policy evidence must be an object")
     href = record.get("url") or ""
     parsed = urlsplit(href)
     require(parsed.scheme == "https" and parsed.hostname, "policy needs an HTTPS source")
@@ -143,25 +166,6 @@ def intake(record, work=None, entry=None):
             "human_decision_required": True, "external_tool_permission": False}
 
 
-def method_rules(record, profiles, targets):
-    """Keep the method rule tied to its current official source and destination."""
-    legacy = record.get("method_first_required")
-    require(legacy is None or type(legacy) is bool, "method_first_required must be boolean or null")
-    scoped = record.get("method_publication_rules", {})
-    require(isinstance(scoped, dict) and set(scoped) <= set(profiles), "unknown method policy venue profile")
-    choices = {}
-    if legacy is not None and len(targets) == 1:
-        choices[next(iter(targets))] = legacy
-    for pid, rule in scoped.items():
-        require(isinstance(rule, dict) and type(rule.get("required")) is bool, pid + ": method policy needs a boolean")
-        require(nonempty(rule.get("basis")), pid + ": record the applicable method publication provision")
-        sources = keyed(profiles[pid]["sources"], pid + " source records")
-        source = sources.get(rule.get("source_id"), {})
-        require(source.get("kind") == "official", pid + ": method policy requires an official source")
-        choices[pid] = rule["required"] if source["status"] == "current" else None
-    return choices
-
-
 def submission(record):
     denied, pending = note_checks(record, SUBMISSION, ("funder_open_access", "related_disclosure",
                                                        "method_publication_policy"))
@@ -179,7 +183,7 @@ def submission(record):
                if draft.get("status") in {"planned", "pre_inquiry", "under_review"} or draft.get("method_dependency")
                if nonempty(draft.get("venue_profile_id"))}
     profiles = keyed(evidence["profiles"], "venue profiles") if evidence is not None else {}
-    method_rules_by_venue = method_rules(record, profiles, targets)
+    method_rules_by_venue = publication_submission.method_rules(record, profiles, targets)
     for did, draft in drafts.items():
         status = draft["status"]
         require(status in statuses, did + ": invalid submission status")
@@ -194,14 +198,11 @@ def submission(record):
         if draft.get("method_dependency") is not None:
             method_id = draft["method_dependency"]
             require(method_id in drafts and method_id != did, did + ": unknown method manuscript")
-            if drafts[method_id].get("validation") != "confirmed":
-                pending.append(did + ": method validation")
             profile = draft.get("venue_profile_id")
-            method_rule = method_rules_by_venue.get(profile) if profile in current else None
-            if drafts[method_id]["status"] != "published" and method_rule is True:
-                denied.append(did + ": cited method still unpublished")
-            elif method_rule is None:
-                pending.append(did + ": venue method publication rule")
+            rule = method_rules_by_venue.get(profile, (None, False)) if profile in current else (None, False)
+            publication_submission.method_check(did, drafts[method_id], rule, denied, pending)
+    distribution = publication_submission.check_distribution(record, drafts, profiles, denied, pending)
+    related = publication_submission.check_related_reviews(record, drafts, profiles, pending)
     pairs = []
     exemptions = keyed(record.get("exceptions", []), "editorial exceptions")
     for eid, grant in exemptions.items():
@@ -228,7 +229,8 @@ def submission(record):
                 (denied if same_work and active else pending).append(
                     "potential concurrent submission: " + ", ".join(sorted(pair)))
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
-            "related_active_submissions": pairs, "venue_evidence": venues}
+            "related_active_submissions": pairs, "venue_evidence": venues,
+            "distribution_review": distribution, "related_reviews": related}
 
 
 def verify_version(record, expected):
@@ -237,25 +239,40 @@ def verify_version(record, expected):
         require(record["version_id"] == expected, "decision record is for a different version")
 
 
+
+AUTHOR_REVIEW_SCOPES = {
+    "authorship": ("contributions", "ordering", "all_authors_approved", "accountability", "competing_interests"),
+    "integrity": ("source_provenance", "adverse_findings", "text_reuse", "material_permissions"),
+    "disclosure": ("tool_input_permission", "tool_disclosure"),
+    "full": AUTHOR,
+}
+
+
 def responsibility(task, record, expected):
     verify_version(record, expected)
-    optional = {"responsibility": ("competing_interests", "text_reuse", "material_permissions",
-                                   "tool_input_permission", "tool_disclosure"),
-                "public-reply": ("reuse_permissions",)}.get(task, ())
-    denied, pending = note_checks(record, TASKS[task], optional)
-    if task == "responsibility":
-        authors = keyed(record.get("authors", []), "authors")
-        if not authors:
-            pending.append("author_records")
-        for aid, author in authors.items():
-            roles = author.get("roles", [])
-            require(isinstance(roles, list) and roles and all(nonempty(role) for role in roles),
-                    aid + ": specify contribution roles")
-            require(nonempty(author.get("accountability")), aid + ": specify author responsibility")
-            if author.get("approved_version_id") != record["version_id"]:
-                pending.append(aid + ": version approval")
+    if task != "responsibility":
+        optional = ("reuse_permissions",) if task == "public-reply" else ()
+        denied, pending = note_checks(record, TASKS[task], optional)
+        return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
+                "version_id": record["version_id"]}
+    scope = record.get("review_scope", "full")
+    require(scope in AUTHOR_REVIEW_SCOPES, "unknown responsibility review scope")
+    names = AUTHOR_REVIEW_SCOPES[scope]
+    checks = record.get("checks", {})
+    require(isinstance(checks, dict) and set(checks) <= set(AUTHOR), "unknown check in responsibility record")
+    optional = ("competing_interests", "text_reuse", "material_permissions", "tool_input_permission", "tool_disclosure")
+    denied, pending = note_checks({"checks": {key: value for key, value in checks.items() if key in names}},
+                                  names, optional)
+    evidence = {}
+    if scope in {"full", "authorship"} or record.get("authors"):
+        evidence["authorship_evidence"] = publication_responsibility.authors(record, pending, denied, policy)
+    if scope in {"full", "disclosure"}:
+        evidence["tool_disclosure_evidence"] = publication_responsibility.tool_use(record, pending, denied, policy)
+    if scope in {"full", "integrity"}:
+        evidence["integrity_evidence"] = publication_responsibility.research_integrity(record, pending, denied, policy)
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
-            "version_id": record["version_id"]}
+            "version_id": record["version_id"], "review_scope": scope,
+            "structured_record": "review_scope" in record, **evidence}
 
 
 def public_reply(record, expected, report, target_sha256):
@@ -278,6 +295,10 @@ def public_reply(record, expected, report, target_sha256):
             if coverage.get("status") != "mapped":
                 pending.append("rebuttal_request_coverage")
             comments = keyed(report.get("comments", []), "reply audit findings")
+            fidelity = coverage.get("request_fidelity", {})
+            if set(fidelity) != set(comments) or any(value not in {"verified", "redacted"}
+                                                       for value in fidelity.values()):
+                pending.append("rebuttal_original_wording")
             open_ids = [cid for cid, row in comments.items() if row.get("status") != "resolved"]
             if open_ids or not comments:
                 pending.append("rebuttal_items_open")
@@ -312,7 +333,7 @@ EDITORIAL_NEXT_STEPS = {
 }
 
 
-def correction_note(record, changes, locations, affected, possible, confirmed, action):
+def correction_note(record, changes, locations, recheck, possible, verified, no_dependency, action):
     """Prepare a local review draft from the record, with no claims about unverified impact."""
     lines = [f"Draft for author and editor review of public version {record['version_id']}.", ""]
     for error in changes.values():
@@ -326,16 +347,58 @@ def correction_note(record, changes, locations, affected, possible, confirmed, a
         if error.get("severity") == "typographic" and nonempty(error.get("impact_basis")):
             lines.append(f"Recorded basis for no change to inference: {error['impact_basis']}")
         lines.append("")
-    for heading, ids in (("Recheck these dependent locations", affected - confirmed),
-                         ("Investigate these suspected or potentially affected locations", possible - affected)):
+    for heading, ids in (("Recheck these dependent or explicitly pending locations", recheck),
+                         ("Investigate these suspected or potentially affected locations", possible)):
         if ids:
             lines.append(heading)
             for iid in sorted(ids):
                 ref = locations[iid]
                 lines.append(f"- {ref['location']} (version {ref['version_id']})")
             lines.append("")
+    if verified:
+        lines.append("Rechecked statements that still hold as recorded")
+        for iid in sorted(verified):
+            ref = locations[iid]
+            review = verified[iid]
+            lines.append(f"- {ref['location']} (version {ref['version_id']}): {review['basis']} "
+                         f"Evidence: {review['evidence_reference']}")
+        lines.append("")
+    if no_dependency:
+        lines.append("No recorded dependency was found for the following items. Their validity was not rechecked here.")
+        for iid in sorted(no_dependency):
+            ref = locations[iid]
+            lines.append(f"- {ref['location']} (version {ref['version_id']})")
+        lines.append("")
     lines.append(EDITORIAL_NEXT_STEPS[action])
     return "\n".join(lines)
+
+
+def verify_impact(record, items, changes, confirmed, reachable):
+    """Require an exact version and rationale for separately rechecked items."""
+    rechecks = keyed(record.get("impact_review", []), "correction impact reviews")
+    require(set(rechecks) <= set(items), "impact review references an unregistered publication item")
+    change_impact = {eid: reachable({row["item"]}) for eid, row in changes.items()}
+    still_supported, affected, pending = {}, set(), set()
+    for iid, review in rechecks.items():
+        status = review.get("status", "needs_review")
+        require(status in {"still_supported", "affected", "needs_review"}, iid + ": invalid correction impact status")
+        considered = review.get("considered_errors", [])
+        require(isinstance(considered, list) and set(considered) <= set(changes),
+                iid + ": reference registered error IDs")
+        relevant = {eid for eid, reached in change_impact.items() if iid in reached}
+        covered = bool(considered) and relevant <= set(considered)
+        current_version = items[iid].get("version_id", record["version_id"])
+        complete = (review.get("version_id") == current_version and covered
+                    and all(nonempty(review.get(name)) for name in ("basis", "evidence_reference")))
+        if status == "needs_review" or not complete:
+            pending.add(iid)
+        elif status == "still_supported":
+            require(iid not in confirmed, iid + ": a confirmed error cannot be listed as an unchanged result")
+            still_supported[iid] = {"basis": review["basis"], "evidence_reference": review["evidence_reference"],
+                                    "version_id": current_version, "location": items[iid]["location"]}
+        else:
+            affected.add(iid)
+    return still_supported, affected, pending
 
 
 def correction(record, expected):
@@ -372,13 +435,17 @@ def correction(record, expected):
                     seen.add(downstream)
         return seen
 
-    affected, possible = reachable(confirmed), reachable(suspected)
+    verified, separately_affected, recheck = verify_impact(record, items, changes, confirmed, reachable)
+    affected, possible = reachable(confirmed | separately_affected), reachable(suspected)
+    recheck.update(affected - confirmed - set(verified))
+    possible = possible - affected - set(verified)
+    no_dependency = set(items) - affected - possible - editorial_only - recheck - set(verified)
     central = {iid for iid, item in items.items() if item.get("central") is True}
-    action = ("seek_editorial_decision_on_reliability" if central & affected
+    action = ("seek_editorial_decision_on_reliability" if central & (affected - set(verified))
               else "prepare_correction_for_author_and_editor" if affected
               else "investigate" if suspected else "prepare_typographic_correction")
     locations = {}
-    for iid in sorted(affected | possible | editorial_only):
+    for iid in sorted(items):
         row = items[iid]
         version = row.get("version_id", record["version_id"])
         require(nonempty(version), iid + ": identify the affected version")
@@ -386,11 +453,13 @@ def correction(record, expected):
     return {"status": "review_required", "action": action,
             "confirmed_locations": sorted(confirmed | editorial_only),
             "typographic_only_locations": sorted(editorial_only - confirmed - suspected),
-            "recheck_dependents": sorted(affected - confirmed),
-            "suspected_or_dependent": sorted(possible - affected), "affected_locations": locations,
-            "no_recorded_dependency": sorted(set(items) - affected - possible - editorial_only),
+            "recheck_dependents": sorted((affected - confirmed) - set(verified)),
+            "suspected_or_dependent": sorted(possible), "items_needing_recheck": sorted(recheck | possible),
+            "affected_locations": {iid: locations[iid] for iid in sorted((affected | possible | editorial_only) - set(verified))},
+            "verified_still_supported": verified, "rechecked_and_affected": sorted(separately_affected),
+            "no_recorded_dependency": sorted(no_dependency),
             "version_id": record["version_id"],
-            "draft_note": correction_note(record, changes, locations, affected, possible, confirmed, action),
+            "draft_note": correction_note(record, changes, locations, recheck, possible, verified, no_dependency, action),
             "send_status": "requires_authorization"}
 
 
@@ -406,13 +475,15 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
                             policy={"url": None, "rule": None, "checked_on": None})
         elif task == "submission":
             template.update(venue_evidence=planning_records.scoped_venue_evidence()["template"],
-                            manuscripts=[], exceptions=[], method_publication_rules={})
+                            manuscripts=[], exceptions=[], method_publication_rules={},
+                            distribution_review=[], related_reviews=[])
         else:
             template["version_id"] = None
             if task == "responsibility":
-                template["authors"] = []
+                template.update(review_scope="full", authors=[], authorship_review=None, tool_uses=[],
+                                tool_inventory=None, claim_provenance=[], reuse_review=[], reuse_scope=None)
             if task == "correction":
-                template.update(items=[], errors=[])
+                template.update(items=[], errors=[], impact_review=[])
             if task == "public-reply":
                 template.update(review_mode=None, rebuttal_audit_sha256=None)
         return {**result, "status": "unresolved", "template": template}
@@ -422,53 +493,3 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
                  "public-reply": lambda: public_reply(record, version_id, rebuttal_report, target_sha256)}
     checks = evaluator[task]() if task in evaluator else responsibility(task, record, version_id)
     return {**result, **checks}
-
-
-AUTHOR_REVIEW = re.compile(r"我(?:们)?(?:的|自己的)(?:稿|论文|文章)|模拟(?:同行)?外审|"
-                           r"\b(?:my|our) (?:manuscript|paper|draft)\b|\bmock (?:peer )?review\b")
-REVIEW_INVITATION = re.compile(
-    r"(?:邀请|请|找)我(?:们)?(?![们的])[^。！？]{0,16}(?:审稿|审稿人|评审|外审)|"
-    r"我(?:们)?[^。！？]{0,9}(?:收到|接到|接获|收到过|接受|拒绝)[^。！？]{0,12}"
-    r"(?:审稿|外审|评审)邀请|我是[^。！？]{0,18}(?:审稿人|外审人)|"
-    r"\b(?:i (?:was|got|am|have been)|i['’]ve been) invit\w*\b[^.!?]{0,30}\b(?:review|referee)\b|"
-    r"\b(?:invit\w*|ask\w*) me\b[^.!?]{0,25}\b(?:review|referee)\b|"
-    r"\bi (?:just |recently )?(?:received|got|accepted|declined)\b[^.!?]{0,24}"
-    r"\b(?:peer[- ]?)?review invitation\b")
-REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
-PUBLISHED = re.compile(r"(?:已经|刚|已)发表|刊后|\b(?:published|post-publication)\b")
-PUBLIC_REPLY = re.compile(r"(?:公开|透明同行评审)[^。！？]{0,20}(?:回复|回信|审稿)|"
-                          r"(?:回复|回信|意见)[^。！？]{0,18}公开|\b(?:public response|open peer review)\b")
-SUBMISSION_GOAL = re.compile(
-    r"并行(?:送审|投稿)|关联稿|投稿冲突|同时投|一稿多投|\b(?:overlapping submissions|companion manuscript)\b|"
-    r"\bsubmit\b[^.!?]{0,60}\b(?:two|multiple|both)\s+(?:venues|journals)\b")
-CORRECTION_GOAL = re.compile(r"勘误|纠错|撤稿|更正|有误|需要纠正|\bcorrection\b|\bneeds correcting\b")
-OUTREACH_GOAL = re.compile(r"解读(?:帖|稿|文章)|公众解读|对外介绍|\b(?:outreach|public explanation)\b")
-RESPONSIBILITY_GOAL = re.compile(r"署名责任|作者贡献声明|ai\s*使用披露|"
-                                 r"\b(?:authorship statement|ai disclosure)\b")
-
-
-def route(task, goal, role=None, explicit=None):
-    """Select high-specificity intents. Authorization always comes from the intake."""
-    if role == "invited":
-        require(task == "review", "invited role is available for the review task")
-        return "review-intake"
-    words = goal.casefold()
-    if task == "review" and role is None:
-        invitation = REVIEW_INVITATION.search(words)
-        ambiguous = REVIEW_INVITATION_METADATA.search(words) and not AUTHOR_REVIEW.search(words)
-        if invitation or ambiguous:
-            return "review-intake"
-    if explicit:
-        return explicit
-    if PUBLISHED.search(words):
-        if task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words):
-            return "correction"
-        if task in {"writing", "review"} and OUTREACH_GOAL.search(words):
-            return "outreach"
-    if task == "venue" and SUBMISSION_GOAL.search(words):
-        return "submission"
-    if task == "rebuttal" and PUBLIC_REPLY.search(words):
-        return "public-reply"
-    if task in {"writing", "review"} and RESPONSIBILITY_GOAL.search(words):
-        return "responsibility"
-    return None
