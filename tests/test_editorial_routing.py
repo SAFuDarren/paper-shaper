@@ -41,7 +41,7 @@ class EditorialRouting(unittest.TestCase):
         self.assertEqual(set(abstract["editorial_checks"]), {"abstract"})
         self.assertIn("局部", self.write("proof", "theory")["editorial_checks"]["proof"])
         mixed = self.write("results", "empirical", "--contribution", "causal", "--compact")
-        self.assertEqual(set(mixed["editorial_checks"]), {"selection", "compare", "mechanism", "story"})
+        self.assertEqual(set(mixed["editorial_checks"]), {"selection", "compare", "mechanism", "story", "stat-report"})
         self.assertIn("--section", self.cli("plan-task", "--task", "venue", "--goal", "Test",
                                             "--section", "proof", code=2))
 
@@ -69,6 +69,23 @@ class EditorialRouting(unittest.TestCase):
         features = editorial.manuscript_features({"sections": [{"title": "Discussion"}]})
         self.assertIn("discussion", editorial.groups("readback", (), features=features))
         self.assertTrue(any("发现错误追查影响" in item for item in craft_checklists.for_stage("R08")["items"]))
+
+    def test_reporting_rules_follow_declared_scope_and_design(self):
+        target = json.loads(self.cli("plan-task", "--task", "writing", "--section", "methods", "--compact",
+                                     "--goal", "Assess DOME, AIMe, and TOP guidelines",
+                                     "--contribution", "benchmark", "--contribution", "tool", "--domain", "bio-med"))
+        checks = target["editorial_checks"]
+        self.assertTrue({"dome", "aime", "transparency", "resource-report", "stat-report", "analysis-plan",
+                         "selection", "release", "reuse"} <= checks.keys())
+        self.assertIn("独立单位", checks["stat-report"])
+        self.assertIn("排除规则", checks["analysis-plan"])
+        self.assertIn("许可", checks["release"])
+        self.assertIn("报告透明度", checks["transparency"])
+        theory = self.write("proof", "theory", "--compact")["editorial_checks"]
+        self.assertTrue(set(theory).isdisjoint(checks))
+        benchmark = self.write("methods", "benchmark", "--compact")["editorial_checks"]
+        self.assertTrue({"stat-report", "analysis-plan", "selection"} <= benchmark.keys())
+        self.assertTrue({"dome", "aime", "transparency", "resource-report", "release"}.isdisjoint(benchmark))
 
     def test_contribution_and_phase_select_lenses(self):
         for kind, keys in editorial.KIND_CHECKS.items():

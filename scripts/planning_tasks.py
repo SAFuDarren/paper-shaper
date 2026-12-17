@@ -126,8 +126,8 @@ SHAPING_STEPS = (
 )
 
 
-def editorial_checks(base, task, contributions, *, section=None, features=None, compact=False):
-    groups = editorial.groups(task, contributions, section=section, features=features)
+def editorial_checks(base, task, contributions, *, section=None, features=None, compact=False, reporting=()):
+    groups = editorial.groups(task, contributions, section=section, features=features, reporting=reporting)
     if not groups:
         return {}
     rules = read_principles([base / "editorial-practice.md"])
@@ -137,6 +137,23 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
     if compact:
         return {key: "\n".join("- " + line for line in editorial_rule_lines(body)) for key, body in checks.items()}
     return checks
+
+
+def reporting_topics(task, section, domains, goal):
+    """Use a declared reporting intent and context, without inferring research design."""
+    if task not in {"writing", "review", "diagnose", "strengthening"} or section not in {None, "methods"}:
+        return ()
+    patterns = (
+        ("transparency", r"\bTOP(?:[ -]guidelines|[ -]2025|[ -]2015)?\b|开放科学|透明度"),
+        ("dome", r"\bDOME\b"),
+        ("aime", r"\bAIMe\b"),
+    )
+    rules = [topic for topic, pattern in patterns if re.search(pattern, goal)]
+    if "bio-med" in domains and (
+        section == "methods" or re.search(r"\b(?:RRID|PRO-MaP|material identifiers)\b|资源标识|试剂报告", goal, re.I)
+    ):
+        rules.append("resource-report")
+    return tuple(rules)
 
 
 def selected_values(values, allowed, option):
@@ -211,7 +228,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if section:
         result["section"] = section
-    checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact)
+    checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact,
+                              reporting=reporting_topics(task, section, domains, goal))
     if checks:
         result["editorial_checks"] = checks
     if task == "writing":

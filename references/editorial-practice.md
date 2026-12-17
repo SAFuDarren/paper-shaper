@@ -158,6 +158,46 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 8. **读者在限时内没抓住重点**：删重复解释，把首图、题名及关键句改成可顺读的线索，再按相同限时试读。
 <!-- /principle -->
 
+<!-- principle: edit-analysis-plan -->
+1. **先定分析计划**：收集数据前冻结主终点、独立单位、预期方向、关键对照、排除规则、样本量和停止条件。
+2. **先跑简单基线**：按同条件比较可解释的简单模型，只有目标误差或可检验机制要求时才升级并记录代价。
+3. **记录偏离及其影响**：记录何时、为何、在看过哪些数据后改动，保留原方案结果。把探索性发现与独立验证分开。
+<!-- /principle -->
+
+<!-- principle: edit-stat-report -->
+1. **从样本流核独立单位**：对照原始计数、分组、排除数和原因。技术重复、相关个体或复测不能当独立样本。
+2. **报告估计量与不确定性**：说明效应量、区间及模型前提，注明误差棒含义与每项估计的分母，区分离散与估计误差。
+3. **逐个交代检验族**：列主次结局、比较全集、缺失值处理和多重校正；若未校正，说明为何及措辞限制。
+4. **按输出倒查**：逐项给报告位置、数据和分析入口。仅说已完成或仅有引用时标待核，报告缺口不等于设计错误。
+<!-- /principle -->
+
+<!-- principle: edit-release -->
+1. **声明可重用条件**：提供可定位版本、许可和访问方式，说明依赖、运行命令、参数、输入输出与预期容差。
+2. **复跑最小示例并换输入**：记录环境、输出和失败，再用独立示例测边界。只检查存在时不能声称已复算。
+3. **区分复核层级**：对照构建可运行、原分析可复算、独立重复和迁移证据，写明实际达到的层级与限制。
+<!-- /principle -->
+
+<!-- principle: edit-resource-report -->
+1. **识别方法资源**：在适用时注明供应商、目录或稳定资源号如 RRID，记录版本、来源与访问权限。
+2. **版本化方法引用**：逐项指出本次实际版本、已核偏离和复现入口。按设计和期刊核 PRO-MaP 与 EQUATOR 相关要求。
+<!-- /principle -->
+
+<!-- principle: edit-dome -->
+1. **先核 DOME 的适用范围**：如为生物学监督学习，按数据、优化、模型与评价整理报告，核原标准与期刊要求。
+2. **核选择与验证层**：报告数据来路、独立分组、超参预算、基线、评价指标和每次外层验证内重跑的选择步骤。
+<!-- /principle -->
+
+<!-- principle: edit-aime -->
+1. **先核 AIMe 的适用范围**：生物医学 AI 可按 AIMe 的元数据、目的、数据、方法、复现五组核报告。
+2. **记录已查证的登记和适用限制**：回指版本、实现、重跑入口与材料访问条件，未登记不可声称已登记。
+<!-- /principle -->
+
+<!-- principle: edit-transparency -->
+1. **查采用的 TOP 版本与目标政策**：为每个适用维度记目标等级、依据位置、实际公开状态、访问限制及未知项。
+2. **逐项核研究过程**：分别核注册、方案、分析计划、报告透明度、材料、数据与代码。旧版各维度按旧版原文映射。
+3. **分别记录公开和核验**：区分仅声明、可定位共享与独立核验。单列结果透明度与计算复现证据，缺项不推定造假。
+<!-- /principle -->
+
 ## Worked transformations
 
 - **Missing bridge.** “Our detector finds twice as many events” can reflect false positives. First show sensitivity and the false positive rate on a labelled control. Only then estimate event counts in the target population. Without calibration, report flagged events and withhold a prevalence claim.
@@ -170,6 +210,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 ## Sources by decision
 
+- Reporting guidance: [DOME](https://www.nature.com/articles/s41592-021-01205-4), [AIMe](https://www.nature.com/articles/s41592-021-01241-0), [TOP](https://www.cos.io/initiatives/top-guidelines), [PRO-MaP](https://op.europa.eu/en/publication-detail/-/publication/a9dd7e54-4575-11ef-865a-01aa75ed71a1/language-en), [RRIDs](https://www.equator-network.org/reporting-guidelines/unique-identification-of-research-resources-in-the-biomedical-literature-the-resource-identification-initiative/).
 - Review scope: [PRISMA 2020](https://www.prisma-statement.org/prisma-2020). Choose extensions for the design and check the target venue.
 
 

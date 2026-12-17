@@ -20,7 +20,8 @@ SECTIONS = {
     "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("discussion", "adverse")),
     "supplement": Section(("notation",), ("notation",), ("supplement",)),
 }
-MEASURED = {"empirical", "benchmark", "causal", "tool"}
+OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
+MEASURED = OBSERVATIONAL_OR_EXPERIMENTAL | {"tool"}
 TASK_CHECKS = {
     "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
     "shaping": ("focus", "story"), "results": ("story", "supplement"),
@@ -75,7 +76,7 @@ def template_ids(defaults, kinds, section):
     return defaults
 
 
-def groups(task, kinds, *, section=None, features=None):
+def groups(task, kinds, *, section=None, features=None, reporting=()):
     """Unknown manuscript contents and known absence of a feature are different."""
     names = list(SECTIONS[section].checks if section else TASK_CHECKS.get(task, ()))
     if section and task == "review":
@@ -92,7 +93,14 @@ def groups(task, kinds, *, section=None, features=None):
             names.append("compare")
         for kind in kinds:
             names.extend(KIND_CHECKS.get(kind, ()))
-    return tuple(dict.fromkeys(names))
+        if (not section or section in {"methods", "results"}) and OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+            names.append("stat-report")
+        if task in {"first-draft", "strengthening"} or section == "methods":
+            if OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+                names.append("analysis-plan")
+        if "tool" in kinds and (not section or section == "methods"):
+            names.append("release")
+    return tuple(dict.fromkeys((*names, *reporting)))
 
 
 def manuscript_features(ladder):
