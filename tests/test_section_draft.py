@@ -156,6 +156,7 @@ class SectionDraft(unittest.TestCase):
             '引言正文必须包含“attribution”。摘要最多6词。',
             'The manuscript body must include “attribution”. The abstract has at most 6 words.',
             'The abstract has at most 6 words. The main body must include “attribution”.',
+            'Draft the abstract. The results show a contrast. At most six words.',
         ):
             with self.subTest(goal=goal):
                 planned = self.call(goal)

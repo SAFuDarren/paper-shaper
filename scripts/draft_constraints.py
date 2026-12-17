@@ -291,14 +291,15 @@ def section_scope(text):
     matches = list(SECTION_MENTION.finditer(text))
     if not matches:
         return set()
+    labels = [match[0].casefold() for match in matches]
     prefix = text[:matches[0].start()]
+    body_scope = BODY_LABELS.intersection(labels) and (SECTION_SUBJECT.fullmatch(prefix) or FULL_BODY.search(prefix))
     if not (
-        SECTION_SUBJECT.fullmatch(prefix) or FULL_BODY.search(prefix) or PHRASE_WRITING.search(prefix) or
+        not prefix.strip() or body_scope or PHRASE_WRITING.search(prefix) or
         any(SCOPE_PREPOSITION.search(text[:match.start()]) for match in matches) or
         BOUND_CUE.search(text) or JOINT_SCOPE.search(text)
     ):
         return set()
-    labels = [match[0].casefold() for match in matches]
     scoped = set()
     for index, (label, match) in enumerate(zip(labels, matches)):
         if label not in BODY_LABELS:
