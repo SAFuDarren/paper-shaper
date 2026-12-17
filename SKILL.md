@@ -15,10 +15,10 @@ metadata:
 
 明确要求写作即授权起草所要求的范围，遵守已有审批和作者专写段落。默认交预览，改原稿、投稿和审批另按授权。只询问时给建议或只读审查。
 
-- **“帮我写个英文摘要，120 词内”** → `plan-task --task writing --section abstract --goal "实际要求" --contribution 类型 --compact`。取该节规则即可。只要提纲或思路时按要求交付。
+- **“帮我写个英文摘要，120 词内”** → `plan-task --task writing --section abstract --goal "实际要求" --contribution 类型 --compact`。取该节规则即可。只要提纲或思路时按要求交付。图注用 `--section caption`，保留图型和原文要求。
 - **“用这些结果给我写一篇论文”** → 按[初稿流程](references/first-draft.md)用 `first-draft 项目 --source 材料 --goal "写作要求" --compact`（敏感要求写入本地简报，勿放入命令行），自行准备评估、写完整稿、核稿和返修。只在缺少决定性信息且无法收窄时集中问一次。
 - **“把这版全文改好”** → LaTeX 用 `revise-draft 目录 --entry main.tex --compact`，按 `pass_checklists` 分遍修改，用 `check-edit --pass` 守住编辑边界。
-- **只改一节** → `plan-task --task revise --section 节名 --goal "实际要求" --compact`。对照原文只动该节。图注用 `--section caption`，保留图型和原文要求。
+- **只改一节** → `plan-task --task revise --section 节名 --goal "实际要求" --compact`。对照原文只动该节。
 - **“分阶段一起写，每步给我看”** → `init 工作目录 --project-root 项目`，见下方正式流程。
 
 写前核读者、语言、篇幅、文体、稿约和须留或禁止的内容。未指明时沿用原稿和作者选择。先核结果和条件，再写解释与边界。标题摘要最后定稿。模板为默认，稿约冲突时说明，主张按证据。
