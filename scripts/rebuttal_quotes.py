@@ -16,6 +16,19 @@ def normalized(text):
     return " ".join(EMPHASIS.sub(r"\2", " ".join(lines)).split())
 
 
+def word_character(char):
+    """Use word boundaries for alphabetic scripts and numbers. CJK has no interword spacing."""
+    if not char:
+        return False
+    if char == "_" or char.isdigit() or unicodedata.category(char).startswith("M"):
+        return True
+    return char.isalpha() and not unicodedata.name(char, "").startswith(("CJK", "HIRAGANA", "KATAKANA", "HANGUL"))
+
+
+def split_word(text, index):
+    return 0 < index < len(text) and word_character(text[index - 1]) and word_character(text[index])
+
+
 def marked_redaction(original, excerpt):
     """A marked omission removes source text while leaving the remaining words in order."""
     parts = excerpt.split("[…]") if "[…]" in excerpt else excerpt.split("[...]")
@@ -29,13 +42,19 @@ def marked_redaction(original, excerpt):
             if index not in (0, len(parts) - 1):
                 return False
             continue
-        pattern = r"(?<!\w)" + re.escape(part.strip()) + r"(?!\w)"
-        match = re.search(pattern, original[cursor:])
-        if match is None or (index == 0 and match.start() != 0):
+        fragment = part.strip()
+        found = None
+        for match in re.finditer(re.escape(fragment), original[cursor:]):
+            lo, hi = cursor + match.start(), cursor + match.end()
+            if split_word(original, lo) or split_word(original, hi):
+                continue
+            if (index == 0 and lo != 0) or (index > 0 and not original[cursor:lo].strip()):
+                continue
+            found = hi
+            break
+        if found is None:
             return False
-        if index > 0 and not original[cursor:cursor + match.start()].strip():
-            return False
-        cursor += match.end()
+        cursor = found
     return cursor == len(original) if parts[-1].strip() else bool(original[cursor:].strip())
 
 

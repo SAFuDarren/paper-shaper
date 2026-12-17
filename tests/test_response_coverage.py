@@ -91,3 +91,19 @@ class CoverageTest(unittest.TestCase):
         self.assertEqual(self.audit(spec)["coverage"]["comment_mismatches"], ["r"])
         row["comment"] = row["request_quotes"][0]["text"] = "Check [...] the weather."
         self.assertEqual(self.audit(spec)["coverage"]["comment_mismatches"], ["r"])
+
+    def test_redaction_can_omit_whole_chinese_phrases_but_cannot_invent_words_or_numbers(self):
+        root_source = self.root / "review.txt"
+        for original, displayed, fidelity in (
+            ("编辑：请核实甲单位的样本量。", "编辑：请核实[…]的样本量。", "redacted"),
+            ("Confidence interval 95% is required.", "Conf[...] interval 95% is required.", "mismatch"),
+            ("Confidence interval 95% is required.", "Confidence interval 9[...]% is required.", "mismatch"),
+            ("Confidence interval 95% is required.", "[...] interval 90% is required.", "mismatch"),
+        ):
+            with self.subTest(displayed=displayed):
+                root_source.write_text(original, encoding="utf-8")
+                spec = self.template()
+                spec["comments"] = [{"id": "r", "kind": "explanation", "comment": displayed,
+                                     "request_ids": ["L1"], "response": "See the revised evidence.",
+                                     "request_quotes": [{"id": "L1", "text": displayed, "omission_basis": "Fixture."}]}]
+                self.assertEqual(self.audit(spec)["coverage"]["request_fidelity"]["r"], fidelity)

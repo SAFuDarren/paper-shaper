@@ -6,6 +6,7 @@ import re
 from urllib.parse import urlsplit
 
 import planning_records
+import publication_submission
 from research_map import keyed, require
 from workflow_state import nonempty, packed
 
@@ -32,9 +33,13 @@ INSTRUCTIONS = {
         "Confirm expertise, time, relevant conflicts, confidentiality, and authorization for each co-reviewer "
         "and for the specific agent/tool and data handling. An author or editor decides unresolved items.",
         "After permission, reread the claims, sources, statistics and supplement. Record whether approved code "
-        "could be checked and what was rerun. Verify every objection for accuracy, specificity and bias.",
+        "could be checked and what was rerun. For a tool, try an approved minimal input, verify install steps, "
+        "expected output and tolerance, note access or setup barriers, and test an independent input when permitted. "
+        "Verify every objection for accuracy, specificity and bias.",
         "Give authors a neutral summary and separate major and minor issues. Keep recommendations, confidential "
-        "conflicts and concerns for the editor in a distinct deliverable. Disclose authorized contributions as applicable.",
+        "conflicts and concerns for the editor in a distinct deliverable. Disclose authorized joint review "
+        "contributions to the editor. Check the venue's opt-in process for reviewer invitations or contribution "
+        "records, including what public credit may reveal before sharing it.",
     ),
     "submission": (
         "Separate planned submission, pre-inquiry, public preprint, and active formal review. Use the current "
@@ -43,6 +48,15 @@ INSTRUCTIONS = {
         "scientific evidence will withstand peer review. Keep published exemplars separate from official rules.",
         "Compare related drafts by shared claims, data and text. Check method validation and publication as "
         "separate facts. Record policy-dependent timing, any required disclosures and editorial exceptions.",
+        "For concurrent related drafts, ask whether the same venue or publisher offers coordinated review. "
+        "For distinct venues, identify the related draft and version each editor must see. Verify specific disclosure "
+        "and attachment requirements, and ask for written exceptions where applicable.",
+        "Before a pre-inquiry, confirm allowed materials such as a concise summary or abstract, parallel inquiry "
+        "policy and whether a public preprint must be disclosed in the cover letter. A pre-inquiry does not "
+        "authorize a formal submission.",
+        "Compare method details already disclosed in a discovery paper against the proposed method paper. "
+        "If remaining novelty is insufficient, consolidate or plan new validation, workflows or application evidence "
+        "that changes the contribution. Check venue criteria before treating prior disclosure as disqualifying.",
         "For a method, check distinct novelty, characterization, controls, fair benchmarks and transfer across "
         "relevant scenarios. For a discovery, check the inference and dependence on validated methods. For a "
         "short communication, check the problem advanced, its interest beyond the immediate specialty, and "
@@ -62,7 +76,8 @@ INSTRUCTIONS = {
         "Keep restricted evidence and editor-only content out of the public draft. Confirm permission for each "
         "reused visual or passage, or use a permitted source reference. Verify redaction in the final version.",
         "For an appeal, isolate the consequential factual or procedural error, cite the record, state the requested "
-        "reconsideration and check the venue's route. If a request cannot be met, explain the scope and evidence.",
+        "reconsideration and check the venue's route. If a request cannot be met, explain the scope and evidence. "
+        "Verify the exact locations in the clean manuscript and whether the venue also requires a marked version.",
     ),
     "correction": (
         "Identify the exact public version, verified error and evidence. Preserve originals. Trace downstream "
@@ -143,25 +158,6 @@ def intake(record, work=None, entry=None):
             "human_decision_required": True, "external_tool_permission": False}
 
 
-def method_rules(record, profiles, targets):
-    """Keep the method rule tied to its current official source and destination."""
-    legacy = record.get("method_first_required")
-    require(legacy is None or type(legacy) is bool, "method_first_required must be boolean or null")
-    scoped = record.get("method_publication_rules", {})
-    require(isinstance(scoped, dict) and set(scoped) <= set(profiles), "unknown method policy venue profile")
-    choices = {}
-    if legacy is not None and len(targets) == 1:
-        choices[next(iter(targets))] = legacy
-    for pid, rule in scoped.items():
-        require(isinstance(rule, dict) and type(rule.get("required")) is bool, pid + ": method policy needs a boolean")
-        require(nonempty(rule.get("basis")), pid + ": record the applicable method publication provision")
-        sources = keyed(profiles[pid]["sources"], pid + " source records")
-        source = sources.get(rule.get("source_id"), {})
-        require(source.get("kind") == "official", pid + ": method policy requires an official source")
-        choices[pid] = rule["required"] if source["status"] == "current" else None
-    return choices
-
-
 def submission(record):
     denied, pending = note_checks(record, SUBMISSION, ("funder_open_access", "related_disclosure",
                                                        "method_publication_policy"))
@@ -179,7 +175,7 @@ def submission(record):
                if draft.get("status") in {"planned", "pre_inquiry", "under_review"} or draft.get("method_dependency")
                if nonempty(draft.get("venue_profile_id"))}
     profiles = keyed(evidence["profiles"], "venue profiles") if evidence is not None else {}
-    method_rules_by_venue = method_rules(record, profiles, targets)
+    method_rules_by_venue = publication_submission.method_rules(record, profiles, targets)
     for did, draft in drafts.items():
         status = draft["status"]
         require(status in statuses, did + ": invalid submission status")
@@ -194,14 +190,11 @@ def submission(record):
         if draft.get("method_dependency") is not None:
             method_id = draft["method_dependency"]
             require(method_id in drafts and method_id != did, did + ": unknown method manuscript")
-            if drafts[method_id].get("validation") != "confirmed":
-                pending.append(did + ": method validation")
             profile = draft.get("venue_profile_id")
-            method_rule = method_rules_by_venue.get(profile) if profile in current else None
-            if drafts[method_id]["status"] != "published" and method_rule is True:
-                denied.append(did + ": cited method still unpublished")
-            elif method_rule is None:
-                pending.append(did + ": venue method publication rule")
+            rule = method_rules_by_venue.get(profile, (None, False)) if profile in current else (None, False)
+            publication_submission.method_check(did, drafts[method_id], rule, denied, pending)
+    distribution = publication_submission.check_distribution(record, drafts, profiles, denied, pending)
+    related = publication_submission.check_related_reviews(record, drafts, profiles, pending)
     pairs = []
     exemptions = keyed(record.get("exceptions", []), "editorial exceptions")
     for eid, grant in exemptions.items():
@@ -228,7 +221,8 @@ def submission(record):
                 (denied if same_work and active else pending).append(
                     "potential concurrent submission: " + ", ".join(sorted(pair)))
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
-            "related_active_submissions": pairs, "venue_evidence": venues}
+            "related_active_submissions": pairs, "venue_evidence": venues,
+            "distribution_review": distribution, "related_reviews": related}
 
 
 def verify_version(record, expected):
@@ -410,7 +404,8 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
                             policy={"url": None, "rule": None, "checked_on": None})
         elif task == "submission":
             template.update(venue_evidence=planning_records.scoped_venue_evidence()["template"],
-                            manuscripts=[], exceptions=[], method_publication_rules={})
+                            manuscripts=[], exceptions=[], method_publication_rules={},
+                            distribution_review=[], related_reviews=[])
         else:
             template["version_id"] = None
             if task == "responsibility":
@@ -432,23 +427,48 @@ AUTHOR_REVIEW = re.compile(r"我(?:们)?(?:的|自己的)(?:稿|论文|文章)|�
                            r"\b(?:my|our) (?:manuscript|paper|draft)\b|\bmock (?:peer )?review\b")
 REVIEW_INVITATION = re.compile(
     r"(?:邀请|请|找)我(?:们)?(?![们的])[^。！？]{0,16}(?:审稿|审稿人|评审|外审)|"
+    r"(?:编辑|期刊)[^，。！？]{0,8}(?:约|让|请|邀|找)我(?:们)?(?![们的])[^，。！？]{0,11}"
+    r"(?:审稿|评审|评阅|(?:评|审)(?:一下|一篇|这篇|一份|这份|稿子)|给[^，。！？]{0,9}(?:审稿|评审)意见)|"
     r"我(?:们)?[^。！？]{0,9}(?:收到|接到|接获|收到过|接受|拒绝)[^。！？]{0,12}"
     r"(?:审稿|外审|评审)邀请|我是[^。！？]{0,18}(?:审稿人|外审人)|"
-    r"\b(?:i (?:was|got|am|have been)|i['’]ve been) invit\w*\b[^.!?]{0,30}\b(?:review|referee)\b|"
-    r"\b(?:invit\w*|ask\w*) me\b[^.!?]{0,25}\b(?:review|referee)\b|"
+    r"\b(?:i (?:was|got|am|have been)|i['’]ve been) (?:invit\w*|ask\w*)\b"
+    r"[^.!?]{0,30}\b(?:review|referee|peer[- ]review)\b|"
+    r"\b(?:invit\w*|ask\w*) me\b[^.!?]{0,25}\b(?:review|referee|peer[- ]review)\b|"
     r"\bi (?:just |recently )?(?:received|got|accepted|declined)\b[^.!?]{0,24}"
     r"\b(?:peer[- ]?)?review invitation\b")
 REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
-PUBLISHED = re.compile(r"(?:已经|刚|已)发表|刊后|\b(?:published|post-publication)\b")
-PUBLIC_REPLY = re.compile(r"(?:公开|透明同行评审)[^。！？]{0,20}(?:回复|回信|审稿)|"
-                          r"(?:回复|回信|意见)[^。！？]{0,18}公开|\b(?:public response|open peer review)\b")
+PUBLISHED = re.compile(r"(?:已经|刚|已)发表|发表后|刊后|\b(?:published|post-publication)\b")
+DRAFT_REVISION_FROM_SOURCE = re.compile(
+    r"(?:参考|参照|借鉴|对照)[^。！？]{0,18}(?:已发表|已经发表)[^。！？]{0,40}(?:自己的)?(?:初稿|草稿|待投稿件)|"
+    r"\b(?:use|consult|compare|based on)\b[^.!?]{0,35}\bpublished\b[^.!?]{0,60}\b(?:my|our|the) draft\b")
+PUBLIC_REPLY = re.compile(
+    r"(?:公开|透明)(?:的)?同行评(?:审|议)|公开(?:的)?(?:回复|回信|回应)|"
+    r"(?:回复信?|回信|回应|评议|评论|意见)(?:稿|信|也|都|一并|之后|将来|和回复|\s){0,7}"
+    r"(?:会|将|要|拟|准备|需要|可能|将会)(?:被|一并|同时|在[^，。！？]{0,12})?公开|"
+    r"\b(?:public (?:reply|response|rebuttal)|(?:open|transparent) peer review)\b|"
+    r"\b(?:replies|reply|review reports?|response letter|responses?|rebuttal)\b"
+    r"\s+(?:(?:will|shall|may|can)\s+be|(?:is|are)\s+(?:going\s+to\s+be|to\s+be)|(?:is|are))"
+    r"\s+(?:made\s+)?public\b|"
+    r"\bpublish\b[^.!?,]{0,14}\b(?:our|the|this)?\s*(?:reply|response letter|rebuttal)\b")
 SUBMISSION_GOAL = re.compile(
-    r"并行(?:送审|投稿)|关联稿|投稿冲突|同时投|一稿多投|\b(?:overlapping submissions|companion manuscript)\b|"
+    r"并行(?:送审|投稿)|关联稿|投稿冲突|同时投|一稿多投|预咨询|投稿前咨询|"
+    r"(?:先|发布|放|披露|接受|投递|提交|能否)[^，。！？]{0,14}预印本|"
+    r"\b(?:overlapping submissions|companion manuscript|pre[- ]?submission (?:inquir\w*|enquir\w*))\b|"
+    r"\b(?:post\w*|submit\w*|disclos\w*|permit\w*)\b[^.!?,]{0,28}\bpreprint\b|"
     r"\bsubmit\b[^.!?]{0,60}\b(?:two|multiple|both)\s+(?:venues|journals)\b")
-CORRECTION_GOAL = re.compile(r"勘误|纠错|撤稿|更正|有误|需要纠正|\bcorrection\b|\bneeds correcting\b")
+CORRECTION_GOAL = re.compile(
+    r"勘误|纠错|撤稿|更正|有误|需要纠正|(?:发现|报告)[^，。！？]{0,14}(?:错了|错误)|"
+    r"\b(?:correction|needs correcting|retract\w*|(?:found|noticed) (?:an? |the )?(?:error|mistake))\b")
 OUTREACH_GOAL = re.compile(r"解读(?:帖|稿|文章)|公众解读|对外介绍|\b(?:outreach|public explanation)\b")
-RESPONSIBILITY_GOAL = re.compile(r"署名责任|作者贡献声明|ai\s*使用披露|"
-                                 r"\b(?:authorship statement|ai disclosure)\b")
+RESPONSIBILITY_GOAL = re.compile(
+    r"署名责任|作者贡献声明|作者资格|共同一作|共同第一作者|合著者排序|"
+    r"(?:谁|哪些人|怎么|如何|是否|能否|应不应该)[^，。！？]{0,12}(?:署名|列为作者)|"
+    r"(?:ai|生成式工具|生成式模型|大模型)[^。！？]{0,22}(?:披露|声明)|"
+    r"(?:披露|声明)[^。！？]{0,18}(?:ai|生成式工具|生成式模型|大模型)|"
+    r"\b(?:authorship statement|author eligibility|co[- ]first authors?|ai disclosure)\b|"
+    r"\b(?:who|should)\b[^.!?,]{0,40}\b(?:be listed as|qualif\w* as|be credited as)\b"
+    r"[^.!?,]{0,10}\b(?:an? )?authors?\b|"
+    r"\b(?:disclos\w*|declar\w*)\b[^.!?]{0,40}\b(?:ai|llms?|generative models?)\b")
 
 
 def route(task, goal, role=None, explicit=None):
@@ -465,7 +485,8 @@ def route(task, goal, role=None, explicit=None):
     if explicit:
         return explicit
     if PUBLISHED.search(words):
-        if task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words):
+        if (task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words)
+                and not DRAFT_REVISION_FROM_SOURCE.search(words)):
             return "correction"
         if task in {"writing", "review"} and OUTREACH_GOAL.search(words):
             return "outreach"

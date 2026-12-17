@@ -52,7 +52,9 @@ class PublicationTest(unittest.TestCase):
                      "我收到审稿邀请，跟我的论文有重合。",
                      "I received a review invitation and it overlaps with my paper.",
                      "期刊刚找我审稿，能接吗？",
-                     "我刚接到一个外审邀请，帮我确认一下。"):
+                     "我刚接到一个外审邀请，帮我确认一下。",
+                     "编辑让我评一下这篇稿，看看能不能接。",
+                     "I have been asked to referee a submitted paper."):
             with self.subTest(goal=goal):
                 result = self.cli("plan-task", "--task", "review", "--goal", goal,
                                   "--conventions", "absent.json", "--discover-skills",
@@ -268,6 +270,60 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(self.evaluate("public-reply", spec)["status"], "recorded")
         spec["manual_review"]["version_id"] = "response-v0"
         self.assertIn("current_original_request_mapping", self.evaluate("public-reply", spec)["unresolved"])
+
+
+    def test_accepted_method_stage_and_distribution_specific_records(self):
+        spec = self.submission()
+        method = spec["manuscripts"][0]
+        method.update(version_id="method-v2", status="accepted")
+        spec["method_publication_rules"] = {
+            "target": {"minimum_status": "accepted", "source_id": "official",
+                       "basis": "The synthetic policy allows formal acceptance."}}
+        prepared = self.evaluate("submission", spec)
+        self.assertIn("finding: verify method manuscript stage and version", prepared["unresolved"])
+        method["status_evidence"] = {"version_id": "method-v2", "reference": "Synthetic acceptance notice"}
+        self.assertEqual(self.evaluate("submission", spec)["status"], "recorded")
+        method["status"] = "preprint"
+        self.assertIn("finding: cited method lacks formal acceptance",
+                      self.evaluate("submission", spec)["needs_action"])
+        method["status"] = "accepted"
+        spec["distribution_review"] = [
+            {"id": "short-inquiry", "manuscript_id": "mirror", "action": "pre_inquiry", "source_id": "official",
+             "status": "allowed", "basis": "Synthetic inquiry policy.", "scope": "Abstract and summary question.",
+             "parallel_intended": True, "parallel_allowed": None, "preprint_disclosure_required": True}]
+        spec["related_reviews"] = [
+            {"id": "method-disclosure", "target": "finding", "related": "method", "source_id": "official",
+             "basis": "Synthetic related manuscript policy.", "attach_required": True,
+             "attachment_version_id": "method-v1", "disclosure_location": "Cover letter paragraph 3.",
+             "method_novelty": {"recommendation": "add_evidence", "exposed_method_details": "The selection rule.",
+                                "remaining_contribution": "Performance under load.", "evidence_reference": "Figure 2."}}]
+        review = self.evaluate("submission", spec)
+        self.assertIn("short-inquiry: parallel pre-inquiry", review["unresolved"])
+        self.assertIn("short-inquiry: locate preprint disclosure in the proposed document", review["unresolved"])
+        self.assertIn("method-disclosure: identify the exact related draft to disclose", review["unresolved"])
+        spec["distribution_review"][0].update(parallel_allowed=True, disclosure_location="Inquiry note section 1")
+        spec["related_reviews"][0]["attachment_version_id"] = "method-v2"
+        review = self.evaluate("submission", spec)
+        self.assertEqual(review["status"], "recorded")
+        self.assertEqual(review["related_reviews"][0]["novelty_recommendation"], "add_evidence")
+
+    def test_plan_task_selects_context_and_preserves_ordinary_work(self):
+        for task, text, expected in (
+            ("venue", "考虑预咨询和先放预印本", "submission"),
+            ("venue", "Could we send a presubmission inquiry first?", "submission"),
+            ("writing", "谁应该署名，怎样确定共同一作？", "responsibility"),
+            ("writing", "用了 AI，怎么披露？", "responsibility"),
+            ("writing", "How should I disclose the use of a generative model?", "responsibility"),
+            ("rebuttal", "回复信也会公开，按要求核一下。", "public-reply"),
+            ("rebuttal", "Our rebuttal will be made public.", "public-reply"),
+            ("rebuttal", "把回复写清楚，我们的数据已经公开。", "rebuttal"),
+            ("review", "发表后发现数字错了，要怎么做？", "correction"),
+            ("review", "I found an error in my published paper.", "correction"),
+            ("review", "帮我参考已经发表的文章把自己的初稿错误更正一下。", "review"),
+        ):
+            with self.subTest(text=text):
+                plan = self.cli("plan-task", "--task", task, "--goal", text, "--compact")
+                self.assertEqual(plan.get("publication", plan)["task"], expected)
 
     def test_correction_traces_version_specific_impact_and_uncertainty(self):
         spec = self.record("correction")
