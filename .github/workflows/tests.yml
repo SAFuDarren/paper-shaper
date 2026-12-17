@@ -14,8 +14,8 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    # PyPy runs the full suite in well over 10 minutes; keep headroom so no job is cut short.
-    timeout-minutes: 30
+    # Give PyPy more time to complete the same suite. Keep the 30-minute limit elsewhere.
+    timeout-minutes: ${{ matrix.python == 'pypy3.11' && 60 || 30 }}
     strategy:
       fail-fast: false
       matrix:
