@@ -95,6 +95,24 @@ class SectionDraft(unittest.TestCase):
                 self.assertEqual(result["constraint_status"], "unverified")
                 self.assertEqual(result["constraint_result"]["failures"], [])
 
+    def test_quoted_forbidden_term_does_not_reject_a_requested_revision(self):
+        goal = ("帮我把讨论重写一下。给不熟悉方法的读者看，英文一段，最多75词。"
+                "讨论正文必须保留“shared records”，不要写“independent validation”。只给正文。"
+                "对照测试把同一次观测的拷贝放进训练和测试。我想把这个结果写得更清楚。")
+        for section in (None, "discussion"):
+            with self.subTest(section=section):
+                packet = self.call(goal, task="revise", section=section)
+                self.assertEqual(packet["section"], "discussion")
+                self.assertNotIn("deliverable", packet)
+                self.assertEqual(packet["writing_requirements"]["checks"], {
+                    "max_words": 75, "require": ["shared records"], "forbid": ["independent validation"]
+                })
+                receipt = self.readback("The split contained shared records.", goal, task="revise", section=section)
+                self.assertEqual(receipt["constraint_status"], "passed")
+        deferred = "先别写。帮我梳理讨论怎么组织。"
+        response = self.call(deferred, "--draft-file", self.draft.name, task="revise", section="discussion", code=2)
+        self.assertIn("outline or approach", response["error"])
+
     def test_other_sections_do_not_inherit_abstract_limits_or_vice_versa(self):
         for goal in (
             "Please write the article. Limit the title to six words and include an abstract.",

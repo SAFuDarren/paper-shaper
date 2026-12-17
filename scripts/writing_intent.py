@@ -11,6 +11,7 @@ EN_UNIT = "|".join(label.replace("-", r"[ -]") for label in sorted(LABELS, key=l
                    if label.isascii())
 ZH_UNIT = "|".join(label for label in sorted(LABELS, key=lambda x: (-len(x), x)) if not label.isascii())
 EN_LABEL = rf"(?P<unit>{EN_UNIT})(?![\w-])"
+RESULT_REFERENCE = re.compile(r"(?:(?:把|将)\s*)?(?:这(?:个|条|项)|该)\s*结果\s*")
 ABSTRACT_COMPOUND = re.compile(r"\s+(?:algebra|analysis|concept|mathematical|model|proof|reasoning)\b", re.I)
 ZH_TRAIL = r"(?:的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段))?"
 ZH_MODIFIER = (r"(?:(?:(?:这|该|本)篇(?:论文|文章|稿件|稿子)?|我(?:们)?)的\s*)?"
@@ -99,6 +100,8 @@ def section_from(text):
             section = editorial.section_name(match["unit"])
             if section == "abstract" and ABSTRACT_COMPOUND.match(text, match.end()):
                 continue
+            if section == "results" and RESULT_REFERENCE.fullmatch(match[0]):
+                continue
             sections.add(section)
     sections.intersection_update(editorial.SECTIONS)
     return sections.pop() if len(sections) == 1 else None
@@ -107,6 +110,7 @@ def section_from(text):
 def planning_output(text, *, goal):
     if OUTLINE.search(text):
         return "outline"
-    if APPROACH.search(text) or (NO_PROSE.search(QUOTED.sub(" ", goal)) and not section_from(text)):
+    # A quoted object in a prohibition keeps it distinct from "do not draft yet".
+    if APPROACH.search(text) or (NO_PROSE.search(QUOTED.sub("\uFFFC", goal)) and not section_from(text)):
         return "approach"
     return None
