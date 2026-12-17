@@ -10,12 +10,22 @@ from research_map import require
 
 QUOTED = r'“[^”\n]+”|‘[^’\n]+’|"[^"\n]+"|(?<!\w)\'[^\'\n]+\'(?!\w)'
 CLAUSES = re.compile(QUOTED + r"|[。；！？;!?\n]|\.(?=\s|$)")
-SCOPE_BOUNDARY = re.compile(r"\s+(?:and|then|while)\s+(?=(?:the\s+)?(?:abstract|title|body|"
-                            r"introduction|discussion|caption|manuscript|full text|conclusion)\b)"
-                            r"|[，,]\s*(?:然后|同时|接着)?\s*(?=(?:摘要|标题|正文|引言|讨论|图注|全文|结论))", re.I)
+EN_OTHER = r"title|body|introduction|discussion|caption|manuscript|full text|conclusion"
+ZH_OTHER = r"标题|正文|引言|讨论|图注|全文|结论"
+EN_SECTION = rf"(?:abstract|{EN_OTHER})\b"
+ZH_SECTION = rf"(?:摘要|{ZH_OTHER})"
 ABSTRACT = re.compile(r"\babstract\b|摘要", re.I)
-OTHER = re.compile(r"\b(?:title|body|introduction|discussion|caption|manuscript|full text|conclusion)\b"
-                   r"|标题|正文|引言|讨论|图注|全文|结论", re.I)
+OTHER = re.compile(rf"\b(?:{EN_OTHER})\b|{ZH_OTHER}", re.I)
+EN_SCOPE_START = (r"(?:(?:please\s+)?(?:write|draft|include|add|provide|limit|keep|make|give)\s+"
+                  r"(?:me\s+)?(?:(?:a|an|the)\s+)?|(?:a|an|the)\s+)")
+ZH_SCOPE_START = r"(?:请\s*)?(?:写|撰写|附(?:上|带)?|加上|包含|给出|将|把)\s*(?:一(?:份|段|个)\s*)?"
+SCOPE_BOUNDARY = re.compile(
+    rf",?\s+(?:and|then|while|with)\s+(?=(?:{EN_SCOPE_START})?{EN_SECTION})"
+    rf"|(?:[，,、]\s*(?:然后|同时|接着|另外|并(?:且)?|以及)?|并(?:且)?|然后|同时|接着|以及|和|及)"
+    rf"\s*(?=(?:{ZH_SCOPE_START})?{ZH_SECTION})", re.I)
+JOINT_SCOPE = re.compile(r"\b(?:together|combined|total|jointly)\b|合计|总计|总共|加起来|共计|一共", re.I)
+CLEAR_SWITCH = re.compile(rf"(?:[，,、]|\b(?:then|while|with)\b|然后|接着|同时)$", re.I)
+NEW_DIRECTIVE = re.compile(rf"{EN_SCOPE_START}|{ZH_SCOPE_START}", re.I)
 WORD_UNIT = r"(?:English\s+)?words?\b|个?\s*(?:(?:英文|英语)\s*)?(?:单词|词(?!元))"
 CHAR_UNIT = r"(?:Chinese\s+)?(?:characters?|chars?)\b|个?\s*(?:(?:中文|汉文)\s*)?(?:字符|汉字|字(?!节|母))"
 UNIT = rf"{WORD_UNIT}|{CHAR_UNIT}"
@@ -121,20 +131,38 @@ def literal_checks(clause):
     return limits
 
 
+def request_clauses(goal):
+    # A coordinated noun phrase can share one bound. Only split when the grammar
+    # or the presence of a preceding bound makes an independent switch plausible.
+    masked = re.sub(QUOTED, lambda m: " " * len(m.group()), goal)
+    start = 0
+    for begin, end in [*((m.start(), m.end()) for m in CLAUSES.finditer(masked)), (len(goal), len(goal))]:
+        fragment = masked[start:begin]
+        mixed = ABSTRACT.search(fragment) and OTHER.search(fragment)
+        offset = 0
+        if mixed:
+            for boundary in SCOPE_BOUNDARY.finditer(fragment):
+                preceding = fragment[offset:boundary.start()]
+                following = fragment[boundary.end():]
+                connector = boundary.group().strip()
+                if JOINT_SCOPE.search(fragment[offset:]) and not any(
+                    expression.search(preceding) for _, expression in LIMIT
+                ):
+                    continue
+                if (BOUND_CUE.search(preceding) or NEW_DIRECTIVE.match(following)
+                        or CLEAR_SWITCH.search(connector) or connector.startswith((",", "，", "、"))):
+                    yield goal[start + offset:start + boundary.start()].strip()
+                    offset = boundary.end()
+        yield goal[start + offset:begin].strip()
+        start = end
+
+
 def extract(goal):
     limits, unverified = {}, []
     if not goal:
         return limits, unverified
     scoped = None
-    # Use punctuation outside quotation marks. A new explicit section resets the scope.
-    masked = re.sub(QUOTED, lambda m: " " * len(m.group()), goal)
-    delimiters = sorted([*CLAUSES.finditer(masked), *SCOPE_BOUNDARY.finditer(masked)], key=lambda m: m.start())
-    start = 0
-    for begin, end in [*((m.start(), m.end()) for m in delimiters), (len(goal), len(goal))]:
-        if begin < start:
-            continue
-        clause = goal[start:begin].strip()
-        start = end
+    for clause in request_clauses(goal):
         if not clause:
             continue
         pattern_text = unicodedata.normalize("NFKC", re.sub(QUOTED, " ", clause))
