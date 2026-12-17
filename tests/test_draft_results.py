@@ -52,6 +52,10 @@ class DraftResults(unittest.TestCase):
             (END, "discussion", r"Our accuracy was 97.5\% on a second cohort."),
             (END, "discussion", r"Our accuracy was $92.2\%$ on shifted data."),
             (END, "discussion", r"新实验的平均准确率为93.6\%。"),
+            (END, "discussion", "在另一组合成试验中，误差降至0.012。"),
+            (END, "discussion", "The error dropped to 0.012 on a held-out test."),
+            (END, "discussion", r"We observed an accuracy of 97.5\% in the follow-up."),
+            (END, "discussion", "In additional trials, the ordering of the two estimators reversed."),
             (END, "discussion", "在额外240个样本上，我们将误差降低了37" + r"\%" + "。"),
             (ABSTRACT, "abstract", r"The model achieved 97.5\% accuracy on a new cohort."),
         ):
@@ -60,6 +64,7 @@ class DraftResults(unittest.TestCase):
                 outcome = self.scan(text)
                 candidate, = outcome["quantitative_results"]["candidates"]
                 self.assertEqual(candidate["section"], region)
+                self.assertEqual(candidate["kind"], "qualitative" if "reversed" in sentence else "quantitative")
                 self.assertEqual(candidate["path"], "preview.tex")
                 self.assertEqual(candidate["line"], text.splitlines().index(sentence) + 1)
                 self.assertEqual(outcome["action"], "revise")
@@ -78,6 +83,9 @@ class DraftResults(unittest.TestCase):
         for context in (
             "We used 240 additional cases in the protocol.",
             "A sample of 240 cases was examined.",
+            "The synthetic trials fixed the input count at 240 cases.",
+            "An accuracy check used 240 validation cases.",
+            "If the ordering reverses in future tests, the expected gains would be conditional.",
             "We measured the error across 20 runs.",
             "In a trial of 100 queries we measured the time needed for each request.",
             r"An earlier study achieved 37\% accuracy \cite{prior}.",
@@ -118,6 +126,47 @@ class DraftResults(unittest.TestCase):
         self.assertEqual(self.review(repair, brief=brief, checks=[grounded])["action"], "deliver_preview")
         self.fixture.paper.write_text(paper.replace("further cases", "independent cases"), encoding="utf-8")
         self.assertIn("stale", self.review(repair, brief=brief, checks=[grounded], code=2)["error"])
+
+    def test_implications_and_qualitative_claims_before_preview(self):
+        paper = PAPER.replace(r"\section{Discussion}", r"\section{Practical implications}")
+        sentence = "In the second trial, we observed that the ranking flipped."
+        found = self.scan(paper.replace(END, sentence + "\n" + END))
+        item, = found["quantitative_results"]["candidates"]
+        self.assertEqual((item["section"], item["kind"]), ("discussion", "qualitative"))
+        self.assertEqual(self.review(found)["action"], "revise")
+
+        established = "The ranking reversed on the second trial."
+        registered = paper.replace(r"\section{Practical implications}", established + "\n\n" +
+                                  r"\section{Practical implications}").replace(END, sentence + "\n" + END)
+        self.brief["claims"].append({
+            "id": "ranking", "kind": "theory", "statement": established,
+            "scope": "Second trial", "warrant": "Synthetic ordering comparison.",
+            "challenge": "Other trials need separate support.",
+            "evidence": [{"path": self.fixture.notes.name, "start": 1, "end": 1}],
+        })
+        after = self.scan(registered)
+        compatible, = after["quantitative_results"]["candidates"]
+        self.assertEqual(compatible["compatible_claims"], ["ranking"])
+        item_review = {"id": compatible["id"], "disposition": "restatement", "claim": "ranking",
+                       "basis": "The second trial and reversal correspond to the same preceding result."}
+        self.assertEqual(self.review(after, checks=[item_review])["action"], "deliver_preview")
+
+    def test_opposite_direction_with_same_numbers_cannot_be_cleared_as_a_restatement(self):
+        orig = r"The error declined by 37\% in the controlled trial."
+        reversed_claim = r"The error increased by 37\% in the controlled trial."
+        study = PAPER.replace(DISCUSSION, orig + "\n\n" + DISCUSSION)
+        self.brief["claims"].append({
+            "id": "change", "kind": "theory", "statement": orig,
+            "scope": "Controlled trial", "warrant": "Same registered case.",
+            "challenge": "Shifted datasets.",
+            "evidence": [{"path": self.fixture.notes.name, "start": 1, "end": 1}],
+        })
+        result = self.scan(study.replace(END, reversed_claim + "\n" + END))
+        item, = result["quantitative_results"]["candidates"]
+        self.assertEqual(item["compatible_claims"], [])
+        status = self.review(result, checks=[{"id": item["id"], "disposition": "restatement",
+                                              "claim": "change", "basis": "The number is the same."}], code=2)
+        self.assertIn("compatible results", status["error"])
 
     def test_a_claim_registered_only_in_discussion_still_requires_relocation(self):
         self.fixture.notes.write_text("Only a fixed distribution gives zero drift.\n"
