@@ -469,11 +469,15 @@ def existing(root, spec, inventory, mapped):
 
 
 REF_CMD = re.compile(r"\\(?:eq|page|auto|C|c)?ref\*?\s*\{([^{}]+)\}")
+HYPERREF_LABEL = re.compile(r"\\hyperref\s*\[([^\[\]\\{}\n]+)\]")
+LOCAL_DESTINATION = re.compile(r"[^\s\\{}#]+")
+IMAGE_EXTENSIONS = (".pdf", ".png", ".jpg", ".jpeg", ".eps", ".svg", ".tif", ".tiff")
 CITE_CMD = re.compile(r"\\(?:cite\w*|nocite)\*?(?:\s*\[[^]]*\])*\s*\{([^{}]+)\}")
 DRAFT_MARKER = re.compile(r"\b(?:TODO|FIXME|XXX|TBD)\b|\\textcolor\s*\{red\}|\{\\color\s*\{red\}|\?\?")
 TEX_COMMAND = re.compile(r"\\([A-Za-z@]+)\*?|\\[^\n]")
 HYGIENE_COMMANDS = {"author", "affiliation", "institute", "input", "include", "graphicspath",
-                    "bibliography", "addbibresource", "includegraphics", "begin", "end", "label"}
+                    "bibliography", "addbibresource", "includegraphics", "begin", "end", "label",
+                    "hypertarget", "hyperlink"}
 DISPLAY_ENVIRONMENTS = {"figure", "figure*", "table", "table*"}
 ANON_SAFE = re.compile(
     r"anonymous(?:\s+(?:authors?(?:\s*\(s\))?|institution|affiliation|submission(?:\s*\\#\s*\d+)?))?"
@@ -584,12 +588,37 @@ def anonymous_metadata(text):
     return all(not segment or ANON_SAFE.fullmatch(segment) for segment in pieces)
 
 
+def figure_hygiene(files, figure_uses, directories):
+    """Locate byte-identical included images. No inference about intent or source integrity."""
+    missing, by_digest = [], defaultdict(list)
+    for origin, location, target in figure_uses:
+        resolved = resolve_latex_target(files, origin, target, IMAGE_EXTENSIONS, extra_dirs=directories)
+        if resolved is None:
+            missing.append({**location, "target": target})
+            continue
+        if Path(resolved).suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+        digest = files.fingerprint(resolved)
+        if digest is None:
+            missing.append({**location, "target": target})
+            continue
+        by_digest[digest].append({**location, "target": target, "resolved": resolved})
+    candidates = []
+    for digest, uses in sorted(by_digest.items()):
+        if len(uses) > 1:
+            group = {"sha256": digest, "uses": uses,
+                     "kind": "same_file" if len({row["resolved"] for row in uses}) == 1 else "same_bytes"}
+            candidates.append({"id": core.packed(group), **group})
+    return missing, candidates
+
+
 def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     """Read-only checks across declared files and root-confined literal dependencies."""
     files = files if files is not None else Files(root)
     labels, refs, cites, draft_markers, blind_risks = defaultdict(list), [], [], [], []
     missing_includes, figure_uses, graphics_dirs = [], [], []
-    display_labels = defaultdict(list)
+    display_labels, targets = defaultdict(list), defaultdict(list)
+    links, label_links = [], []
     tex_checked = set()
     pending = deque(sorted(set(tex_paths)))
     scheduled = set(pending)
@@ -621,6 +650,13 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                     blind_risks.append({**location, "kind": "author_metadata", "excerpt": normalized[:160]})
             elif command == "includegraphics":
                 figure_uses.append((tpath, location, target))
+            elif command in {"hypertarget", "hyperlink"}:
+                if LOCAL_DESTINATION.fullmatch(target):
+                    link = {**location, "target": target}
+                    if command == "hypertarget":
+                        targets[target].append(location)
+                    else:
+                        links.append(link)
             else:
                 is_bib = command in {"bibliography", "addbibresource"}
                 extension = ".bib" if is_bib else ".tex"
@@ -641,6 +677,8 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
             for pattern, rows in ((REF_CMD, refs), (CITE_CMD, cites)):
                 for match in pattern.finditer(line):
                     rows.extend({**location, "key": key.strip()} for key in match.group(1).split(",") if key.strip())
+            label_links.extend({**location, "target": match[1].strip()} for match in HYPERREF_LABEL.finditer(line)
+                               if LOCAL_DESTINATION.fullmatch(match[1].strip()))
             for match in DRAFT_MARKER.finditer(line):
                 draft_markers.append({**location, "marker": match.group(0)})
             if double_blind:
@@ -657,19 +695,18 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                         blind_risks.append({**location, "kind": "email_address",
                                             "excerpt": match.group(0)[:160]})
     unique_graphics_dirs = tuple(dict.fromkeys(graphics_dirs))
-    missing_figures = [
-        {**location, "target": target}
-        for tpath, location, target in figure_uses
-        if not resolve_latex_target(files, tpath, target, (".pdf", ".png", ".jpg", ".jpeg", ".eps"),
-                                    extra_dirs=unique_graphics_dirs)
-    ]
+    missing_figures, repeated_figures = figure_hygiene(files, figure_uses, unique_graphics_dirs)
+    unresolved_links = ([{**row, "command": "hyperlink"} for row in links if row["target"] not in targets]
+                        + [{**row, "command": "hyperref"} for row in label_links if row["target"] not in labels])
+    duplicate_destinations = [{"target": target, "locations": locations} for target, locations in sorted(targets.items())
+                              if len(locations) > 1]
     bib_checked = [path for path in sorted(bibliography - {None}) if files.fingerprint(path) is not None]
     bibkeys, bib_findings = bibtex_hygiene.inspect(files, bib_checked, {row["key"] for row in cites})
     bibliographies_complete = bool(bib_checked) and len(bib_checked) == len(bibliography)
     unresolved_refs = [row for row in refs if row["key"] not in labels]
     unresolved_citations = ([row for row in cites if row["key"] != "*" and row["key"] not in bibkeys]
                             if bibliographies_complete else [])
-    cited_displays = {row["key"] for row in refs}
+    cited_displays = {row["key"] for row in refs} | {row["target"] for row in label_links}
     unreferenced_displays = [{"key": key, "locations": locations}
                              for key, locations in sorted(display_labels.items()) if key not in cited_displays]
     duplicate_labels = [{"key": key, "locations": locations} for key, locations in sorted(labels.items())
@@ -685,6 +722,10 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
         "draft_markers": draft_markers,
         "duplicate_labels": duplicate_labels,
         "missing_figures": missing_figures,
+        "figure_reuse_candidates": repeated_figures,
+        "figure_reuse_status": "review_required" if repeated_figures else "clear",
+        "unresolved_hyperlinks": unresolved_links,
+        "duplicate_hypertargets": duplicate_destinations,
         "missing_includes": missing_includes,
         "double_blind_checked": double_blind,
     }
@@ -692,6 +733,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
         result["double_blind_risks"] = blind_risks
     result["status"] = ("issues_found" if any((unresolved_refs, unresolved_citations, draft_markers,
                                             duplicate_labels, missing_figures, missing_includes, blind_risks,
+                                            unresolved_links, duplicate_destinations, repeated_figures,
                                             unreferenced_displays, bib_findings["duplicate_bib_keys"],
                                             bib_findings["incomplete_bib_entries"]))
                         else "clean")
