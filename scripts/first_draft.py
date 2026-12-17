@@ -6,6 +6,7 @@ import claim_integrity
 import editorial
 import draft_constraints
 import draft_results
+import draft_reporting
 import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
@@ -112,7 +113,7 @@ def in_body(root, files, entry, location):
     return False
 
 
-def check_preview(root, files, entry, claims, primary, values, *, reporting=()):
+def check_preview(root, files, entry, claims, primary, values, *, kinds, drafting_checks, reporting=()):
     require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
     require(files.fingerprint(entry) is not None, "missing preview")
     hygiene = ma.hygiene(root, [entry], files=files)
@@ -135,10 +136,14 @@ def check_preview(root, files, entry, claims, primary, values, *, reporting=()):
     unchecked_citations = not hygiene["bibliographies_complete"] and any(
         ma.CITE_CMD.search(ma.latex_source(files.read(path))) for path in hygiene["checked_tex_files"])
     needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
+    checks = planning_tasks.editorial_checks(
+        REFERENCES, "readback", kinds, features=editorial.manuscript_features(ladder), compact=True, reporting=reporting)
+    # Drafting-selected reporting obligations survive differences in phase-specific guidance.
+    checks.update({key: value for key, value in drafting_checks.items()
+                   if key in draft_reporting.ITEMS and key not in checks})
     return {"action": "revise" if needs_work else "read_back",
-            "editorial_checks": planning_tasks.editorial_checks(
-                REFERENCES, "readback", (), features=editorial.manuscript_features(ladder),
-                compact=True, reporting=reporting),
+            "editorial_checks": checks,
+            "checked_tex_files": report["checked_tex_files"],
             "locations": locations, "risks": diagnostics["counts_by_check"],
             "scope_alerts": alerts, "missing": missing, "hygiene": issues,
             "unchecked_citations": unchecked_citations,
@@ -171,7 +176,7 @@ def add_result_checks(result, candidates, review):
                       "its source, remove unsupported results, or resolve the listed candidates in the readback.")
 
 
-def readback(result, digest, claims, record, candidates):
+def readback(result, digest, claims, record, candidates, report_items):
     """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
     if record is None:
         result["readback_template"] = {
@@ -182,13 +187,13 @@ def readback(result, digest, claims, record, candidates):
         }
         if "goal" in result:
             result["readback_template"]["goal_check"] = {"met": None, "basis": None}
+        if report_items:
+            result["readback_template"]["reporting_checks"] = draft_reporting.template(report_items)
         if candidates:
             result["readback_template"]["result_checks"] = [
                 {"id": row["id"], "disposition": None, "basis": None} for row in candidates]
         add_result_checks(result, candidates, None)
         return result
-    require(isinstance(record, dict) and record.get("review_sha256") == digest,
-            "stale review, repeat the readback on the current draft and brief")
     if "goal" in result:
         check = record.get("goal_check")
         require(isinstance(check, dict) and type(check.get("met")) is bool and core.nonempty(check.get("basis")),
@@ -282,9 +287,11 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
     if any(k in pending and pending[k]["status"] in ("blocked", "unverified") for k in ("evidence", "narrative")):
         return {**result, "action": "narrow_or_recover", "ok": False,
                 "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
+    drafting_checks = planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True,
+                                                     reporting=reporting)
     if entry:
         result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions),
-                                    reporting=reporting))
+                                    kinds=kinds, drafting_checks=drafting_checks, reporting=reporting))
         if requirements is not None:
             limits = requirements["checks"]
             if limits:
@@ -297,11 +304,25 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
                               "in the brief before delivering the preview.")
         candidates = draft_results.collect(root, entry, files, result["locations"], claims)
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
-        return readback(result, digest, claims, review, candidates)
+        require(review is None or isinstance(review, dict) and review.get("review_sha256") == digest,
+                "stale review, repeat the readback on the current draft and brief")
+        items = draft_reporting.requirements(result["editorial_checks"])
+        if items or (review and "reporting_checks" in review):
+            checked_sources = {pin["path"] for pin in spec["sources"]}
+            line_cache = {}
+            result["reporting_evidence"] = draft_reporting.evaluate(
+                items, review, files, result["checked_tex_files"],
+                lambda refs: passages(files, checked_sources, refs, line_cache))
+            if review is not None and result["reporting_evidence"]["pending"]:
+                result.update(action="revise", next="Resolve each incomplete reporting item against the manuscript and "
+                              "pinned source before delivering the preview.")
+        return readback(result, digest, claims, review, candidates, items)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
+    items = draft_reporting.requirements(drafting_checks)
+    if items:
+        result["reporting_evidence"] = {"requirements": list(items.values())}
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
-            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True,
-                                                               reporting=reporting),
+            "editorial_checks": drafting_checks,
             "conventions": venue_conventions.packet_view(conventions),
             "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
                     "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex --compact "

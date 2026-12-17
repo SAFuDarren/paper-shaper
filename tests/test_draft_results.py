@@ -4,9 +4,14 @@ import json
 import unittest
 
 import test_first_draft as fixtures
+from test_draft_reporting import checked_rows
 
 
-PAPER = fixtures.PAPER.replace(r"\section{Conclusion}", r"\section{Discussion}")
+METHOD = ("The fixed-window fixture uses deterministic paired input, fixed code revision "
+          "and a stated rate comparison over the supplied cases.")
+PAPER = fixtures.PAPER.replace(r"\section{Conclusion}", r"\section{Discussion}").replace(
+    r"\section{A fixed window controls drift}",
+    "\\section{Methods}\n" + METHOD + "\n\n" + r"\section{A fixed window controls drift}")
 DISCUSSION = r"\section{Discussion}"
 ABSTRACT = r"\end{abstract}"
 END = r"\end{document}"
@@ -30,6 +35,8 @@ class DraftResults(unittest.TestCase):
                                                matches_l0=True, quoted_passages=["fixed distribution"])
         for row in record["judgments"]:
             row.update(support="supported", reason="The pinned synthetic source supports the listed finding.")
+        if "reporting_checks" in record:
+            record["reporting_checks"] = checked_rows(packet, METHOD)
         if checks is None:
             record.pop("result_checks", None)
         else:
