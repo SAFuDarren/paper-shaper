@@ -238,6 +238,24 @@
 - Check: `check:template.section_purpose`（启发式，仅提示）, `check:l2.early_skim_placement`；五点是否齐全由人工核对。
 <!-- /principle -->
 
+<!-- principle: craft-template-methods -->
+**方法节结构（Methods）**
+- Template: 适用对象与前提 → 可检索小标题组织输入、关键步骤及参数 → 版本、变更与复跑入口 → 验证或失效边界。
+- Derivation: 让读者从结果定位到可核查步骤，并看出计算或实验如何得出观察。
+- Default: 以科学工作步骤为小标题，首次指到完整方法时留必要条件和关键做法。
+- Exceptions: 发现稿仅在结果中保留读懂所需步骤。方法稿在正文呈现主要机制与表征。篇幅受限时把可追溯细节移入已准的材料。
+- Check: 让有经验的读者从一个结果找到原记录、实际版本、输入与执行步骤，缺取证条件时报待核。
+<!-- /principle -->
+
+<!-- principle: craft-template-discussion -->
+**讨论节结构（Discussion）**
+- Template: 回答研究问题并说清意义 → 接原始文献比较相合与分歧 → 解释、局限和最强替代解释 → 限定下一步问题。
+- Derivation: 区分已经观察到的结果及其科学解释，避免读者从推测反推一个尚无证据的结论。
+- Default: 文献与本稿解释分开归因。讨论首次出现的新结果回到结果节并补证。
+- Exceptions: 已核目标格式允许结果与讨论融合时仍在每条推断前给决定性证据和边界。
+- Check: 核解释证据的位置和可推广范围，明确哪条未解问题会改变当前判断。
+<!-- /principle -->
+
 <!-- principle: craft-template-title -->
 **题名草拟（Title）**
 - Template: 确定对象和带范围的结果 → 找实际使用的关键词 → 给出简短的候选题名 → 逐项核正文主张和投稿限制。

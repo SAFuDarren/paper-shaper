@@ -14,10 +14,10 @@ SECTIONS = {
     "abstract": Section(("frontmatter",), ("abstract",), ("abstract",)),
     "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
     "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
-    "methods": Section(("exposition", "notation"), ("paragraph", "notation"), ("reuse",)),
+    "methods": Section(("exposition", "notation"), ("methods", "notation"), ("reuse",)),
     "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
     "results": Section(("results", "craft-carrier", "craft-l3-argument"), ("paragraph",), ("story",)),
-    "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("discussion", "adverse")),
+    "discussion": Section(("argument", "craft-l3-tone"), ("discussion",), ("discussion", "adverse")),
     "supplement": Section(("notation",), ("notation",), ("supplement",)),
 }
 OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
@@ -28,7 +28,7 @@ TASK_CHECKS = {
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
     "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
     "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
-    "prepare": ("focus", "prewrite", "adverse"), "first-draft": ("story", "prose", "credit"),
+    "prepare": ("focus", "prewrite", "adverse"), "first-draft": ("story", "prose", "credit", "title", "abstract"),
     "readback": ("appraise", "adverse"),
 }
 KIND_CHECKS = {
