@@ -246,6 +246,51 @@ class DraftResults(unittest.TestCase):
                                   "basis": "The same statistic or replication scope is reported in the earlier result."}
                         self.assertEqual(self.review(packet, brief=brief, checks=[record])["action"], "deliver_preview")
 
+    def test_scientific_literals_preserve_values_across_statistical_restatements(self):
+        for established, equivalent, changed in (
+            (r"Our rank test returned $P\leq 10^{-4}$.",
+             r"The test gave $p \leq 1e-4$.",
+             r"The test gave $p \leq 10^{-5}$."),
+            (r"Our rank test returned $P\leq\,2\,\times\,10^{-4}$.",
+             r"The test gave $p\leq2e-4$.",
+             r"The test gave $p\leq 2\times10^{-5}$."),
+            (r"Our rank test returned $P\leq 2e-4$.",
+             r"The test gave $p\leq 2\cdot10^{-4}$.",
+             r"The test gave $p\leq 10^{-4}$."),
+        ):
+            with self.subTest(established=established):
+                # The same statistical assertion must be caught if it first occurs here.
+                late = self.scan(PAPER.replace(END, established + "\n" + END))
+                item, = late["quantitative_results"]["candidates"]
+                self.assertEqual(item["compatible_claims"], [])
+                self.assertEqual(self.review(late)["action"], "revise")
+
+                body = PAPER.replace(DISCUSSION, established + "\n\n" + DISCUSSION)
+                brief = {**self.brief, "claims": [*self.brief["claims"],
+                         {**self.brief["claims"][0], "id": "check", "statement": established}]}
+                for sentence, eligible in ((equivalent, True), (changed, False)):
+                    packet = self.scan(body.replace(END, sentence + "\n" + END), brief=brief)
+                    item, = packet["quantitative_results"]["candidates"]
+                    self.assertEqual(item["compatible_claims"], ["check"] if eligible else [])
+                    declared = {"id": item["id"], "disposition": "restatement", "claim": "check",
+                                "basis": "This is a restatement of the statistical result in the main text."}
+                    if eligible:
+                        self.assertEqual(self.review(packet, brief=brief, checks=[declared])["action"],
+                                         "deliver_preview")
+                    else:
+                        self.assertIn("compatible results", self.review(
+                            packet, brief=brief, checks=[declared], code=2)["error"])
+
+    def test_scientific_literals_do_not_apply_to_design_thresholds_or_math_variables(self):
+        for context in (
+            r"We prespecified $P\leq 2 \times 10^{-4}$ as the significance threshold.",
+            r"We fixed the synthetic model parameter $p=10^{-4}$.",
+        ):
+            with self.subTest(context=context):
+                packet = self.scan(PAPER.replace(END, context + "\n" + END))
+                self.assertEqual(packet["quantitative_results"]["candidates"], [])
+                self.assertEqual(self.review(packet)["action"], "deliver_preview")
+
     def test_a_claim_registered_only_in_discussion_still_requires_relocation(self):
         self.fixture.notes.write_text("Only a fixed distribution gives zero drift.\n"
                                      "On 240 test cases the error fell by 37 percent.\n", encoding="utf-8")
