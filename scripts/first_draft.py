@@ -6,6 +6,7 @@ import claim_integrity
 import editorial
 import draft_constraints
 import draft_results
+import draft_artifacts
 import draft_reporting
 import ladder_scan
 import manuscript_audit as ma
@@ -132,18 +133,19 @@ def check_preview(root, files, entry, claims, primary, values, *, kinds, draftin
     if not in_body(root, files, entry, locations[primary["id"]]):
         missing.append("primary_claim_in_main_text")
     issues = {key: rows for key, rows in hygiene.items() if isinstance(rows, list) and rows
-              and not key.startswith("checked_")}
+              and not key.startswith("checked_") and key != "figure_reuse_candidates"}
     unchecked_citations = not hygiene["bibliographies_complete"] and any(
         ma.CITE_CMD.search(ma.latex_source(files.read(path))) for path in hygiene["checked_tex_files"])
     needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
     checks = planning_tasks.editorial_checks(
         REFERENCES, "readback", kinds, features=editorial.manuscript_features(ladder), compact=True, reporting=reporting)
-    # Drafting-selected reporting obligations survive differences in phase-specific guidance.
-    checks.update({key: value for key, value in drafting_checks.items()
-                   if key in draft_reporting.ITEMS and key not in checks})
+    # Keep the guidance already selected for this draft and add phase-specific review checks.
+    for key, guidance in drafting_checks.items():
+        checks.setdefault(key, guidance)
     return {"action": "revise" if needs_work else "read_back",
             "editorial_checks": checks,
             "checked_tex_files": report["checked_tex_files"],
+            "figure_reuse_candidates": hygiene["figure_reuse_candidates"],
             "locations": locations, "risks": diagnostics["counts_by_check"],
             "scope_alerts": alerts, "missing": missing, "hygiene": issues,
             "unchecked_citations": unchecked_citations,
@@ -189,6 +191,10 @@ def readback(result, digest, claims, record, candidates, report_items):
             result["readback_template"]["goal_check"] = {"met": None, "basis": None}
         if report_items:
             result["readback_template"]["reporting_checks"] = draft_reporting.template(report_items)
+        if result.get("figure_reuse"):
+            result["readback_template"]["figure_reuse_checks"] = [
+                {"id": row["id"], "disposition": None, "basis": None}
+                for row in result["figure_reuse"]["candidates"]]
         if candidates:
             result["readback_template"]["result_checks"] = [
                 {"id": row["id"], "disposition": None, "basis": None} for row in candidates]
@@ -307,6 +313,12 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
         require(review is None or isinstance(review, dict) and review.get("review_sha256") == digest,
                 "stale review, repeat the readback on the current draft and brief")
+        figure_reuse = draft_artifacts.summarize(result.pop("figure_reuse_candidates"), review)
+        if figure_reuse is not None:
+            result["figure_reuse"] = figure_reuse
+            if review is not None and figure_reuse["pending"]:
+                result.update(action="revise", next="Check the byte-identical figure uses against the cited originals "
+                              "and resolve legitimate reuse explicitly.")
         items = draft_reporting.requirements(result["editorial_checks"])
         if items or (review and "reporting_checks" in review):
             checked_sources = {pin["path"] for pin in spec["sources"]}

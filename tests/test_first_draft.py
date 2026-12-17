@@ -198,7 +198,9 @@ class FirstDraft(unittest.TestCase):
         self.paper.write_text(PAPER, encoding="utf-8")
         args = ["--entry", self.paper.name]
         audit = self.check(brief, *args)
-        self.assertEqual(set(audit["editorial_checks"]), {"adverse", "appraise"})
+        planned = self.check(brief)["editorial_checks"]
+        self.assertTrue(set(planned) | {"adverse", "appraise"} <= set(audit["editorial_checks"]))
+        self.assertTrue({"stat-report", "release", "supplement", "display"}.isdisjoint(audit["editorial_checks"]))
         record = audit["readback_template"]
         record["readings"]["skim_path"].update(problem="Error", claim="Fixed only", evidence="Theorem",
                                                matches_l0=True, quoted_passages=["fixed distribution"])
