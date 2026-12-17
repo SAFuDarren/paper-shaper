@@ -50,7 +50,10 @@ REVIEW_ARTICLE_REQUEST = re.compile(
     r"\b(?:write|draft|compose|prepare)\s+(?:(?:an?|the|our|this)\s+)?(?:full\s+|complete\s+)?"
     r"(?:(?:systematic|scoping|narrative|umbrella|rapid)\s+review\b|review\s+(?:article|paper|manuscript)\b)"
     r"|(?:写|撰写|起草|撰稿)\s*(?:一(?:篇|份|版))?\s*(?:完整的?)?\s*"
-    r"(?:系统(?:性)?|范围|叙述性|文献)?综述(?:论文|文章|稿件)?(?!方法|技术|工具)", re.I
+    r"(?:系统(?:性)?|范围|叙述性|文献)?综述(?:论文|文章|稿件)?(?!方法|技术|工具)"
+    r"|(?:这|该|本)篇(?:系统(?:性)?|范围|叙述性|文献)?综述(?!方法|技术|工具)[^。！？]{0,14}(?:怎么|如何|该|要)[^。！？]{0,6}(?:写|改|组织)"
+    r"|\bhow\s+(?:should|can|do)\s+(?:i|we)\s+(?:write|structure|revise)\s+(?:this|our)\s+"
+    r"(?:systematic review|scoping review|review article|review paper)\b", re.I
 )
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
@@ -148,6 +151,7 @@ def reporting_topics(task, section, domains, goal):
             ("odmap", r"(?ai:\bspecies distribution model(?:s|ling|ing)?\b|\bODMAP\b)|物种分布模型"),
             ("odd", r"(?ai:\b(?:agent|individual)[ -]based model(?:s|ling|ing)?\b)|主体模型|个体模型"),
             ("trace", r"(?ai:\bmechanistic ecolog(?:ical|y) model(?:s|ling|ing)?\b)|生态机理模型|机理生态模型"),
+            ("prisma-supplement", r"(?ai:\bPRISMA\b|\b(?:systematic|scoping) review\b)|系统(?:性)?综述|范围综述"),
         )
         return tuple(topic for topic, cue in model_types if re.search(cue, goal))
     if task not in {"writing", "review", "diagnose", "strengthening"} or section not in {None, "methods"}:

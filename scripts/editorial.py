@@ -41,6 +41,7 @@ UNIT_NAMES = {
     "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
     "标题": "title", "题目": "title", "综述": "review-article", "讨论": "discussion",
+    "implications": "discussion", "discussion-and-future-work": "discussion", "讨论与展望": "discussion",
     "appendix": "supplement", "附录": "supplement", "补充材料": "supplement",
     "supplementary-information": "supplement", "supporting-information": "supplement",
 }
@@ -89,7 +90,7 @@ def groups(task, kinds, *, section=None, features=None, reporting=()):
                 names.append(feature)
     if not section and task in {"review", "readback"} and features and "discussion" in features:
         names.append("discussion")
-    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"} and (
+    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "readback", "results"} and (
             not section or section in {"methods", "results", "discussion"}):
         if MEASURED.intersection(kinds):
             names.append("compare")
@@ -97,8 +98,10 @@ def groups(task, kinds, *, section=None, features=None, reporting=()):
             names.extend(KIND_CHECKS.get(kind, ()))
         if (not section or section in {"methods", "results"}) and OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
             names.append("stat-report")
-        if task in {"first-draft", "strengthening"} or section == "methods":
-            if OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+        if OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+            if task in {"first-draft", "readback"} or section == "methods":
+                names.append("reuse")
+            if task in {"first-draft", "readback", "strengthening"} or section == "methods":
                 names.append("analysis-plan")
         if "tool" in kinds and (not section or section == "methods"):
             names.append("release")

@@ -63,6 +63,21 @@ class EditorialRouting(unittest.TestCase):
                                           "--venue-type", "review-perspective-benchmark", "--compact"))
             self.assertNotIn("review-scope", control["editorial_checks"])
 
+    def test_review_article_synonym_keeps_synthesis(self):
+        yes = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "这篇综述该怎么写？", "--compact"))
+        no = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "这篇综述方法论文该怎么写？", "--compact"))
+        self.assertEqual(yes["section"], "review-article")
+        self.assertEqual([t["id"] for t in yes["templates"]], ["craft-template-synthesis"])
+        self.assertNotIn("review-scope", no["editorial_checks"])
+
+    def test_readback_inherits_selected_study_and_method_checks(self):
+        readback = editorial.groups("readback", ["empirical", "tool"],
+                                     features={"discussion"}, reporting=("dome",))
+        self.assertTrue({"compare", "selection", "reuse", "stat-report", "analysis-plan", "release",
+                         "dome", "discussion"} <= set(readback))
+        theory = editorial.groups("readback", ["theory"], features=set())
+        self.assertEqual(set(theory), {"appraise", "adverse", "proof"})
+
     def test_section_discussion_requires_previously_reported_evidence(self):
         for task in ("writing", "review"):
             plan = json.loads(self.cli("plan-task", "--task", task, "--goal", "Fix the discussion",
@@ -139,6 +154,13 @@ class EditorialRouting(unittest.TestCase):
             supplement = json.loads(self.cli(*args))["review_brief"]["editorial_checks"]
             self.assertIn("双向跳转", supplement["supplement"])
             self.assertNotIn("display", supplement)
+
+    def test_supplement_selects_systematic_review_reporting_only_when_applicable(self):
+        plan = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
+                                   "--goal", "整理系统综述附录", "--compact"))
+        self.assertIn("筛选流向", plan["editorial_checks"]["prisma-supplement"])
+        control = self.write("supplement", "empirical", "--compact")
+        self.assertNotIn("prisma-supplement", control["editorial_checks"])
 
     def test_contribution_and_phase_select_lenses(self):
         for kind, keys in editorial.KIND_CHECKS.items():

@@ -219,6 +219,11 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **主体或个体模拟附录**：以 ODD 组织概览、设计概念与明细。按适用性登记状态量、时间步、调度与初始化，回指代码版本。
 <!-- /principle -->
 
+<!-- principle: edit-prisma-supplement -->
+1. **系统或范围综述附录**：按已核 PRISMA 版本及扩展，放可复跑检索式、筛选流向、全文排除理由和偏倚评价依据。
+2. **把报告项连回正文**：将清单、流程图与正文终点逐一互引。追查记录对不上的筛选数字，注明未取得的资料和影响。
+<!-- /principle -->
+
 <!-- principle: edit-trace -->
 1. **生态机理模型附录**：用 TRACE 串起建模目的、假设、开发测试、敏感性与应用约束，区分模型诊断和外部评价。
 <!-- /principle -->
