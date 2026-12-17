@@ -60,7 +60,8 @@ def method_check(did, method, policy, denied, pending):
         denied.append(did + (": cited method still unpublished" if minimum == "published"
                               else ": cited method lacks formal acceptance"))
     elif not legacy:
-        stage = method.get("status_evidence", {})
+        stage = method.get("status_evidence") or {}
+        require(isinstance(stage, dict), did + ": method stage evidence must be an object")
         if (not nonempty(method.get("version_id")) or stage.get("version_id") != method["version_id"]
                 or not nonempty(stage.get("reference"))):
             pending.append(did + ": verify method manuscript stage and version")

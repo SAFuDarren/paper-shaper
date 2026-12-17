@@ -69,6 +69,15 @@ class PublicationTest(unittest.TestCase):
             self.assertIn("review_steps", result)
             self.assertNotIn("publication", result)
 
+
+    def test_clear_invitation_precedes_uncertain_role_but_own_draft_remains_self_review(self):
+        given = self.cli("plan-task", "--task", "review", "--review-role", "author", "--compact", "--goal",
+                         "The editor has asked me to referee another team's submitted paper.")
+        self.assertEqual(given["task"], "review-intake")
+        own = self.cli("plan-task", "--task", "review", "--compact", "--goal",
+                       "The editor asked me to review my own draft before resubmission.")
+        self.assertIn("review_steps", own)
+
     def test_invited_audit_fails_closed_before_bundle_access(self):
         bundle = self.root / "nonexistent"
         flags = ["audit", bundle, "--existing", "--review", "--entry", "main.tex",
@@ -196,13 +205,19 @@ class PublicationTest(unittest.TestCase):
 
     def test_approval_and_redaction_apply_to_the_exact_version(self):
         spec = self.record("responsibility")
+        for key in ("review_scope", "authorship_review", "claim_provenance", "reuse_review",
+                    "reuse_scope", "tool_uses", "tool_inventory"):
+            del spec[key]  # Legacy record with the original author approval fields.
         self.attest(spec)
         spec["version_id"] = "draft-v2"
         spec["authors"] = [{"id": "contributor", "roles": ["Analysis", "Writing"],
                             "accountability": "Analysis", "approved_version_id": "draft-v1"}]
         self.assertIn("contributor: version approval", self.evaluate("responsibility", spec)["unresolved"])
         spec["authors"][0]["approved_version_id"] = "draft-v2"
-        self.assertEqual(self.evaluate("responsibility", spec, "--version-id", "draft-v2")["status"], "recorded")
+        ready = self.evaluate("responsibility", spec, "--version-id", "draft-v2")
+        self.assertEqual(ready["status"], "recorded")
+        self.assertFalse(ready["structured_record"])
+        self.assertEqual(ready["authorship_evidence"]["status"], "not_checked")
         self.assertIn("different version", self.evaluate("responsibility", spec, "--version-id",
                                                          "draft-v3", code=2)["error"])
         reply = self.record("public-reply")
@@ -320,10 +335,135 @@ class PublicationTest(unittest.TestCase):
             ("review", "发表后发现数字错了，要怎么做？", "correction"),
             ("review", "I found an error in my published paper.", "correction"),
             ("review", "帮我参考已经发表的文章把自己的初稿错误更正一下。", "review"),
+            ("review", "编辑部发来一篇稿子，想让我做审稿人，我可以接吗？", "review-intake"),
+            ("review", "我收到审稿邀请，能接吗？", "review-intake"),
+            ("review", "我刚收到审稿邀请，能不能接？", "review-intake"),
+            ("venue", "方法稿和发现稿准备并行投稿，怎么安排？", "submission"),
+            ("venue", "方法稿和发现稿该先投哪篇，能一起投吗？", "submission"),
+            ("venue", "方法稿和发现稿哪一篇应该先发？", "submission"),
+            ("venue", "一个工作写了方法和应用两篇稿件，能不能同时送审？", "submission"),
+            ("venue", "Which should we submit first, the methods paper or its companion discovery paper?", "submission"),
+            ("venue", "关联稿并行投稿，如何安排？", "submission"),
+            ("writing", "作者贡献声明要怎么写？", "responsibility"),
+            ("writing", "这篇文章作者顺序怎么排，谁应该署名？", "responsibility"),
+            ("writing", "这篇论文里用了 AI，怎么披露？", "responsibility"),
+            ("rebuttal", "回复信会公开，能直接用论文里的图吗？", "public-reply"),
+            ("rebuttal", "这家期刊会把回信发出来，我能直接用别人论文里的图吗？", "public-reply"),
+            ("rebuttal", "评审结束后期刊将公开我们的答复，帮我检查一下。", "public-reply"),
+            ("review", "已经发表，发现关键结果需要纠正。", "correction"),
+            ("review", "论文发表后发现有个数字错了，怎么更正？", "correction"),
+            ("review", "已经刊出的文章有个表的数值错了，怎么勘误？", "correction"),
+            ("review", "这篇论文已经发表，发现数据有误，怎么更正？", "correction"),
+            ("venue", "参考方法稿的引用定位，帮我给这个初稿挑三本刊。", "venue"),
+            ("writing", "帮我写这篇关于生成式模型的论文摘要。", "writing"),
         ):
             with self.subTest(text=text):
                 plan = self.cli("plan-task", "--task", task, "--goal", text, "--compact")
                 self.assertEqual(plan.get("publication", plan)["task"], expected)
+
+
+    def test_responsibility_rejects_models_and_checks_each_contributor_at_the_reviewed_version(self):
+        spec = self.record("responsibility")
+        self.attest(spec)
+        spec.update(version_id="draft-v3", review_scope="authorship")
+        eligibility = {name: {"status": "yes", "basis": "Synthetic review by the authors.",
+                             "evidence_reference": "Approval and contribution log."}
+                       for name in ("contribution", "writing", "approval", "accountability")}
+        spec["authors"] = [
+            {"id": "first", "entity_type": "human", "roles": ["Analysis"], "accountability": "Analysis",
+             "approved_version_id": "draft-v3", "eligibility": deepcopy(eligibility)},
+            {"id": "second", "entity_type": "human", "roles": ["Writing"], "accountability": "Methods",
+             "approved_version_id": "draft-v3", "eligibility": deepcopy(eligibility)},
+        ]
+        spec["authorship_review"] = {
+            "criteria": list(eligibility), "policy": POLICY,
+            "contributors": [{"id": i, "disposition": "author", "basis": "Synthetic contributor decision.",
+                              "evidence_reference": "Contribution log."} for i in ("first", "second")],
+            "ordering": {"basis": "Synthetic equal lead roles.", "decided_on": TODAY,
+                         "shared_first_author_ids": ["first", "second"]},
+        }
+        ready = self.evaluate("responsibility", spec)
+        self.assertEqual(ready["status"], "recorded")
+        self.assertEqual(ready["authorship_evidence"]["shared_first_author_ids"], ["first", "second"])
+        spec["authors"][1]["eligibility"]["writing"]["evidence_reference"] = ""
+        self.assertIn("second: support authorship criterion writing", self.evaluate("responsibility", spec)["unresolved"])
+        spec["authorship_review"]["contributors"].append(
+            {"id": "omitted", "disposition": "author", "basis": "Synthetic eligibility decision.",
+             "evidence_reference": "Project log."})
+        spec["authors"].append({"id": "synthetic-model", "entity_type": "model", "name": "Synthetic LLM",
+                                "roles": ["Writing"], "accountability": "Draft", "approved_version_id": "draft-v3"})
+        gaps = self.evaluate("responsibility", spec)
+        self.assertIn("omitted: qualifying contributor omitted from authors", gaps["needs_action"])
+        self.assertIn("synthetic-model: generative models and tools are not authors", gaps["needs_action"])
+        spec["authors"][-1].pop("entity_type")
+        unclear = self.evaluate("responsibility", spec)
+        self.assertIn("synthetic-model: verify the accountable author type", unclear["unresolved"])
+        self.assertNotIn("synthetic-model: generative models and tools are not authors", unclear["needs_action"])
+        spec["authors"][-1]["entity_type"] = "human"
+        unclear = self.evaluate("responsibility", spec)
+        self.assertIn("synthetic-model: verify the accountable author type", unclear["unresolved"])
+        spec["authors"][-1].update(identity_basis="Ambiguous team alias, mapped to a human in the approval log.",
+                                  identity_reference="Synthetic staff and authorship register.")
+        clarified = self.evaluate("responsibility", spec)
+        self.assertNotIn("synthetic-model: verify the accountable author type", clarified["unresolved"])
+        self.assertIn("synthetic-model: reconcile author with contributor inventory", clarified["unresolved"])
+
+    def test_responsibility_tracks_workflow_evidence_and_disclosure_items(self):
+        spec = self.record("responsibility")
+        self.attest(spec)
+        spec.update(version_id="draft-v3",
+                    authors=[{"id": "author", "roles": ["Analysis"], "accountability": "Analysis",
+                              "approved_version_id": "draft-v3"}],
+                    tool_uses=[{"id": "tool", "purpose": "Style edits", "tool_version": "Synthetic 1",
+                                "input_permission": "allowed", "input_scope": "Approved synthetic text.",
+                                "permission_reference": "Team authorization.", "handling_limits": "Local only.",
+                                "policy": POLICY, "disclosure_required": True, "disclosure_location": None,
+                                "output_checks": {"facts": {"status": "verified", "basis": "Compared values.",
+                                                            "evidence_reference": "Verification sheet."}}}],
+                    claim_provenance=[{"id": "result", "reviewed_version_id": "draft-v2",
+                                       "original_reference": "Raw sample record", "analysis_reference": "Analysis step",
+                                       "manuscript_location": "Table 2", "exclusion_basis": "No exclusions",
+                                       "adverse_result_basis": "Negative subset retained"}],
+                    reuse_review=[{"id": "text", "reviewed_version_id": "draft-v3", "prior_location": "Report section 2",
+                                   "current_location": "Draft section 1", "similarity": "close_rephrasing",
+                                   "comparison_basis": "Same sentences with local synonym substitutions."}])
+        empty = self.record("responsibility")
+        empty["version_id"] = "draft-v3"
+        self.attest(empty)
+        empty["authors"] = spec["authors"]
+        missing = self.evaluate("responsibility", empty)
+        self.assertEqual(missing["status"], "unresolved")
+        self.assertIn("record individual authorship review against the applicable policy", missing["unresolved"])
+        self.assertIn("document applicable tool uses or the basis for none", missing["unresolved"])
+        self.assertIn("record evidence trace for the principal reported claim", missing["unresolved"])
+
+        spec["tool_inventory"] = {"status": "listed", "basis": "One tool used as declared.",
+                                  "evidence_reference": "Synthetic project log."}
+        out = self.evaluate("responsibility", spec)
+        self.assertIn("tool: record whether and where disclosure belongs", out["unresolved"])
+        self.assertIn("tool: citations check", out["unresolved"])
+        self.assertIn("result: trace reported result through original and processed evidence", out["unresolved"])
+        self.assertIn("text: rewrite patchworked text and cite its source", out["needs_action"])
+        self.assertEqual(out["authorship_evidence"]["status"], "not_checked")
+        spec["tool_uses"][0].update(disclosure_location="Acknowledgments")
+        spec["tool_uses"][0]["output_checks"]["citations"] = {"status": "not_applicable",
+                                                             "basis": "No citations in edited fragments."}
+        spec["claim_provenance"][0]["reviewed_version_id"] = "draft-v3"
+        spec["reuse_review"][0].update(similarity="verbatim", section="results", methods_exception=True,
+                                      attribution_location="Draft citation 2", permission_basis="Synthetic permission.",
+                                      policy=POLICY)
+        self.assertIn("text: methods exception outside the methods section",
+                      self.evaluate("responsibility", spec)["needs_action"])
+        spec["reuse_review"][0]["section"] = "methods"
+        repaired = self.evaluate("responsibility", spec)
+        self.assertEqual(repaired["needs_action"], [])
+        self.assertEqual(repaired["unresolved"], ["record individual authorship review against the applicable policy"])
+        spec["review_scope"] = "disclosure"
+        spec["authors"] = []
+        limited = self.evaluate("responsibility", spec)
+        self.assertEqual(limited["status"], "recorded")
+        self.assertEqual(limited["review_scope"], "disclosure")
+        self.assertNotIn("authorship_evidence", limited)
 
     def test_correction_traces_version_specific_impact_and_uncertainty(self):
         spec = self.record("correction")
@@ -345,7 +485,7 @@ class PublicationTest(unittest.TestCase):
         note = assessment["draft_note"]
         for term in ("public version published-v1", "Confirmed issue at Table 1", "Synthetic sign reversal",
                      "Suspected issue at Section 4", "Figure 1 (version supplement-v3)",
-                     "Recheck these dependent locations", "whether the reported issue changes the main conclusion"):
+                     "Recheck these dependent or explicitly pending locations", "whether the reported issue changes the main conclusion"):
             self.assertIn(term, note)
         self.assertNotIn("Confirmed issue at Conclusion", note)
         self.assertNotIn("D", assessment["affected_locations"])
@@ -356,6 +496,24 @@ class PublicationTest(unittest.TestCase):
         uncertain = deepcopy(spec)
         uncertain["errors"][0]["status"] = "suspected"
         self.assertEqual(self.evaluate("correction", uncertain)["action"], "investigate")
+
+        scope = deepcopy(spec)
+        scope["impact_review"] = [
+            {"id": "B", "status": "still_supported", "version_id": "published-v1", "considered_errors": ["e1"],
+             "basis": "The corrected interval still excludes zero.", "evidence_reference": "Independent replay Table 2"},
+            {"id": "C", "status": "still_supported", "version_id": "stale-v1", "considered_errors": ["e1"],
+             "basis": "Unverified old figure.", "evidence_reference": "Old review"},
+        ]
+        out = self.evaluate("correction", scope)
+        self.assertEqual(list(out["verified_still_supported"]), ["B"])
+        self.assertIn("C", out["items_needing_recheck"])
+        self.assertNotIn("B", out["items_needing_recheck"])
+        self.assertNotIn("D", out["verified_still_supported"])
+        self.assertIn("D", out["no_recorded_dependency"])
+        self.assertIn("Independent replay Table 2", out["draft_note"])
+        self.assertIn("validity was not rechecked", out["draft_note"])
+        scope["impact_review"].append({**scope["impact_review"][0], "id": "A"})
+        self.assertIn("confirmed error cannot", self.evaluate("correction", scope, code=2)["error"])
         plan = self.cli("plan-task", "--task", "review", "--goal", "这篇文章已经发表，数据分析有误，怎么更正？")
         self.assertEqual(plan["task"], "correction")
         outreach = self.record("outreach")

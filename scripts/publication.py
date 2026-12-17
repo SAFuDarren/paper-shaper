@@ -2,11 +2,12 @@
 from collections import deque
 from datetime import date
 import os
-import re
 from urllib.parse import urlsplit
 
 import planning_records
+import publication_responsibility
 import publication_submission
+from publication_intent import route
 from research_map import keyed, require
 from workflow_state import nonempty, packed
 
@@ -64,11 +65,17 @@ INSTRUCTIONS = {
     ),
     "responsibility": (
         "Record each contributor's actual work, accountable author commitments, ordering rationale and version "
-        "approval. Use the target's authorship or role scheme if applicable. Leave approval to each author.",
+        "approval. Match each person to contributions, drafting or revision, approval and responsibility under "
+        "the target's policy. Check omitted contributors and shared first authors. Keep model or tool use in "
+        "disclosures, and leave sign-off to humans who can accept responsibility.",
         "Trace key claims, cited text and reused material to sources. Recheck adverse results and exclusions. "
-        "Verify attribution, licensing and any applicable text-reuse policy. Request evidence for unclear claims.",
+        "Compare original records with the versioned analysis and reported results, including all exclusions "
+        "and unfavorable outcomes. Compare the actual old and new text. Cite the source and rewrite close "
+        "patchwork. For reproduced text, check attribution, licensing and any methods-specific exception only "
+        "where it actually applies.",
         "Record each tool use, input permission, retention or sharing restrictions, output verification and "
-        "required disclosure. Keep restricted material outside unapproved tools.",
+        "required disclosure and its location under the current policy. Review the factual statements and trace "
+        "citations to the original sources. Keep restricted material outside unapproved tools.",
     ),
     "public-reply": (
         "Use audit-rebuttal to map the original editor and reviewer requests to evidence and exact revisions. "
@@ -124,6 +131,7 @@ def check_status(denied, pending):
 def policy(record, today=None):
     if not record:
         return False
+    require(isinstance(record, dict), "policy evidence must be an object")
     href = record.get("url") or ""
     parsed = urlsplit(href)
     require(parsed.scheme == "https" and parsed.hostname, "policy needs an HTTPS source")
@@ -231,25 +239,40 @@ def verify_version(record, expected):
         require(record["version_id"] == expected, "decision record is for a different version")
 
 
+
+AUTHOR_REVIEW_SCOPES = {
+    "authorship": ("contributions", "ordering", "all_authors_approved", "accountability", "competing_interests"),
+    "integrity": ("source_provenance", "adverse_findings", "text_reuse", "material_permissions"),
+    "disclosure": ("tool_input_permission", "tool_disclosure"),
+    "full": AUTHOR,
+}
+
+
 def responsibility(task, record, expected):
     verify_version(record, expected)
-    optional = {"responsibility": ("competing_interests", "text_reuse", "material_permissions",
-                                   "tool_input_permission", "tool_disclosure"),
-                "public-reply": ("reuse_permissions",)}.get(task, ())
-    denied, pending = note_checks(record, TASKS[task], optional)
-    if task == "responsibility":
-        authors = keyed(record.get("authors", []), "authors")
-        if not authors:
-            pending.append("author_records")
-        for aid, author in authors.items():
-            roles = author.get("roles", [])
-            require(isinstance(roles, list) and roles and all(nonempty(role) for role in roles),
-                    aid + ": specify contribution roles")
-            require(nonempty(author.get("accountability")), aid + ": specify author responsibility")
-            if author.get("approved_version_id") != record["version_id"]:
-                pending.append(aid + ": version approval")
+    if task != "responsibility":
+        optional = ("reuse_permissions",) if task == "public-reply" else ()
+        denied, pending = note_checks(record, TASKS[task], optional)
+        return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
+                "version_id": record["version_id"]}
+    scope = record.get("review_scope", "full")
+    require(scope in AUTHOR_REVIEW_SCOPES, "unknown responsibility review scope")
+    names = AUTHOR_REVIEW_SCOPES[scope]
+    checks = record.get("checks", {})
+    require(isinstance(checks, dict) and set(checks) <= set(AUTHOR), "unknown check in responsibility record")
+    optional = ("competing_interests", "text_reuse", "material_permissions", "tool_input_permission", "tool_disclosure")
+    denied, pending = note_checks({"checks": {key: value for key, value in checks.items() if key in names}},
+                                  names, optional)
+    evidence = {}
+    if scope in {"full", "authorship"} or record.get("authors"):
+        evidence["authorship_evidence"] = publication_responsibility.authors(record, pending, denied, policy)
+    if scope in {"full", "disclosure"}:
+        evidence["tool_disclosure_evidence"] = publication_responsibility.tool_use(record, pending, denied, policy)
+    if scope in {"full", "integrity"}:
+        evidence["integrity_evidence"] = publication_responsibility.research_integrity(record, pending, denied, policy)
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
-            "version_id": record["version_id"]}
+            "version_id": record["version_id"], "review_scope": scope,
+            "structured_record": "review_scope" in record, **evidence}
 
 
 def public_reply(record, expected, report, target_sha256):
@@ -310,7 +333,7 @@ EDITORIAL_NEXT_STEPS = {
 }
 
 
-def correction_note(record, changes, locations, affected, possible, confirmed, action):
+def correction_note(record, changes, locations, recheck, possible, verified, no_dependency, action):
     """Prepare a local review draft from the record, with no claims about unverified impact."""
     lines = [f"Draft for author and editor review of public version {record['version_id']}.", ""]
     for error in changes.values():
@@ -324,16 +347,58 @@ def correction_note(record, changes, locations, affected, possible, confirmed, a
         if error.get("severity") == "typographic" and nonempty(error.get("impact_basis")):
             lines.append(f"Recorded basis for no change to inference: {error['impact_basis']}")
         lines.append("")
-    for heading, ids in (("Recheck these dependent locations", affected - confirmed),
-                         ("Investigate these suspected or potentially affected locations", possible - affected)):
+    for heading, ids in (("Recheck these dependent or explicitly pending locations", recheck),
+                         ("Investigate these suspected or potentially affected locations", possible)):
         if ids:
             lines.append(heading)
             for iid in sorted(ids):
                 ref = locations[iid]
                 lines.append(f"- {ref['location']} (version {ref['version_id']})")
             lines.append("")
+    if verified:
+        lines.append("Rechecked statements that still hold as recorded")
+        for iid in sorted(verified):
+            ref = locations[iid]
+            review = verified[iid]
+            lines.append(f"- {ref['location']} (version {ref['version_id']}): {review['basis']} "
+                         f"Evidence: {review['evidence_reference']}")
+        lines.append("")
+    if no_dependency:
+        lines.append("No recorded dependency was found for the following items. Their validity was not rechecked here.")
+        for iid in sorted(no_dependency):
+            ref = locations[iid]
+            lines.append(f"- {ref['location']} (version {ref['version_id']})")
+        lines.append("")
     lines.append(EDITORIAL_NEXT_STEPS[action])
     return "\n".join(lines)
+
+
+def verify_impact(record, items, changes, confirmed, reachable):
+    """Require an exact version and rationale for separately rechecked items."""
+    rechecks = keyed(record.get("impact_review", []), "correction impact reviews")
+    require(set(rechecks) <= set(items), "impact review references an unregistered publication item")
+    change_impact = {eid: reachable({row["item"]}) for eid, row in changes.items()}
+    still_supported, affected, pending = {}, set(), set()
+    for iid, review in rechecks.items():
+        status = review.get("status", "needs_review")
+        require(status in {"still_supported", "affected", "needs_review"}, iid + ": invalid correction impact status")
+        considered = review.get("considered_errors", [])
+        require(isinstance(considered, list) and set(considered) <= set(changes),
+                iid + ": reference registered error IDs")
+        relevant = {eid for eid, reached in change_impact.items() if iid in reached}
+        covered = bool(considered) and relevant <= set(considered)
+        current_version = items[iid].get("version_id", record["version_id"])
+        complete = (review.get("version_id") == current_version and covered
+                    and all(nonempty(review.get(name)) for name in ("basis", "evidence_reference")))
+        if status == "needs_review" or not complete:
+            pending.add(iid)
+        elif status == "still_supported":
+            require(iid not in confirmed, iid + ": a confirmed error cannot be listed as an unchanged result")
+            still_supported[iid] = {"basis": review["basis"], "evidence_reference": review["evidence_reference"],
+                                    "version_id": current_version, "location": items[iid]["location"]}
+        else:
+            affected.add(iid)
+    return still_supported, affected, pending
 
 
 def correction(record, expected):
@@ -370,13 +435,17 @@ def correction(record, expected):
                     seen.add(downstream)
         return seen
 
-    affected, possible = reachable(confirmed), reachable(suspected)
+    verified, separately_affected, recheck = verify_impact(record, items, changes, confirmed, reachable)
+    affected, possible = reachable(confirmed | separately_affected), reachable(suspected)
+    recheck.update(affected - confirmed - set(verified))
+    possible = possible - affected - set(verified)
+    no_dependency = set(items) - affected - possible - editorial_only - recheck - set(verified)
     central = {iid for iid, item in items.items() if item.get("central") is True}
-    action = ("seek_editorial_decision_on_reliability" if central & affected
+    action = ("seek_editorial_decision_on_reliability" if central & (affected - set(verified))
               else "prepare_correction_for_author_and_editor" if affected
               else "investigate" if suspected else "prepare_typographic_correction")
     locations = {}
-    for iid in sorted(affected | possible | editorial_only):
+    for iid in sorted(items):
         row = items[iid]
         version = row.get("version_id", record["version_id"])
         require(nonempty(version), iid + ": identify the affected version")
@@ -384,11 +453,13 @@ def correction(record, expected):
     return {"status": "review_required", "action": action,
             "confirmed_locations": sorted(confirmed | editorial_only),
             "typographic_only_locations": sorted(editorial_only - confirmed - suspected),
-            "recheck_dependents": sorted(affected - confirmed),
-            "suspected_or_dependent": sorted(possible - affected), "affected_locations": locations,
-            "no_recorded_dependency": sorted(set(items) - affected - possible - editorial_only),
+            "recheck_dependents": sorted((affected - confirmed) - set(verified)),
+            "suspected_or_dependent": sorted(possible), "items_needing_recheck": sorted(recheck | possible),
+            "affected_locations": {iid: locations[iid] for iid in sorted((affected | possible | editorial_only) - set(verified))},
+            "verified_still_supported": verified, "rechecked_and_affected": sorted(separately_affected),
+            "no_recorded_dependency": sorted(no_dependency),
             "version_id": record["version_id"],
-            "draft_note": correction_note(record, changes, locations, affected, possible, confirmed, action),
+            "draft_note": correction_note(record, changes, locations, recheck, possible, verified, no_dependency, action),
             "send_status": "requires_authorization"}
 
 
@@ -409,9 +480,10 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
         else:
             template["version_id"] = None
             if task == "responsibility":
-                template["authors"] = []
+                template.update(review_scope="full", authors=[], authorship_review=None, tool_uses=[],
+                                tool_inventory=None, claim_provenance=[], reuse_review=[], reuse_scope=None)
             if task == "correction":
-                template.update(items=[], errors=[])
+                template.update(items=[], errors=[], impact_review=[])
             if task == "public-reply":
                 template.update(review_mode=None, rebuttal_audit_sha256=None)
         return {**result, "status": "unresolved", "template": template}
@@ -421,79 +493,3 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
                  "public-reply": lambda: public_reply(record, version_id, rebuttal_report, target_sha256)}
     checks = evaluator[task]() if task in evaluator else responsibility(task, record, version_id)
     return {**result, **checks}
-
-
-AUTHOR_REVIEW = re.compile(r"我(?:们)?(?:的|自己的)(?:稿|论文|文章)|模拟(?:同行)?外审|"
-                           r"\b(?:my|our) (?:manuscript|paper|draft)\b|\bmock (?:peer )?review\b")
-REVIEW_INVITATION = re.compile(
-    r"(?:邀请|请|找)我(?:们)?(?![们的])[^。！？]{0,16}(?:审稿|审稿人|评审|外审)|"
-    r"(?:编辑|期刊)[^，。！？]{0,8}(?:约|让|请|邀|找)我(?:们)?(?![们的])[^，。！？]{0,11}"
-    r"(?:审稿|评审|评阅|(?:评|审)(?:一下|一篇|这篇|一份|这份|稿子)|给[^，。！？]{0,9}(?:审稿|评审)意见)|"
-    r"我(?:们)?[^。！？]{0,9}(?:收到|接到|接获|收到过|接受|拒绝)[^。！？]{0,12}"
-    r"(?:审稿|外审|评审)邀请|我是[^。！？]{0,18}(?:审稿人|外审人)|"
-    r"\b(?:i (?:was|got|am|have been)|i['’]ve been) (?:invit\w*|ask\w*)\b"
-    r"[^.!?]{0,30}\b(?:review|referee|peer[- ]review)\b|"
-    r"\b(?:invit\w*|ask\w*) me\b[^.!?]{0,25}\b(?:review|referee|peer[- ]review)\b|"
-    r"\bi (?:just |recently )?(?:received|got|accepted|declined)\b[^.!?]{0,24}"
-    r"\b(?:peer[- ]?)?review invitation\b")
-REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
-PUBLISHED = re.compile(r"(?:已经|刚|已)发表|发表后|刊后|\b(?:published|post-publication)\b")
-DRAFT_REVISION_FROM_SOURCE = re.compile(
-    r"(?:参考|参照|借鉴|对照)[^。！？]{0,18}(?:已发表|已经发表)[^。！？]{0,40}(?:自己的)?(?:初稿|草稿|待投稿件)|"
-    r"\b(?:use|consult|compare|based on)\b[^.!?]{0,35}\bpublished\b[^.!?]{0,60}\b(?:my|our|the) draft\b")
-PUBLIC_REPLY = re.compile(
-    r"(?:公开|透明)(?:的)?同行评(?:审|议)|公开(?:的)?(?:回复|回信|回应)|"
-    r"(?:回复信?|回信|回应|评议|评论|意见)(?:稿|信|也|都|一并|之后|将来|和回复|\s){0,7}"
-    r"(?:会|将|要|拟|准备|需要|可能|将会)(?:被|一并|同时|在[^，。！？]{0,12})?公开|"
-    r"\b(?:public (?:reply|response|rebuttal)|(?:open|transparent) peer review)\b|"
-    r"\b(?:replies|reply|review reports?|response letter|responses?|rebuttal)\b"
-    r"\s+(?:(?:will|shall|may|can)\s+be|(?:is|are)\s+(?:going\s+to\s+be|to\s+be)|(?:is|are))"
-    r"\s+(?:made\s+)?public\b|"
-    r"\bpublish\b[^.!?,]{0,14}\b(?:our|the|this)?\s*(?:reply|response letter|rebuttal)\b")
-SUBMISSION_GOAL = re.compile(
-    r"并行(?:送审|投稿)|关联稿|投稿冲突|同时投|一稿多投|预咨询|投稿前咨询|"
-    r"(?:先|发布|放|披露|接受|投递|提交|能否)[^，。！？]{0,14}预印本|"
-    r"\b(?:overlapping submissions|companion manuscript|pre[- ]?submission (?:inquir\w*|enquir\w*))\b|"
-    r"\b(?:post\w*|submit\w*|disclos\w*|permit\w*)\b[^.!?,]{0,28}\bpreprint\b|"
-    r"\bsubmit\b[^.!?]{0,60}\b(?:two|multiple|both)\s+(?:venues|journals)\b")
-CORRECTION_GOAL = re.compile(
-    r"勘误|纠错|撤稿|更正|有误|需要纠正|(?:发现|报告)[^，。！？]{0,14}(?:错了|错误)|"
-    r"\b(?:correction|needs correcting|retract\w*|(?:found|noticed) (?:an? |the )?(?:error|mistake))\b")
-OUTREACH_GOAL = re.compile(r"解读(?:帖|稿|文章)|公众解读|对外介绍|\b(?:outreach|public explanation)\b")
-RESPONSIBILITY_GOAL = re.compile(
-    r"署名责任|作者贡献声明|作者资格|共同一作|共同第一作者|合著者排序|"
-    r"(?:谁|哪些人|怎么|如何|是否|能否|应不应该)[^，。！？]{0,12}(?:署名|列为作者)|"
-    r"(?:ai|生成式工具|生成式模型|大模型)[^。！？]{0,22}(?:披露|声明)|"
-    r"(?:披露|声明)[^。！？]{0,18}(?:ai|生成式工具|生成式模型|大模型)|"
-    r"\b(?:authorship statement|author eligibility|co[- ]first authors?|ai disclosure)\b|"
-    r"\b(?:who|should)\b[^.!?,]{0,40}\b(?:be listed as|qualif\w* as|be credited as)\b"
-    r"[^.!?,]{0,10}\b(?:an? )?authors?\b|"
-    r"\b(?:disclos\w*|declar\w*)\b[^.!?]{0,40}\b(?:ai|llms?|generative models?)\b")
-
-
-def route(task, goal, role=None, explicit=None):
-    """Select high-specificity intents. Authorization always comes from the intake."""
-    if role == "invited":
-        require(task == "review", "invited role is available for the review task")
-        return "review-intake"
-    words = goal.casefold()
-    if task == "review" and role is None:
-        invitation = REVIEW_INVITATION.search(words)
-        ambiguous = REVIEW_INVITATION_METADATA.search(words) and not AUTHOR_REVIEW.search(words)
-        if invitation or ambiguous:
-            return "review-intake"
-    if explicit:
-        return explicit
-    if PUBLISHED.search(words):
-        if (task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words)
-                and not DRAFT_REVISION_FROM_SOURCE.search(words)):
-            return "correction"
-        if task in {"writing", "review"} and OUTREACH_GOAL.search(words):
-            return "outreach"
-    if task == "venue" and SUBMISSION_GOAL.search(words):
-        return "submission"
-    if task == "rebuttal" and PUBLIC_REPLY.search(words):
-        return "public-reply"
-    if task in {"writing", "review"} and RESPONSIBILITY_GOAL.search(words):
-        return "responsibility"
-    return None
