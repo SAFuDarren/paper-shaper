@@ -62,6 +62,33 @@ class DraftConstraints(unittest.TestCase):
             with self.subTest(goal=goal):
                 self.assertEqual(self.fixture.check(self.spec(goal))["abstract_checks"], expected)
 
+    def test_language_qualified_counts_and_chinese_verbs(self):
+        for goal, expected in (
+            ("摘要不能超过120个英文单词", {"max_words": 120}),
+            ("摘要不能超过120个英语单词", {"max_words": 120}),
+            ("摘要不得多于120个英文词", {"max_words": 120}),
+            ("Abstract must be at most 150 English words.", {"max_words": 150}),
+            ("请写160个英文单词以内的摘要。", {"max_words": 160}),
+            ("摘要不得多于200个中文字符，然后标题不能超过 6 个英文词。", {"max_chars": 200}),
+            ("摘要上限为 150 字，包含‘source’，不要写‘new’。",
+             {"max_chars": 150, "require": ["source"], "forbid": ["new"]}),
+        ):
+            with self.subTest(goal=goal):
+                self.assertEqual(self.fixture.check(self.spec(goal))["abstract_checks"], expected)
+        strict = self.spec("Abstract must be at most 6 English words.")
+        report = self.fixture.check(strict, "--entry", "preview.tex", "--compact")
+        self.assertEqual(report["abstract_result"]["failures"], [{"max_words": 6, "actual": 7}])
+        self.assertEqual(self.readback(strict, report)["action"], "revise")
+
+    def test_unsupported_units_do_not_pass_silently_in_mixed_requests(self):
+        for goal in ("Abstract at most 150 English words and 6 lines.", "摘要上限120。",
+                     "摘要不超过100-150个英文单词。", "摘要不超过二百个英文词元。"):
+            with self.subTest(goal=goal):
+                spec = self.spec(goal)
+                result = self.fixture.check(spec, "--entry", "preview.tex")
+                self.assertTrue(result["abstract_requirements"]["unverified"])
+                self.assertEqual(result["action"], "revise")
+
     def test_ambiguous_constraint_remains_unverified_until_resolved(self):
         goal = "Write an abstract between six and eight words."
         spec = self.spec(goal)

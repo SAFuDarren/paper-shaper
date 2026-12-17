@@ -12,11 +12,13 @@ QUOTED = r'“[^”\n]+”|‘[^’\n]+’|"[^"\n]+"|(?<!\w)\'[^\'\n]+\'(?!\w)'
 CLAUSES = re.compile(QUOTED + r"|[。；！？;!?\n]|\.(?=\s|$)")
 SCOPE_BOUNDARY = re.compile(r"\s+(?:and|then|while)\s+(?=(?:the\s+)?(?:abstract|title|body|"
                             r"introduction|discussion|caption|manuscript|full text|conclusion)\b)"
-                            r"|[，,]\s*(?=(?:摘要|标题|正文|引言|讨论|图注|全文|结论))", re.I)
+                            r"|[，,]\s*(?:然后|同时|接着)?\s*(?=(?:摘要|标题|正文|引言|讨论|图注|全文|结论))", re.I)
 ABSTRACT = re.compile(r"\babstract\b|摘要", re.I)
 OTHER = re.compile(r"\b(?:title|body|introduction|discussion|caption|manuscript|full text|conclusion)\b"
                    r"|标题|正文|引言|讨论|图注|全文|结论", re.I)
-UNIT = r"words?\b|characters?\b|chars?\b|个?\s*(?:单词|字符|汉字|词|字)"
+WORD_UNIT = r"(?:English\s+)?words?\b|个?\s*(?:(?:英文|英语)\s*)?(?:单词|词(?!元))"
+CHAR_UNIT = r"(?:Chinese\s+)?(?:characters?|chars?)\b|个?\s*(?:(?:中文|汉文)\s*)?(?:字符|汉字|字(?!节|母))"
+UNIT = rf"{WORD_UNIT}|{CHAR_UNIT}"
 ONES = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
 TENS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
@@ -28,25 +30,30 @@ NUMBER = r"\d{1,8}|[零〇一二两三四五六七八九十百千]{1,8}|" + EN_N
 AMOUNT = rf"(?P<number>{NUMBER})\s*(?P<unit>{UNIT})"
 MAX_PREFIX = r"at most|(?:not?|never)\s+(?:exceed|more than)|no\s+more than|up to|max(?:imum)?(?:\s+of)?"
 MIN_PREFIX = r"at least|no\s+fewer than|min(?:imum)?(?:\s+of)?"
+ZH_MAX = r"(?:(?:不|不得|不要|不能|不可)超过|(?:不得|不能|不可)多于|至多|最多|上限(?:为|是)?|控制在)"
+ZH_MIN = r"(?:不少于|不得少于|至少|不低于)"
 LIMIT = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
-    ("max", rf"(?:\b(?:{MAX_PREFIX})\b|不超过|不得超过|不要超过|至多|最多|上限(?:为|是)?|控制在)\s*[:：]?\s*{AMOUNT}"),
+    ("max", rf"(?:\b(?:{MAX_PREFIX})\b|{ZH_MAX})\s*[:：]?\s*{AMOUNT}"),
     ("max", rf"{AMOUNT}\s*(?:以内|内|以下|为上限|(?:or\s+)?max(?:imum)?\b)"),
     ("max", rf"\blimit\s+(?:the\s+)?abstract\s+to\s+{AMOUNT}"),
-    ("min", rf"(?:\b(?:{MIN_PREFIX})\b|不少于|至少|不低于)\s*[:：]?\s*{AMOUNT}"),
+    ("min", rf"(?:\b(?:{MIN_PREFIX})\b|{ZH_MIN})\s*[:：]?\s*{AMOUNT}"),
     ("min", rf"{AMOUNT}\s*(?:以上|为下限)"),
 ))
 # Some bounded forms are intentionally left for explicit interpretation.
-BOUND_CUE = re.compile(rf"\d\s*(?:{UNIT})|(?:{AMOUNT})|"
-                       r"\blength limit\b|字数(?:限制|上限|下限)", re.I)
-UNCERTAIN = re.compile(r"\b(?:unless|except(?:ion)?|between|under|over|fewer\s+than|less\s+than|or)\b"
-                       r"|(?<!不)少于|不足|超过.{0,20}(?:则|除外)|任选|或者|除非|左右|大约|[–—~～]", re.I)
+BOUND_CUE = re.compile(rf"{AMOUNT}|"
+                       rf"(?:{NUMBER})\s*(?:tokens?|bytes?|glyphs?|syllables?|lines?|pages?|letters?)\b|"
+                       rf"(?:{NUMBER})\s*(?:个\s*)?(?:英语|英文|中文)?\s*(?:词元|字节|字母|音节|行|页)|"
+                       rf"\blength limit\b|字数(?:限制|上限|下限)|(?:{ZH_MAX}|{ZH_MIN})\s*(?:{NUMBER})\s*$", re.I)
+UNCERTAIN = re.compile(r"\b(?:unless|except(?:ion)?|between|under|over|(?<!no )fewer\s+than|less\s+than|or)\b"
+                       r"|(?<!不)(?<!不得)少于|不足|超过.{0,20}(?:则|除外)|任选|或者|除非|左右|大约|[–—~～]"
+                       r"|(?<=\d)\s*-\s*(?=\d)", re.I)
 NON_REQUIREMENT = re.compile(r"\b(?:need not|needn't|(?:do|does) not need to|not required to|not necessary to)\b|"
                              r"不必|无需|不要求", re.I)
 REQUIRE = re.compile(r"(?:\b(?:must include|must contain|include|contain|retain|keep|require)\b"
                      r"|不得删除|须(?:含有|包含|保留)|必须(?:含有|包含|保留)|包含|保留|含有)\s*(?:the (?:phrase|word)\s*)?$", re.I)
-FORBID = re.compile(r"(?:\b(?:never use|must not (?:use|include|contain)|"
-                    r"do not (?:use|include|contain)|avoid|omit|exclude|without|forbid)\b"
-                    r"|不得(?:出现|包含|使用|含有)|不能(?:出现|包含|使用)|不(?:要)?(?:出现|使用|包含)|禁止(?:使用|出现)?|禁用)"
+FORBID = re.compile(r"(?:\b(?:never use|must not (?:use|include|contain|write)|"
+                    r"do not (?:use|include|contain|write)|avoid|omit|exclude|without|forbid)\b"
+                    r"|(?:不得|不能|不要|不)(?:出现|包含|使用|含有|写入|写)|禁止(?:使用|出现)?|禁用)"
                     r"\s*(?:the (?:phrase|word)\s*)?$", re.I)
 LITERAL_CUE = re.compile(r"\b(?:must (?:include|contain|not use|not include)|retain|omit|avoid|forbid)"
                          r"\s+(?:the\s+)?(?:literal|phrase|word|term)\b|"
@@ -138,14 +145,15 @@ def extract(goal):
             scoped = "other"
         if scoped != "abstract":
             continue
-        matched = False
+        checked_spans = []
         cautious = bool(abstract or re.match(
             r"^(?:it\b|(?:must|include|contain|retain|keep|require|do\s+not|never|avoid|omit|exclude|"
-            r"without|forbid|at most|no more than|at least)\b|其|最多|至多|不超过|不要超过|至少|须|不得|"
+            rf"without|forbid|at most|no more than|at least)\b|{ZH_MAX}|{ZH_MIN}|其|须|不得|不能|"
             r"必须|包含|保留|含有|不要|禁用|禁止)", pattern_text, re.I))
         if not cautious:
             continue
-        if BOUND_CUE.search(pattern_text):
+        candidates = list(BOUND_CUE.finditer(pattern_text))
+        if candidates:
             if not other and not UNCERTAIN.search(pattern_text):
                 for level, expression in LIMIT:
                     for match in expression.finditer(pattern_text):
@@ -153,10 +161,11 @@ def extract(goal):
                         if value <= 0:
                             continue
                         unit = match["unit"].strip()
-                        key = level + ("_words" if re.search(r"words?|\u8bcd", unit, re.I) else "_chars")
+                        key = level + ("_words" if re.fullmatch(WORD_UNIT, unit, re.I) else "_chars")
                         merge(limits, {key: value})
-                        matched = True
-            if not matched:
+                        checked_spans.append(match.span())
+            if any(not any(start <= cue.start() and cue.end() <= end for start, end in checked_spans)
+                   for cue in candidates):
                 unverified.append(clause)
         waived = NON_REQUIREMENT.search(pattern_text)
         literals = {} if waived else literal_checks(clause)
