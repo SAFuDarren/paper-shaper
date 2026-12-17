@@ -1,0 +1,131 @@
+"""Synthetic first-draft regressions for previously unregistered findings (#128)."""
+
+import json
+import unittest
+
+import test_first_draft as fixtures
+
+
+PAPER = fixtures.PAPER.replace(r"\section{Conclusion}", r"\section{Discussion}")
+DISCUSSION = r"\section{Discussion}"
+ABSTRACT = r"\end{abstract}"
+END = r"\end{document}"
+UNREGISTERED = "A separate experiment on 240 additional cases reduced the error by 37 percent."
+
+
+class DraftResults(unittest.TestCase):
+    def setUp(self):
+        self.fixture = fixtures.FirstDraft()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.brief = self.fixture.brief()
+
+    def scan(self, text, *, brief=None, compact=True):
+        self.fixture.paper.write_text(text, encoding="utf-8")
+        return self.fixture.check(brief or self.brief, "--entry", "preview.tex", *(["--compact"] if compact else []))
+
+    def review(self, packet, *, brief=None, checks=None, code=0):
+        record = packet["readback_template"].copy()
+        record["readings"]["skim_path"].update(problem="Error", claim="Fixed only", evidence="Theorem",
+                                               matches_l0=True, quoted_passages=["fixed distribution"])
+        for row in record["judgments"]:
+            row.update(support="supported", reason="The pinned synthetic source supports the listed finding.")
+        if checks is None:
+            record.pop("result_checks", None)
+        else:
+            record["result_checks"] = checks
+        path = self.fixture.root / "reading.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        return self.fixture.check(brief or self.brief, "--entry", "preview.tex", "--readback", path,
+                                  "--compact", code=code)
+
+    def test_identifies_an_unregistered_result_in_each_supported_section(self):
+        for marker, region, sentence in (
+            (END, "discussion", UNREGISTERED),
+            (END, "discussion", r"Our accuracy was 97.5\% on a second cohort."),
+            (END, "discussion", r"Our accuracy was $92.2\%$ on shifted data."),
+            (END, "discussion", r"新实验的平均准确率为93.6\%。"),
+            (END, "discussion", "在额外240个样本上，我们将误差降低了37" + r"\%" + "。"),
+            (ABSTRACT, "abstract", r"The model achieved 97.5\% accuracy on a new cohort."),
+        ):
+            text = PAPER.replace(marker, sentence + "\n" + marker)
+            with self.subTest(section=region, sentence=sentence):
+                outcome = self.scan(text)
+                candidate, = outcome["quantitative_results"]["candidates"]
+                self.assertEqual(candidate["section"], region)
+                self.assertEqual(candidate["path"], "preview.tex")
+                self.assertEqual(candidate["line"], text.splitlines().index(sentence) + 1)
+                self.assertEqual(outcome["action"], "revise")
+                self.assertEqual(self.scan(text, compact=False)["quantitative_results"], outcome["quantitative_results"])
+                self.assertEqual(self.review(outcome)["action"], "revise")
+                self.assertFalse(self.review(outcome)["approved"])
+
+    def test_nested_discussion_included_files_and_ordinary_quantities(self):
+        discussion = self.fixture.root / "discussion.tex"
+        discussion.write_text(r"\subsection{Experiments}" + "\n" + UNREGISTERED + "\n", encoding="utf-8")
+        text = PAPER.replace(END, r"\input{discussion}" + "\n" + END)
+        out = self.scan(text)
+        self.assertEqual(out["quantitative_results"]["candidates"][0]["path"], "discussion.tex")
+        self.assertEqual(out["quantitative_results"]["candidates"][0]["line"], 2)
+        self.assertEqual(out["action"], "revise")
+        for context in (
+            "We used 240 additional cases in the protocol.",
+            "A sample of 240 cases was examined.",
+            "We measured the error across 20 runs.",
+            "In a trial of 100 queries we measured the time needed for each request.",
+            r"An earlier study achieved 37\% accuracy \cite{prior}.",
+            r"We expect the error to fall by 37\% under a future operating condition.",
+        ):
+            with self.subTest(context=context):
+                value = PAPER.replace(END, context + "\n" + END)
+                if r"\cite" in context:
+                    (self.fixture.root / "refs.bib").write_text("@article{prior, title={Synthetic citation}, author={M. Example}, year={2025}}\n",
+                                                                 encoding="utf-8")
+                    value = value.replace(END, r"\bibliography{refs}" + "\n" + END)
+                repaired = self.scan(value)
+                self.assertEqual(repaired["quantitative_results"]["candidates"], [])
+                self.assertEqual(self.review(repaired)["action"], "deliver_preview")
+
+    def test_restating_a_registered_main_result_requires_evidence_and_matching_values(self):
+        paper = PAPER.replace(DISCUSSION, UNREGISTERED + "\n\n" + DISCUSSION)
+        paper = paper.replace(END, r"We reduced the error by 37\% across 240 further cases." + "\n" + END)
+        before = self.scan(paper)
+        hold, = before["quantitative_results"]["candidates"]
+        ungrounded = {"id": hold["id"], "disposition": "restatement", "claim": "bound", "basis": "The same numbers."}
+        self.assertIn("supported claim", self.review(before, checks=[ungrounded], code=2)["error"])
+        self.fixture.notes.write_text("Only a fixed distribution gives zero drift.\n"
+                                     "On 240 test cases the error fell by 37 percent.\n", encoding="utf-8")
+        brief = self.brief
+        brief["sources"] = self.fixture.cli("--source", self.fixture.notes.name)["template"]["sources"]
+        brief["claims"].append({
+            "id": "experiment", "kind": "empirical", "statement": UNREGISTERED,
+            "scope": "Additional cases", "warrant": "Errors from controlled paired comparisons.",
+            "challenge": "The cases may be specific to this cohort.", "depends_on": [],
+            "evidence": [{"path": self.fixture.notes.name, "start": 2, "end": 2}],
+        })
+        repair = self.scan(paper, brief=brief)
+        candidate, = repair["quantitative_results"]["candidates"]
+        self.assertEqual(candidate["compatible_claims"], ["experiment"])
+        grounded = {**ungrounded, "id": candidate["id"], "claim": "experiment",
+                    "basis": "This repeats the result of the same study in the preceding main-text section."}
+        self.assertEqual(self.review(repair, brief=brief, checks=[grounded])["action"], "deliver_preview")
+        self.fixture.paper.write_text(paper.replace("further cases", "independent cases"), encoding="utf-8")
+        self.assertIn("stale", self.review(repair, brief=brief, checks=[grounded], code=2)["error"])
+
+    def test_a_claim_registered_only_in_discussion_still_requires_relocation(self):
+        self.fixture.notes.write_text("Only a fixed distribution gives zero drift.\n"
+                                     "On 240 test cases the error fell by 37 percent.\n", encoding="utf-8")
+        self.brief["sources"] = self.fixture.cli("--source", self.fixture.notes.name)["template"]["sources"]
+        self.brief["claims"].append({
+            "id": "experiment", "kind": "empirical", "statement": UNREGISTERED,
+            "scope": "Additional cases", "warrant": "Errors from controlled paired comparisons.",
+            "challenge": "Cohort conditions might matter.",
+            "evidence": [{"path": self.fixture.notes.name, "start": 2, "end": 2}],
+        })
+        late = self.scan(PAPER.replace(END, UNREGISTERED + "\n" + END))
+        candidate, = late["quantitative_results"]["candidates"]
+        self.assertEqual(candidate["compatible_claims"], [])
+        self.assertEqual(self.review(late)["action"], "revise")
+        early = self.scan(PAPER.replace(DISCUSSION, UNREGISTERED + "\n\n" + DISCUSSION))
+        self.assertEqual(early["quantitative_results"]["candidates"], [])
+        self.assertEqual(self.review(early)["action"], "deliver_preview")
