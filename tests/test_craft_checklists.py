@@ -81,7 +81,10 @@ class GenerationTest(unittest.TestCase):
                                            "Synthetic result paragraph.\n\\end{document}\n", encoding="utf-8")
             report = revise_draft.run_revise_draft(root, "main.tex")
         self.assertEqual(set(report["pass_checklists"]), {"skeleton", "displays", "paragraphs", "sentences"})
-        self.assertTrue(any("必需" in line for line in report["pass_checklists"]["skeleton"]["items"]))
+        skeleton = report["pass_checklists"]["skeleton"]
+        self.assertTrue(any("必需" in line for line in skeleton["items"]))
+        self.assertTrue(any("复述不出主张" in line for line in skeleton["items"]))
+        self.assertIn("references/editorial-practice.md", skeleton["more"])
 
     def test_carrier_principles_keep_figure_table_prose_and_schematic_intact(self):
         blocks = cc.principles()

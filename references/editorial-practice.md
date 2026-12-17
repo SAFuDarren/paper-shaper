@@ -173,7 +173,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- principle: edit-stat-report -->
 1. **从样本流核独立单位**：对照原始计数、分组、排除数和原因。技术重复、相关个体或复测不能当独立样本。
 2. **报告估计量与不确定性**：说明效应量、区间及模型前提，注明误差棒含义与每项估计的分母，区分离散与估计误差。
-3. **逐个交代检验族**：列主次结局、比较全集、缺失值处理和多重校正；若未校正，说明为何及措辞限制。
+3. **逐个交代检验族**：列主次结局、比较全集、缺失值处理和多重校正。若未校正，说明为何及措辞限制。
 4. **按输出倒查**：逐项给报告位置、数据和分析入口。仅说已完成或仅有引用时标待核，报告缺口不等于设计错误。
 <!-- /principle -->
 
@@ -196,6 +196,11 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- principle: edit-aime -->
 1. **先核 AIMe 的适用范围**：生物医学 AI 可按 AIMe 的元数据、目的、数据、方法、复现五组核报告。
 2. **记录已查证的登记和适用限制**：回指版本、实现、重跑入口与材料访问条件，未登记不可声称已登记。
+<!-- /principle -->
+
+<!-- principle: edit-bioimage-report -->
+1. **显微图像深度学习报告**：记录成像来源、分辨率、标注、数据划分、模型与推理版本，查独立标本、设备或批次泄漏。
+2. **区分视觉质量与任务有效性**：按目标读数核对照和失效域，保留原图与失败样例，说明后处理如何影响定量结果。
 <!-- /principle -->
 
 <!-- principle: edit-transparency -->
@@ -230,6 +235,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 - Reporting guidance: [DOME](https://www.nature.com/articles/s41592-021-01205-4), [AIMe](https://www.nature.com/articles/s41592-021-01241-0), [TOP](https://www.cos.io/initiatives/top-guidelines), [PRO-MaP](https://op.europa.eu/en/publication-detail/-/publication/a9dd7e54-4575-11ef-865a-01aa75ed71a1/language-en), [RRIDs](https://www.equator-network.org/reporting-guidelines/unique-identification-of-research-resources-in-the-biomedical-literature-the-resource-identification-initiative/).
 - Model documentation examples: [ODMAP for species distribution models and downloadable templates](https://odmap.wsl.ch/), [ODD for individual- and agent-based models](https://www.jasss.org/23/2/7.html), [TRACE for ecological model evaluation](https://doi.org/10.1016/j.ecolmodel.2014.01.018).
+- Learned bioimage analysis: [Laine et al. on reproducibility in microscopy](https://www.nature.com/articles/s41592-021-01284-3) and [community image-analysis checklists](https://www.nature.com/articles/s41592-023-01987-9).
 - Image checks: [Nature Portfolio image integrity](https://www.nature.com/nature-portfolio/editorial-policies/image-integrity). Verify applicable requirements for the venue and material.
 - Review scope: [PRISMA 2020](https://www.prisma-statement.org/prisma-2020). Choose extensions for the design and check the target venue.
 

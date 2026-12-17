@@ -53,12 +53,15 @@ class EditorialRouting(unittest.TestCase):
         self.assertIn("定向取样不能声称系统覆盖", report["editorial_checks"]["synthesis"])
         self.assertEqual([row["id"] for row in self.write("title", "empirical")["templates"]],
                          ["craft-template-title"])
-        inferred = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "Draft a review article",
-                                       "--venue-type", "review-perspective-benchmark", "--compact"))
-        self.assertEqual(inferred["section"], "review-article")
-        control = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "Draft a benchmark report",
-                                      "--venue-type", "review-perspective-benchmark", "--compact"))
-        self.assertNotIn("review-scope", control["editorial_checks"])
+        for goal in ("Draft a review article", "Draft a systematic review", "帮我写一篇综述"):
+            inferred = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
+            self.assertEqual(inferred["section"], "review-article")
+            self.assertEqual([row["id"] for row in inferred["templates"]], ["craft-template-synthesis"])
+        for goal in ("Draft a benchmark report", "Draft a paper on systematic review methods",
+                     "写一篇关于综述方法的原创论文"):
+            control = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal,
+                                          "--venue-type", "review-perspective-benchmark", "--compact"))
+            self.assertNotIn("review-scope", control["editorial_checks"])
 
     def test_section_discussion_requires_previously_reported_evidence(self):
         for task in ("writing", "review"):
@@ -86,6 +89,24 @@ class EditorialRouting(unittest.TestCase):
         benchmark = self.write("methods", "benchmark", "--compact")["editorial_checks"]
         self.assertTrue({"stat-report", "analysis-plan", "selection"} <= benchmark.keys())
         self.assertTrue({"dome", "aime", "transparency", "resource-report", "release"}.isdisjoint(benchmark))
+
+    def test_reporting_routes_apply_with_design_description_and_no_standard_name(self):
+        scenarios = (
+            ("在生物数据上用监督学习", "bio-med", {"dome", "resource-report"}),
+            ("Report biomedical AI using deep learning for microscopy", "bio-med",
+             {"aime", "bioimage-report", "resource-report"}),
+            ("用深度学习处理显微图像", "bio-med", {"bioimage-report", "resource-report"}),
+            ("说明非监督学习和材料来源", "bio-med", {"resource-report"}),
+            ("Report top-k retrieval using supervised learning", "cs-ai-systems", set()),
+            ("按DOME检查", "bio-med", {"dome", "resource-report"}),
+            ("基于TOP 2025报告", "cs-ai-systems", {"transparency"}),
+        )
+        topics = {"dome", "aime", "bioimage-report", "resource-report", "transparency"}
+        for goal, domain, expected in scenarios:
+            with self.subTest(goal=goal, domain=domain):
+                result = json.loads(self.cli("plan-task", "--task", "writing", "--section", "methods",
+                                             "--domain", domain, "--goal", goal, "--compact"))
+                self.assertEqual(topics & result["editorial_checks"].keys(), expected)
 
     def test_display_and_supplement_recover_their_conditions(self):
         figures = json.loads(self.cli("plan-task", "--task", "figures", "--goal", "Synthetic figure", "--compact"))

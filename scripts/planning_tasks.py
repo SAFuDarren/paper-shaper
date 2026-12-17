@@ -47,8 +47,10 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 REVIEW_ARTICLE_REQUEST = re.compile(
-    r"\b(?:write|draft|compose)\b[^.?!\n]{0,80}\breview (?:article|paper|manuscript)\b"
-    r"|(?:写|撰写|起草|撰稿)[^。？！\n]{0,35}综述", re.I
+    r"\b(?:write|draft|compose|prepare)\s+(?:(?:an?|the|our|this)\s+)?(?:full\s+|complete\s+)?"
+    r"(?:(?:systematic|scoping|narrative|umbrella|rapid)\s+review\b|review\s+(?:article|paper|manuscript)\b)"
+    r"|(?:写|撰写|起草|撰稿)\s*(?:一(?:篇|份|版))?\s*(?:完整的?)?\s*"
+    r"(?:系统(?:性)?|范围|叙述性|文献)?综述(?:论文|文章|稿件)?(?!方法|技术|工具)", re.I
 )
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
@@ -151,16 +153,22 @@ def reporting_topics(task, section, domains, goal):
     if task not in {"writing", "review", "diagnose", "strengthening"} or section not in {None, "methods"}:
         return ()
     patterns = (
-        ("transparency", r"\bTOP(?:[ -]guidelines|[ -]2025|[ -]2015)?\b|开放科学|透明度"),
-        ("dome", r"\bDOME\b"),
-        ("aime", r"\bAIMe\b"),
+        ("transparency", r"(?a:\bTOP\b(?![- ]?[kK]\b))|开放科学|透明度"),
+        ("dome", r"(?a:\bDOME\b)"),
+        ("aime", r"(?a:\bAIMe\b)"),
     )
     rules = [topic for topic, pattern in patterns if re.search(pattern, goal)]
-    if "bio-med" in domains and (
-        section == "methods" or re.search(r"\b(?:RRID|PRO-MaP|material identifiers)\b|资源标识|试剂报告", goal, re.I)
-    ):
-        rules.append("resource-report")
-    return tuple(rules)
+    if "bio-med" in domains:
+        if section == "methods" or re.search(r"(?ai:\b(?:RRID|PRO-MaP|material identifiers)\b)|资源标识|试剂报告", goal):
+            rules.append("resource-report")
+        if re.search(r"(?ai:\bsupervised (?:machine learning|learning)\b)|(?<!非)(?<!半)监督(?:式|机器)?学习", goal):
+            rules.append("dome")
+        if re.search(r"(?ai:\b(?:biomedical|clinical) (?:AI|artificial intelligence)\b)|生物医学\s*(?:AI|人工智能)", goal):
+            rules.append("aime")
+        if (re.search(r"(?ai:\b(?:microscopy|microscopic|bioimag(?:e|ing))\b)|显微|生物成像", goal)
+                and re.search(r"(?ai:\bdeep learning\b)|深度学习", goal)):
+            rules.append("bioimage-report")
+    return tuple(dict.fromkeys(rules))
 
 
 def selected_values(values, allowed, option):
@@ -198,11 +206,10 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if venue_types and task not in VENUE_CONTEXT_TASKS:
         raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
 
-    # The archetype also covers perspective and benchmark papers. Require a review-writing
-    # request as well, and let an explicitly selected section always take precedence.
-    if section is None and task == "writing" and "review-perspective-benchmark" in venue_types:
-        if REVIEW_ARTICLE_REQUEST.search(goal):
-            section = "review-article"
+    # The archetype also covers perspectives and benchmarks. Select a review
+    # article only from a writing request or an explicit section selection.
+    if section is None and task == "writing" and REVIEW_ARTICLE_REQUEST.search(goal):
+        section = "review-article"
 
     core = editorial.principles(task, TASKS[task], contributions, section)
     paths = [base / "evaluation-methods.md"]
