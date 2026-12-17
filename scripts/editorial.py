@@ -9,24 +9,28 @@ class Section(NamedTuple):
 
 
 SECTIONS = {
-    "abstract": Section(("frontmatter",), ("abstract",), ("abstract",)),
+    "title": Section((), ("title",), ("title",)),
+    "review-article": Section(("frontmatter", "argument"), ("synthesis",), ("synthesis", "review-scope", "credit")),
+    "abstract": Section((), ("abstract",), ("abstract",)),
     "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
     "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
-    "methods": Section(("exposition", "notation"), ("paragraph", "notation"), ("reuse",)),
+    "methods": Section(("exposition", "notation"), ("methods", "notation"), ("reuse",)),
     "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
     "results": Section(("results", "craft-carrier", "craft-l3-argument"), ("paragraph",), ("story",)),
-    "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("adverse",)),
+    "discussion": Section(("argument", "craft-l3-tone"), ("discussion",), ("discussion", "adverse")),
     "supplement": Section(("notation",), ("notation",), ("supplement",)),
 }
-MEASURED = {"empirical", "benchmark", "causal", "tool"}
+OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
+MEASURED = OBSERVATIONAL_OR_EXPERIMENTAL | {"tool"}
+DRAFT_CHECKS = ("story", "prose", "credit", "title", "abstract")
 TASK_CHECKS = {
-    "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story",),
-    "shaping": ("focus", "story"), "results": ("story", "supplement"),
+    "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
+    "shaping": ("focus", "story"), "results": ("story",),
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
     "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
-    "diagnose": ("adverse",), "revise": ("story", "prose"),
-    "prepare": ("focus", "adverse"), "first-draft": ("story", "prose", "credit"),
-    "readback": ("appraise", "adverse"),
+    "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
+    "prepare": ("focus", "prewrite", "adverse"), "first-draft": DRAFT_CHECKS,
+    "readback": ("appraise", "adverse", *DRAFT_CHECKS),
 }
 KIND_CHECKS = {
     "theory": ("proof",), "empirical": ("selection",), "causal": ("mechanism",),
@@ -37,23 +41,32 @@ KIND_CHECKS = {
 UNIT_NAMES = {
     "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
-    "讨论": "discussion", "appendix": "supplement", "附录": "supplement",
+    "标题": "title", "题目": "title", "题名": "title", "综述": "review-article", "讨论": "discussion",
+    "implications": "discussion", "discussion-and-future-work": "discussion", "讨论与展望": "discussion",
+    "appendix": "supplement", "附录": "supplement", "补充材料": "supplement",
+    "supplementary-information": "supplement", "supplementary-material": "supplement",
+    "supplementary-materials": "supplement", "supporting-information": "supplement",
+    "result": "results",
 }
+
+
+def section_name(label):
+    """Normalize a section name and resolve a documented alias."""
+    key = "-".join(label.lower().split())
+    return UNIT_NAMES.get(key, key)
 
 
 def unit_section(unit):
     """Use exact unit labels. Unknown or conflicting section names keep stage defaults."""
     if not isinstance(unit, dict):
         return None
-    labels = (str(unit.get(k) or "").strip().lower().replace(" ", "-") for k in ("id", "title"))
-    known = {UNIT_NAMES.get(label, label) for label in labels} & SECTIONS.keys()
+    known = {section_name(str(unit.get(k) or "")) for k in ("id", "title")} & SECTIONS.keys()
     return next(iter(known)) if len(known) == 1 else None
-
 
 def principles(task, general, kinds, section):
     if section:
-        if task not in {"writing", "review"}:
-            raise ValueError("--section requires a writing or review task")
+        if task not in {"writing", "review", "revise"}:
+            raise ValueError("--section requires a writing, review or revise task")
         return SECTIONS[section].principles
     if task != "writing" or not kinds:
         return general
@@ -73,7 +86,7 @@ def template_ids(defaults, kinds, section):
     return defaults
 
 
-def groups(task, kinds, *, section=None, features=None):
+def groups(task, kinds, *, section=None, features=None, reporting=()):
     """Unknown manuscript contents and known absence of a feature are different."""
     names = list(SECTIONS[section].checks if section else TASK_CHECKS.get(task, ()))
     if section and task == "review":
@@ -82,19 +95,36 @@ def groups(task, kinds, *, section=None, features=None):
         for feature in ("supplement", "display"):
             if features is None or feature in features:
                 names.append(feature)
-    if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"} and (
+    if not section and task in {"review", "readback"} and features and "discussion" in features:
+        names.append("discussion")
+    if (task in {"writing", "review", "diagnose", "strengthening", "first-draft", "readback", "results"}
+        or (task == "revise" and section)) and (
             not section or section in {"methods", "results", "discussion"}):
         if MEASURED.intersection(kinds):
             names.append("compare")
         for kind in kinds:
             names.extend(KIND_CHECKS.get(kind, ()))
-    return tuple(dict.fromkeys(names))
+        if (not section or section in {"methods", "results"}) and OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+            names.append("stat-report")
+        if OBSERVATIONAL_OR_EXPERIMENTAL.intersection(kinds):
+            if task in {"first-draft", "readback"} or section == "methods":
+                names.append("reuse")
+            if task in {"first-draft", "readback", "strengthening"} or section == "methods":
+                names.append("analysis-plan")
+        if "tool" in kinds and (not section or section == "methods"):
+            names.append("release")
+    return tuple(dict.fromkeys((*names, *reporting)))
 
 
 def manuscript_features(ladder):
     features = set()
+    if any(unit_section({"title": row.get("title")}) == "discussion"
+           for row in ladder.get("sections", []) if not row.get("in_appendix")):
+        features.add("discussion")
     if ladder.get("displays"):
         features.add("display")
+    if any(unit_section({"title": row.get("title")}) == "supplement" for row in ladder.get("sections", [])):
+        features.add("supplement")
     if any(row.get("in_appendix") for key in ("sections", "displays", "theorems") for row in ladder.get(key, [])):
         features.add("supplement")
     return features

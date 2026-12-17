@@ -1,7 +1,8 @@
 """Short "write it this way" checklists for packets and revision passes (#95).
 
 Each checklist line is generated from a numbered rule in the principle sections of references/writing-craft.md,
-references/reader-model.md, or references/evaluation-methods.md: its bold title and its first clause. The
+references/reader-model.md, references/evaluation-methods.md, or references/editorial-practice.md.
+Curated editorial rules remain whole, while older craft items use their title and first clause. The
 resolved venue conventions for the layer come first. Lists, caps and the principle order per stage or pass
 live in config/craft-checklists.json.
 """
@@ -54,6 +55,8 @@ def rule_lines(principle_id, blocks=None, values=None):
     if body is None:
         raise ValueError(f"unknown principle {principle_id!r} in config/craft-checklists.json")
     body = writing_templates.adapt(body, values or venue_conventions.resolve(None))
+    if principle_id.startswith("edit-"):
+        return planning_tasks.editorial_rule_lines(body)
     lines = [line(title, rest) for title, rest in RULE.findall(body)]
     title, template = TITLE_ONLY.search(body), TEMPLATE.search(body)
     if not lines and title and template:
@@ -80,14 +83,20 @@ def build(spec, values, config, blocks):
     head = convention_line(spec.get("conventions") or [], values, config)
     if head:
         items.append(head)
-    per_principle = [rule_lines(pid, blocks, values) for pid in spec["principles"]]
-    # Round-robin, so every principle of the layer is represented before any gets a second line.
-    pool = [rules[i] for i in range(max(map(len, per_principle))) for rules in per_principle if i < len(rules)]
+    preferred, per_principle = [], []
+    for pid in spec["principles"]:
+        rules = rule_lines(pid, blocks, values)
+        count = spec.get("priority", {}).get(pid, 0)
+        preferred.extend(rules[:count])
+        per_principle.append(rules[count:])
+    # Keep the configured priority rules, then use round-robin for the remaining space.
+    pool = preferred + [rules[i] for i in range(max(map(len, per_principle)))
+                        for rules in per_principle if i < len(rules)]
     room = cap - len(items)
     items.extend(pool[:room])
     view = {"items": items, "principles": list(spec["principles"])}
     if len(pool) > room:
-        view["more"] = f"{len(pool) - room} more rules; {config['more_hint']}"
+        view["more"] = reference_hint(spec["principles"], config, len(pool) - room)
     return view
 
 
@@ -113,12 +122,19 @@ def for_passes(values=None, config=None, blocks=None):
     return {name: build(spec, values, config, blocks) for name, spec in config["passes"].items()}
 
 
+def reference_hint(ids, config, count=None):
+    sources = config["more_hint"]
+    if any(pid.startswith("edit-") for pid in ids):
+        sources += ", references/editorial-practice.md"
+    return (f"{count} more rules; " if count is not None else "") + sources
+
+
 def reserve(result, view):
     """Keep the applicable rule IDs and recovery reference even when no inline items fit."""
     result["craft_checklist"] = {
         "items": [],
         "principles": view["principles"],
-        "more": load_config()["more_hint"],
+        "more": reference_hint(view["principles"], load_config()),
     }
 
 

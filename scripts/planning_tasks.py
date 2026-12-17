@@ -46,6 +46,21 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
+REVIEW_ARTICLE_NAMES = r"(?:systematic|scoping|narrative|umbrella|rapid)\s+review|review\s+(?:article|paper|manuscript)"
+REVIEW_ARTICLE_ZH = (
+    r"(?:系统(?:性)?|范围|叙述性|文献)?综述"
+    r"(?!(?:检索|筛选|评估|评价|综合)?(?:方法|技术|算法|工具|基准|模型))(?:论文|文章|稿件)?"
+)
+REVIEW_ARTICLE_REQUEST = re.compile(
+    rf"\b(?:write|draft|compose|prepare|outline|structure|plan)\s+(?:(?:an?|the|my|our|this)\s+)?(?:full\s+|complete\s+)?"
+    rf"(?:(?:an?\s+)?outline\s+(?:of|for)\s+(?:(?:an?|the|my|our|this)\s+)?)?"
+    rf"(?:{REVIEW_ARTICLE_NAMES})\b(?!\s+(?:(?:search|screening|evaluation)\s+)?(?:methods?|tools?|algorithms?|benchmarks?)\b)"
+    rf"|(?:写|撰写|起草|撰稿)\s*(?:一?(?:篇|份|版|个))?\s*(?:完整的?)?\s*{REVIEW_ARTICLE_ZH}"
+    rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
+    rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
+    rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
+    re.I,
+)
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
@@ -72,6 +87,14 @@ INLINE_META = re.compile(r"\s*(?:Default|Check):\s*.*$")
 MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 ENGLISH_GLOSS = re.compile(r"（[^（）]*[A-Za-z][^（）]*）$")
 FIRST_CLAUSE = re.compile(r"^(.+?)(?:[；。]|(?<=[.;])\s|$)")
+
+
+def editorial_rule_lines(body):
+    """Condense curated rules by removing markup and source notes, retaining the entire instruction."""
+    return [
+        f"{ENGLISH_GLOSS.sub('', title.strip())}：{rest.strip()}"
+        for title, rest in NUMBERED_RULE.findall(body)
+    ]
 
 
 def compact_text(text):
@@ -114,17 +137,60 @@ SHAPING_STEPS = (
 )
 
 
-def editorial_checks(base, task, contributions, *, section=None, features=None, compact=False):
-    groups = editorial.groups(task, contributions, section=section, features=features)
+def editorial_checks(base, task, contributions, *, section=None, features=None, compact=False, reporting=()):
+    groups = editorial.groups(task, contributions, section=section, features=features, reporting=reporting)
     if not groups:
         return {}
     rules = read_principles([base / "editorial-practice.md"])
     checks = {name: rules["edit-" + name] for name in groups}
     if task == "shaping":
-        return {key: body.splitlines()[0].partition("：")[2] for key, body in checks.items()}
+        return {key: editorial_rule_lines(body)[0].partition("：")[2] for key, body in checks.items()}
     if compact:
-        return {key: compact_text(body) for key, body in checks.items()}
+        return {key: "\n".join("- " + line for line in editorial_rule_lines(body)) for key, body in checks.items()}
     return checks
+
+
+def reporting_topics(task, section, domains, goal):
+    """Use a declared reporting intent and context, without inferring research design."""
+    if task in {"writing", "review", "revise"} and section == "supplement":
+        model_types = (
+            ("odmap", r"(?ai:\bspecies distribution model(?:s|ling|ing)?\b|\bODMAP\b)|物种分布模型"),
+            ("odd", r"(?ai:\b(?:agent|individual)[ -]based model(?:s|ling|ing)?\b)|主体模型|个体模型"),
+            ("trace", r"(?ai:\bmechanistic ecolog(?:ical|y) model(?:s|ling|ing)?\b)|生态机理模型|机理生态模型"),
+            ("prisma-supplement", r"(?ai:\bPRISMA\b|\b(?:systematic|scoping) review\b)|系统(?:性)?综述|范围综述"),
+            ("named-template", r"(?ai:\bstepFD\b)|社区(?:附录|补充材料|报告)模板"),
+        )
+        return tuple(topic for topic, cue in model_types if re.search(cue, goal))
+    if task not in {"writing", "review", "revise", "diagnose", "strengthening"} or section not in {None, "methods"}:
+        return ()
+    patterns = (
+        ("transparency", r"(?a:\bTOP\b(?![- ]?[kK]\b))|开放科学|透明度"),
+        ("dome", r"(?a:\bDOME\b)"),
+        ("aime", r"(?a:\bAIMe\b)"),
+    )
+    rules = [topic for topic, pattern in patterns if re.search(pattern, goal)]
+    if "bio-med" in domains:
+        if section == "methods" or re.search(r"(?ai:\b(?:RRID|PRO-MaP|material identifiers)\b)|资源标识|试剂报告", goal):
+            rules.append("resource-report")
+        if re.search(r"(?ai:\bsupervised (?:machine learning|learning)\b)|(?<!非)(?<!半)监督(?:式|机器)?学习", goal):
+            rules.append("dome")
+        if re.search(r"(?ai:\b(?:biomedical|clinical) (?:AI|artificial intelligence)\b)|生物医学\s*(?:AI|人工智能)", goal):
+            rules.append("aime")
+        if (re.search(r"(?ai:\b(?:microscopy|microscopic|bioimag(?:e|ing))\b)|显微|生物成像", goal)
+                and re.search(r"(?ai:\bdeep learning\b)|深度学习", goal)):
+            rules.append("bioimage-report")
+    return tuple(dict.fromkeys(rules))
+
+
+def venue_topics(contributions, venue_types, goal):
+    """Choose additional evaluation questions from the stated contribution, target or task."""
+    topics = []
+    if "tool" in contributions or re.search(r"(?ai:\bNature Methods\b)|方法(?:论文|稿)|工具稿", goal):
+        topics.append("venue-methods")
+    if "flagship-letter" in venue_types or re.search(
+            r"(?ai:\bPRL\b|\bPhysical Review Letters\b)|旗舰短文|物理快报", goal):
+        topics.append("venue-letter")
+    return topics
 
 
 def selected_values(values, allowed, option):
@@ -149,6 +215,49 @@ def read_principles(paths):
     return by_id
 
 
+def writing_section(goal):
+    """Use the normal section selector when validating a single writing unit."""
+    from writing_intent import goal_text
+
+    return selected_section(goal_text(goal), allow_review_article=True)
+
+
+def selected_section(text, *, allow_review_article):
+    from writing_intent import section_from
+
+    section = section_from(text)
+    # The review venue archetype also covers perspectives and benchmarks.
+    if section is None and allow_review_article and REVIEW_ARTICLE_REQUEST.search(text):
+        return "review-article"
+    return section
+
+
+def writing_deliverable(goal):
+    """Expose planning-only requests to the single-section verifier."""
+    from writing_intent import goal_text, planning_output
+
+    return planning_output(goal_text(goal), goal=goal)
+
+
+def writing_next(task, section, deliverable):
+    if deliverable == "outline":
+        if section == "review-article":
+            return ("Return the requested review outline with scope, synthesis questions, evidence needs and applicable "
+                    "checkpoints. Expand to manuscript prose only when requested.")
+        return ("Return an outline for the requested scope. For each part give its purpose, supported claim, "
+                "evidence and unresolved gaps. Stop at the outline.")
+    if deliverable == "approach":
+        return ("Return an approach for the requested scope: choose a structure, tie it to available evidence, "
+                "and identify the evidence or decisions needed before drafting. Stop at advice.")
+    action = ("Revise only the requested section. Compare against the source draft and preserve protected meaning, "
+              "values, and out-of-scope text." if section and task == "revise" else
+              "Draft the requested text now, using only supported claims and evidence.")
+    return (f"{action} Apply the requested language, structure and limits before template defaults. "
+            "Read the final text against each requirement: count words or sentences when specified, check required or "
+            "forbidden wording, and trace claims to evidence. If constraints conflict, state which ones and why. "
+            "Give the requested text alone when asked.")
+
+
 def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=(), compact=False,
            section=None, features=None):
     goal = goal.strip()
@@ -162,9 +271,20 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if venue_types and task not in VENUE_CONTEXT_TASKS:
         raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
 
-    core = editorial.principles(task, TASKS[task], contributions, section)
+    deliverable = None
+    if task in {"writing", "review", "revise"}:
+        import writing_intent
+
+        text = writing_intent.goal_text(goal)
+        if section is None:
+            section = selected_section(text, allow_review_article=task != "review")
+        if task in {"writing", "revise"}:
+            deliverable = writing_intent.planning_output(text, goal=goal)
+
+    general = ("argument",) if deliverable and not section else TASKS[task]
+    core = editorial.principles(task, general, contributions, section)
     paths = [base / "evaluation-methods.md"]
-    if task in ("writing", "figures", "rebuttal", "review"):
+    if task in ("writing", "figures", "rebuttal", "review", "revise"):
         paths.append(base / "writing-and-review-standards.md")
     if "reader-model" in core:
         paths.append(base / "reader-model.md")
@@ -193,12 +313,17 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if section:
         result["section"] = section
-    checks = editorial_checks(base, task, contributions, section=section, features=features, compact=compact)
+    topics = (venue_topics(contributions, venue_types, goal) if task == "venue"
+              else reporting_topics(task, section, domains, goal))
+    check_task = "narrative" if deliverable and not section else task
+    checks = editorial_checks(base, check_task, contributions, section=section, features=features, compact=compact,
+                              reporting=topics)
     if checks:
         result["editorial_checks"] = checks
-    if task == "writing":
-        result["next"] = ("For a writing request, draft the requested text now. Check the goal, length, "
-                          "language, protected terms and evidence. Deliver prose first. Templates are defaults.")
+    if task == "writing" or (task == "revise" and (section or deliverable)):
+        if deliverable:
+            result["deliverable"] = deliverable
+        result["next"] = writing_next(task, section, deliverable)
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
         if section:

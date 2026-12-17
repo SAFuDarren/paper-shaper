@@ -97,7 +97,7 @@ class TemplateTextTest(unittest.TestCase):
             self.assertNotIn("{notation_min_uses}", joined)
         self.assertIn("约 8 渲染行，上限 12 行", default["craft-template-paragraph"])
         self.assertIn("约 14 渲染行，上限 20 行", adapted["craft-template-paragraph"])
-        self.assertIn("背景一句 → 缺口一句", default["craft-template-abstract"])
+        self.assertIn("从问题与缺口进入", default["craft-template-abstract"])
         self.assertIn("首句即主结果", adapted["craft-template-abstract"])
         self.assertIn("不放数字", adapted["craft-template-abstract"])
         self.assertNotIn("不放数字", default["craft-template-abstract"])

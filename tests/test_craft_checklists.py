@@ -32,6 +32,24 @@ class GenerationTest(unittest.TestCase):
         for name, view in cc.for_passes().items():
             self.assertLessEqual(len(view["items"]), config["cap"], name)
 
+    def test_editorial_conditions_survive_compact_and_staged_guidance(self):
+        blocks = cc.principles()
+        checks = cc.planning_tasks.editorial_checks(
+            cc.ROOT / "references", "review", ["benchmark"], compact=True
+        )
+        self.assertIn("另换一组输入试用", checks["reuse"])
+        self.assertIn("预设、探索和事后调整", checks["selection"])
+        for key, body in blocks.items():
+            if not key.startswith("edit-"):
+                continue
+            for _, instruction in cc.planning_tasks.NUMBERED_RULE.findall(body):
+                self.assertTrue(any(instruction in rule for rule in cc.rule_lines(key, blocks)), key)
+        stage = cc.for_stage("R08")
+        self.assertIn("references/editorial-practice.md", stage["more"])
+        result = {}
+        cc.reserve(result, stage)
+        self.assertIn("references/editorial-practice.md", result["craft_checklist"]["more"])
+
     def test_unknown_or_ruleless_principles_fail_loudly(self):
         with self.assertRaisesRegex(ValueError, "unknown principle"):
             cc.rule_lines("no-such-principle")
@@ -63,7 +81,12 @@ class GenerationTest(unittest.TestCase):
                                            "Synthetic result paragraph.\n\\end{document}\n", encoding="utf-8")
             report = revise_draft.run_revise_draft(root, "main.tex")
         self.assertEqual(set(report["pass_checklists"]), {"skeleton", "displays", "paragraphs", "sentences"})
-        self.assertTrue(any("必需" in line for line in report["pass_checklists"]["skeleton"]["items"]))
+        skeleton = report["pass_checklists"]["skeleton"]
+        self.assertTrue(any("必需" in line for line in skeleton["items"]))
+        self.assertTrue(any("复述不出主张" in line for line in skeleton["items"]))
+        self.assertTrue(any("读者对主题提不起兴趣" in line for line in skeleton["items"]))
+        self.assertEqual(len(cc.rule_lines("edit-reader-repair")), 9)
+        self.assertIn("references/editorial-practice.md", skeleton["more"])
 
     def test_carrier_principles_keep_figure_table_prose_and_schematic_intact(self):
         blocks = cc.principles()

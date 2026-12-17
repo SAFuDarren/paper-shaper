@@ -216,12 +216,12 @@
 
 <!-- principle: craft-template-abstract -->
 **摘要句子角色（Abstract sentence roles）**：摘要陈述结果，而不是罗列研究了哪些主题。
-- [abstract_shape=context_first] Template: 背景一句 → 缺口一句 → 贡献一句（核心主张）→ 证据一到两句（定理或实验结论）→ 意义一句。
-- [abstract_shape=results_first] Template: 首句即主结果 → 方法一句 → 证据一到两句 → 背景与缺口一句 → 意义一句。
+- [abstract_shape=context_first] Template: 从问题与缺口进入，再写带条件的主结果、决定性证据及影响。篇幅紧时合并背景与缺口，按要求安排句数和句序。
+- [abstract_shape=results_first] Template: 首句即主结果。接关键条件和证据，补读懂该结果所需的背景与影响，按要求安排句数和句序。
 - [abstract_numbers=none] Template: 不放数字，用定性比较陈述结果。
 - [abstract_numbers=one_or_two] Template: 只放一到两个最能支撑核心主张的数字。
 - [abstract_numbers=several] Template: 可放若干数字，每个紧跟它支撑的结论。
-- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；句子角色固定后各层主张才能对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
+- Derivation: 摘要是速览路径的第一站，读者据此决定是否继续读；稳定的证据角色使各层主张对齐（Layered Access / Fidelity）。Source: Widom；Nanda。
 - Default: `venue_conventions.abstract_shape` 与 `venue_conventions.abstract_numbers`。
 - Exceptions: 期刊规定结构化摘要时按其小标题分段，句子角色映射到对应小标题。
 - Check: `check:l2.cross_layer_consistency`；“陈述结果而非主题”由人工核对。
@@ -230,12 +230,48 @@
 <!-- principle: craft-template-intro -->
 **引言形状（Introduction shape）**：引言回答读者依次会问的问题。
 - [intro_shape=five_point_with_contributions] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；随后接贡献列表。
-- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献写进第五段散文，各带指针。
+- [intro_shape=five_point] Template: 问题 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 为何至今未解决 → 方法关键组成与结果及局限；贡献在引言收束时写进连贯正文，各带指针。
 - [intro_shape=results_first] Template: 首段即主结果及证据 → 为何重要 → 为何难（朴素方法在哪一步失败）→ 与已有工作的差别 → 路线。
 - Derivation: 审稿人在引言前两页决定立场；说清“朴素方法为何失败”才能让贡献显得必要而非显然（Attention & Trust）。Source: Widom；Peyton Jones。
 - Default: `venue_conventions.intro_shape`。
 - Exceptions: 综述与观点文章以组织框架代替“为什么难”；短快讯可把问题与重要性合为一段。
 - Check: `check:template.section_purpose`（启发式，仅提示）, `check:l2.early_skim_placement`；五点是否齐全由人工核对。
+<!-- /principle -->
+
+<!-- principle: craft-template-methods -->
+**方法节结构（Methods）**
+- Template: 适用对象与前提 → 可检索小标题组织输入、关键步骤及参数 → 版本、变更与复跑入口 → 验证或失效边界。
+- Derivation: 让读者从结果定位到可核查步骤，并看出计算或实验如何得出观察。
+- Default: 以科学工作步骤为小标题，首次指到完整方法时留必要条件和关键做法。
+- Exceptions: 发现稿仅在结果中保留读懂所需步骤。方法稿在正文呈现主要机制与表征。篇幅受限时把可追溯细节移入已准的材料。
+- Check: 让有经验的读者从一个结果找到原记录、实际版本、输入与执行步骤，缺取证条件时报待核。
+<!-- /principle -->
+
+<!-- principle: craft-template-discussion -->
+**讨论节结构（Discussion）**
+- Template: 回答研究问题并说清意义 → 接原始文献比较相合与分歧 → 解释、局限和最强替代解释 → 限定下一步问题。
+- Derivation: 区分已经观察到的结果及其科学解释，避免读者从推测反推一个尚无证据的结论。
+- Default: 文献与本稿解释分开归因。讨论首次出现的新结果回到结果节并补证。
+- Exceptions: 已核目标格式允许结果与讨论融合时仍在每条推断前给决定性证据和边界。
+- Check: 核解释证据的位置和可推广范围，明确哪条未解问题会改变当前判断。
+<!-- /principle -->
+
+<!-- principle: craft-template-title -->
+**题名草拟（Title）**
+- Template: 确定对象和带范围的结果 → 找实际使用的关键词 → 给出简短的候选题名 → 逐项核正文主张和投稿限制。
+- Derivation: 题名是检索和速览入口，读者需要尽早看到可核验的结论范围。见 `edit-title`。
+- Default: 提供两个短候选并推荐能够保留对象和条件的一个。
+- Exceptions: 投稿渠道要求固定题名结构或形式时按已核规则改写。
+- Check: `check:l2.cross_layer_consistency` 提示范围差异，检索词与期刊要求由作者核实。
+<!-- /principle -->
+
+<!-- principle: craft-template-synthesis -->
+**综述组织（Review article）**
+- Template: 研究问题与选文边界 → 可查的证据对照 → 主要一致与分歧 → 按假设归纳原因 → 未决范围与下一步。
+- Derivation: 证据对照解释差异来源，能将文献枚举转成可核的综合结论。见 `edit-review-scope` 与 `edit-synthesis`。
+- Default: 先交代综述类型及检索、纳入、排除的范围，再按问题聚类。
+- Exceptions: 系统与范围综述按各自适用的检索、筛选和报告标准，不把定向选文视作系统覆盖。
+- Check: 按证据表核查选文记录与争议的原文位置，综合力度由作者判断。
 <!-- /principle -->
 
 <!-- principle: craft-template-contributions -->
