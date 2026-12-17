@@ -112,7 +112,7 @@ def in_body(root, files, entry, location):
     return False
 
 
-def check_preview(root, files, entry, claims, primary, values):
+def check_preview(root, files, entry, claims, primary, values, *, reporting=()):
     require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
     require(files.fingerprint(entry) is not None, "missing preview")
     hygiene = ma.hygiene(root, [entry], files=files)
@@ -137,7 +137,8 @@ def check_preview(root, files, entry, claims, primary, values):
     needs_work = alerts or missing or issues or unchecked_citations or not diagnostics["passed"]
     return {"action": "revise" if needs_work else "read_back",
             "editorial_checks": planning_tasks.editorial_checks(
-                REFERENCES, "readback", (), features=editorial.manuscript_features(ladder), compact=True),
+                REFERENCES, "readback", (), features=editorial.manuscript_features(ladder),
+                compact=True, reporting=reporting),
             "locations": locations, "risks": diagnostics["counts_by_check"],
             "scope_alerts": alerts, "missing": missing, "hygiene": issues,
             "unchecked_citations": unchecked_citations,
@@ -226,6 +227,18 @@ def readback(result, digest, claims, record, candidates):
     return result
 
 
+def reporting_context(spec):
+    """Resolve optional reporting guidance from the pinned brief."""
+    domains = spec.get("domains", [])
+    context = spec.get("method_context", "")
+    require(isinstance(domains, list) and all(isinstance(x, str) for x in domains), "brief domains must be a list")
+    require(isinstance(context, str) and len(context) <= 1000, "method_context must be at most 1000 characters")
+    domains = planning_tasks.selected_values(domains, planning_tasks.DOMAINS, "brief domain")
+    # Keep method context separate from the user's literal constraints and untrusted source text.
+    request = " ".join([spec.get("goal", ""), context])
+    return planning_tasks.reporting_topics("writing", "methods" if context else None, domains, request)
+
+
 def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None):
     require(root.is_dir(), "select an existing project root")
     require(not (root / "workflow-state.json").exists(), "use status to continue this managed workflow")
@@ -256,6 +269,7 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         require(core.nonempty(spec.get("goal")) and (goal is None or goal == spec["goal"]),
                 "goal missing or changed, update the brief before drafting")
         result["goal"] = spec["goal"]
+    reporting = reporting_context(spec)
     requirements = draft_constraints.resolve(spec)
     if requirements is not None:
         result["abstract_checks"] = requirements["checks"]
@@ -269,7 +283,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         return {**result, "action": "narrow_or_recover", "ok": False,
                 "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
     if entry:
-        result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions)))
+        result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions),
+                                    reporting=reporting))
         if requirements is not None:
             limits = requirements["checks"]
             if limits:
@@ -285,7 +300,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         return readback(result, digest, claims, review, candidates)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
-            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True),
+            "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True,
+                                                               reporting=reporting),
             "conventions": venue_conventions.packet_view(conventions),
             "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
                     "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex --compact "

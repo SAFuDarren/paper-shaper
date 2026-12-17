@@ -82,6 +82,24 @@ class FirstDraft(unittest.TestCase):
         self.assertFalse((self.root / "workflow-state.json").exists())
         self.assertEqual(self.paper.read_text(encoding="utf-8"), PAPER)
 
+    def test_first_draft_selects_reporting_guidance_from_goal_and_method_context(self):
+        brief = self.brief()
+        distinct = {"dome", "aime", "bioimage-report", "resource-report", "transparency"}
+        self.assertTrue(distinct.isdisjoint(self.check(brief, "--compact")["editorial_checks"]))
+        brief["goal"] = "Apply the TOP guidelines where appropriate"
+        declared = self.check(brief, "--compact")
+        self.assertEqual({"transparency"}, distinct & declared["editorial_checks"].keys())
+        brief["domains"] = ["bio-med"]
+        brief["method_context"] = "Biomedical AI uses supervised learning and deep learning for microscopy."
+        brief["claims"][0]["kind"] = "empirical"
+        planned = self.check(brief, "--compact")["editorial_checks"]
+        self.assertTrue(distinct <= planned.keys())
+        self.paper.write_text(PAPER, encoding="utf-8")
+        preview = self.check(brief, "--entry", self.paper.name, "--compact")
+        self.assertTrue(distinct <= preview["editorial_checks"].keys())
+        brief["domains"] = "bio-med"
+        self.assertIn("domains must be a list", self.check(brief, code=2)["error"])
+
     def test_reader_keeps_math_in_claims_and_leads(self):
         brief = self.brief()
         text = PAPER.replace("a fixed distribution.", r"a fixed distribution $P_{0}$.", 1)
