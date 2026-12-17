@@ -133,6 +133,28 @@ class SectionDraft(unittest.TestCase):
         self.assertEqual(mixed["writing_requirements"]["checks"], {})
         self.assertTrue(mixed["writing_requirements"]["unverified"])
 
+    def test_caption_aliases_enforce_only_caption_constraints(self):
+        for task in ("writing", "revise"):
+            for label in ("caption", "figure caption", "图注", "图例"):
+                with self.subTest(task=task, label=label):
+                    goal = (f"摘要最多3词。{label} 最多12词，保留“reference sample”。"
+                            "热图用灰色表示缺失。")
+                    planned = self.call(goal, task=task, section=label)
+                    self.assertEqual(planned["writing_requirements"]["checks"],
+                                     {"max_words": 12, "require": ["reference sample"]})
+                    self.assertIn("display-heatmap", planned["editorial_checks"])
+
+                    invalid = self.readback("signal " * 13, goal, task=task, section=label, code=1)
+                    self.assertEqual(invalid["constraint_status"], "revise")
+                    failures = invalid["constraint_result"]["failures"]
+                    self.assertIn({"max_words": 12, "actual": 13}, failures)
+                    self.assertIn({"missing_text": "reference sample"}, failures)
+
+                    valid = self.readback("The heatmap compares each cell with its reference sample.",
+                                          goal, task=task, section=label)
+                    self.assertEqual(valid["constraint_status"], "passed")
+                    self.assertIn("display-heatmap", valid["editorial_checks"])
+
     def test_prose_bound_to_the_requested_section_enforces_its_wording(self):
         cases = (
             ("abstract", '摘要正文最多6词。摘要正文必须包含“paired shifts”，禁止“significant”。',
