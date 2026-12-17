@@ -2,7 +2,7 @@
 import argparse
 from pathlib import Path
 import re
-import publication
+from publication_tasks import TASKS as PUBLICATION_TASKS
 import planning_tasks
 import editorial
 import artifact_templates
@@ -33,8 +33,8 @@ def add_evidence_scope(parser):
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
 
 
-def parser():
-    p = argparse.ArgumentParser(description=__doc__)
+def parser(*, prog=None):
+    p = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
     for name in ["init", "doctor", "status", "packet", "request", "start", "form", "validate", "template", "render", "attach", "detach", "retire-input", "submit", "review", "reopen", "authorize", "bind", "discover", "relocate", "check-edit", "audit", "audit-rebuttal", "selfcheck", "revise-draft", "first-draft", "help"]:
         s = sub.add_parser(name)
@@ -206,7 +206,7 @@ def parser():
             s.add_argument("--stateless", action="store_true", help="discover installed skills without a workflow directory")
             s.add_argument("--project-root", type=Path, help="optional project root to include with --stateless")
     publication_parser = sub.add_parser("publication", help="check metadata for review and publication decisions")
-    publication_parser.add_argument("--task", choices=publication.TASKS, required=True)
+    publication_parser.add_argument("--task", choices=PUBLICATION_TASKS, required=True)
     publication_parser.add_argument("--record", type=Path, help="local decision metadata JSON, without manuscript text")
     publication_parser.add_argument("--version-id", help="expected draft or publication version identifier")
     publication_parser.add_argument("--rebuttal-report", type=Path,
@@ -221,7 +221,7 @@ def parser():
                         help="check a single written/revised section in a UTF-8 .txt or plain .md file")
     scoped.add_argument("--review-role", choices=["author", "invited"],
                         help="explicit review role when a goal is ambiguous")
-    scoped.add_argument("--publication-task", choices=publication.TASKS,
+    scoped.add_argument("--publication-task", choices=PUBLICATION_TASKS,
                         help="explicitly request a scoped publication decision packet")
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help=("repeatable for " + ", ".join(planning_tasks.VENUE_CONTEXT_TASKS)

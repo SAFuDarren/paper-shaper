@@ -4,12 +4,9 @@ import json
 import sys
 import workflow_state as core
 import edit_scope
-import first_draft
-import section_draft
 import rebuttal_audit
 import planning_tasks
 import planning_records
-import publication
 import review_render
 import revise_draft
 import next_steps
@@ -58,10 +55,16 @@ def plan_command(args):
         section = args.section or planning_tasks.writing_section(args.goal)
         if planning_tasks.writing_deliverable(args.goal):
             raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
+        import section_draft
+
         return section_draft.verify(args.task, args.goal, section, draft_file)
-    publication_task = publication.route(args.task, args.goal, getattr(args, "review_role", None),
-                                         getattr(args, "publication_task", None))
+    from publication_intent import route as publication_route
+
+    publication_task = publication_route(
+        args.task, args.goal, getattr(args, "review_role", None), getattr(args, "publication_task", None))
     if publication_task in {"review-intake", "correction", "outreach"}:
+        import publication
+
         return publication.packet(publication_task)
     compact = bool(getattr(args, "compact", False))
     result = planning_tasks.packet(
@@ -83,6 +86,8 @@ def plan_command(args):
     section = result.get("section")
     exploratory = result.get("deliverable") in {"outline", "approach"}
     if args.task in {"writing", "revise"} and section and not exploratory:
+        import section_draft
+
         requirements = section_draft.requirements(args.goal, section)
         if requirements is not None:
             result["writing_requirements"] = requirements
@@ -107,6 +112,8 @@ def plan_command(args):
         result["recommended_capabilities"] = discover_for_task(args.task, args.skill_root, project_root=proj)
         result["skill_routing_note"] = "pointers only; external skills are never loaded or auto-executed"
     if publication_task:
+        import publication
+
         result["publication"] = publication.packet(publication_task)
     return result
 
@@ -123,12 +130,23 @@ def check_invited_audit(args):
     if not args.existing:
         raise WorkflowError("invited audit requires --existing to avoid unrelated workflow state")
     record = load(args.review_intake) if args.review_intake else None
+    import publication
+
     return publication.packet("review-intake", record, work=args.work, entry=entry)
 
 
-def main():
+def publication_command(args):
+    import publication
+
+    return publication.packet(args.task, load(args.record) if args.record else None,
+                              version_id=args.version_id,
+                              rebuttal_report=load(args.rebuttal_report) if args.rebuttal_report else None,
+                              target_sha256=args.target_sha256)
+
+
+def main(argv=None):
     core.configure_stdio()
-    args = parser().parse_args()
+    args = parser(prog=None if argv is None else "framework.py").parse_args(argv)
     try:
         if sys.version_info < (3, 9) and args.command != "doctor":
             raise WorkflowError("Python 3.9 or newer is required; run doctor with the intended interpreter")
@@ -169,10 +187,7 @@ def main():
                       "unit_plan": {"plans": {"architecture_option_id": {"units": [{"id": "intro", "title": "Introduction"}], "order": "all_plans_first"}}},
                       "limits": "record validation is not human authentication or scientific validation; packet budget cannot clear host context"}
         elif args.command == "publication":
-            result = publication.packet(args.task, load(args.record) if args.record else None,
-                                        version_id=args.version_id,
-                                        rebuttal_report=load(args.rebuttal_report) if args.rebuttal_report else None,
-                                        target_sha256=args.target_sha256)
+            result = publication_command(args)
         elif args.command == "plan-task":
             result = plan_command(args)
         elif args.command == "discover" and args.stateless:
@@ -198,6 +213,8 @@ def main():
                               intro_order_reason=args.intro_order_reason, review_cadence=args.cadence,
                               legacy_v1=args.legacy_v1, seed=args.seed)
             elif args.command == "first-draft":
+                import first_draft
+
                 result = first_draft.run(work, args.source, load(args.spec) if args.spec else None, args.entry,
                                          load(args.conventions) if args.conventions else None,
                                          load(args.readback) if args.readback else None, goal=args.goal)

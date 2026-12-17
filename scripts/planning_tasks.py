@@ -4,7 +4,6 @@ from pathlib import Path
 import re
 
 import editorial
-import writing_intent
 
 
 TASKS = {
@@ -218,11 +217,15 @@ def read_principles(paths):
 
 def writing_section(goal):
     """Use the normal section selector when validating a single writing unit."""
-    return selected_section(writing_intent.goal_text(goal), allow_review_article=True)
+    from writing_intent import goal_text
+
+    return selected_section(goal_text(goal), allow_review_article=True)
 
 
 def selected_section(text, *, allow_review_article):
-    section = writing_intent.section_from(text)
+    from writing_intent import section_from
+
+    section = section_from(text)
     # The review venue archetype also covers perspectives and benchmarks.
     if section is None and allow_review_article and REVIEW_ARTICLE_REQUEST.search(text):
         return "review-article"
@@ -231,7 +234,9 @@ def selected_section(text, *, allow_review_article):
 
 def writing_deliverable(goal):
     """Expose planning-only requests to the single-section verifier."""
-    return writing_intent.planning_output(writing_intent.goal_text(goal), goal=goal)
+    from writing_intent import goal_text, planning_output
+
+    return planning_output(goal_text(goal), goal=goal)
 
 
 def writing_next(task, section, deliverable):
@@ -268,6 +273,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
 
     deliverable = None
     if task in {"writing", "review", "revise"}:
+        import writing_intent
+
         text = writing_intent.goal_text(goal)
         if section is None:
             section = selected_section(text, allow_review_article=task != "review")
