@@ -48,21 +48,35 @@ def workflow_next_steps(work, command, result, result_path=None):
 
 
 def plan_command(args):
+    from publication_intent import plan as publication_plan, requests_draft
+
     draft_file = getattr(args, "draft_file", None)
+    if draft_file and (getattr(args, "publication_task", None) or getattr(args, "review_role", None)):
+        raise WorkflowError("--draft-file is for a local prose check, without publication or review flags")
+    selected = publication_plan(
+        args.task, args.goal, getattr(args, "review_role", None), getattr(args, "publication_task", None))
+    publication_task = selected.task if selected else None
+    if publication_task == "review-intake":
+        import publication
+
+        return publication.packet(publication_task)
     if draft_file:
-        if getattr(args, "publication_task", None) or getattr(args, "review_role", None):
-            raise WorkflowError("--draft-file is for a local prose check, without publication or review flags")
         section = args.section or planning_tasks.writing_section(args.goal)
-        if planning_tasks.writing_deliverable(args.goal):
+        if planning_tasks.writing_deliverable(args.goal, section=section):
             raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
         import section_draft
 
         return section_draft.verify(args.task, args.goal, section, draft_file)
-    from publication_intent import route as publication_route
+    if selected and selected.focus:
+        import publication
 
-    publication_task = publication_route(
-        args.task, args.goal, getattr(args, "review_role", None), getattr(args, "publication_task", None))
-    if publication_task in {"review-intake", "correction", "outreach"}:
+        guidance = publication.guidance(selected, draft=requests_draft(args.goal))
+        if args.venue_evidence:
+            if args.task != "venue":
+                raise WorkflowError("--venue-evidence is available for the venue task")
+            guidance["venue_evidence"] = planning_records.scoped_venue_evidence(load(args.venue_evidence))
+        return guidance
+    if publication_task in {"correction", "outreach"}:
         import publication
 
         return publication.packet(publication_task)
@@ -92,8 +106,9 @@ def plan_command(args):
         if requirements is not None:
             result["writing_requirements"] = requirements
     if args.task in writing_templates.load_config()["plan_tasks"] and (section or not exploratory):
+        template_scope = {"sections": result["sections"]} if result.get("sections") else {"section": section}
         templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
-                                                section=section)
+                                                **template_scope)
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates

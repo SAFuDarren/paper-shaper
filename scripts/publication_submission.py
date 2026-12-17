@@ -130,3 +130,33 @@ def check_related_reviews(record, drafts, profiles, pending):
                        "attachment_version_id": row.get("attachment_version_id"),
                        "novelty_recommendation": novelty["recommendation"] if novelty else None})
     return result
+
+
+def check_cover_letters(record, drafts, profiles, denied, pending):
+    """Check recorded letter target, draft and source only when a letter has been reviewed."""
+    result = []
+    for lid, letter in keyed(record.get("cover_letter_reviews", []), "cover-letter reviews").items():
+        did = letter.get("manuscript_id")
+        require(did in drafts, lid + ": unknown manuscript")
+        draft = drafts[did]
+        pid = draft.get("venue_profile_id")
+        profile = profiles.get(pid)
+        named = letter.get("named_venue")
+        if not profile or not nonempty(named):
+            pending.append(lid + ": identify the exact journal named in the letter and target profile")
+        elif named.strip().casefold() != profile["scope"]["venue"].strip().casefold():
+            denied.append(lid + ": letter names a different journal")
+        expected = draft.get("version_id")
+        reviewed = letter.get("manuscript_version_id")
+        if not nonempty(expected) or not nonempty(reviewed):
+            pending.append(lid + ": identify the manuscript version reviewed with the letter")
+        elif reviewed != expected:
+            denied.append(lid + ": cover-letter review is for a different manuscript version")
+        sid = letter.get("source_id")
+        if not profile or not nonempty(sid) or official_source(profiles, pid, sid, lid)["status"] != "current":
+            pending.append(lid + ": check current target instructions")
+        if not nonempty(letter.get("letter_reference")) or not nonempty(letter.get("basis")):
+            pending.append(lid + ": identify the letter version and recorded check")
+        result.append({"id": lid, "manuscript_id": did, "venue_profile_id": pid,
+                       "manuscript_version_id": reviewed})
+    return result

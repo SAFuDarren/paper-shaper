@@ -233,11 +233,10 @@ def extract(goal):
 
 
 SECTION_KEYS = {
-    **{key: key for key in editorial.SECTIONS},
-    **{name.replace("-", " "): key for name, key in editorial.UNIT_NAMES.items()},
-    **{key.replace("-", " "): key for key in editorial.SECTIONS},
-    **{name: "other" for name in (*EN_OTHER.split("|"), *ZH_OTHER.split("|"))
-       if name not in {"title", "introduction", "discussion", "标题", "引言", "讨论"}},
+    **dict.fromkeys((*EN_OTHER.split("|"), *ZH_OTHER.split("|")), "other"),
+    **{form: editorial.section_name(name)
+       for name in (*editorial.SECTIONS, *editorial.UNIT_NAMES)
+       for form in (name, name.replace("-", " "))},
 }
 ENGLISH_NAMES = sorted((name for name in SECTION_KEYS if name.isascii()), key=len, reverse=True)
 CHINESE_NAMES = sorted((name for name in SECTION_KEYS if not name.isascii()), key=len, reverse=True)

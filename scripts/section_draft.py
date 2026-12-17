@@ -53,6 +53,13 @@ def verify(task, goal, section, path):
     text, digest = read_text(path.expanduser())
     result = {"scope": "single_task", "task": task, "section": section, "draft_sha256": digest,
               "writer_review_required": True}
+    if section == "caption":
+        import planning_tasks
+        from workflow_base import ROOT
+
+        reporting = planning_tasks.reporting_topics(task, section, (), goal)
+        result["editorial_checks"] = planning_tasks.editorial_checks(
+            ROOT / "references", task, (), section=section, compact=True, reporting=reporting)
     if rules is None:
         return {**result, "constraint_status": "not_requested", "writer_review": WRITER_REVIEW}
     result["writing_requirements"] = {key: value for key, value in rules.items() if key != "verification"}

@@ -56,10 +56,13 @@ def _texts(ids, config):
     return {pid: by_id[pid] for pid in ids}
 
 
-def plan_view(values, config=None, *, kinds=(), section=None):
-    """Full adapted templates for plan-task."""
+def plan_view(values, config=None, *, kinds=(), section=None, sections=()):
+    """Full adapted templates for a general, single-section or paired request."""
     config = config or load_config()
-    selected = editorial.template_ids(config["templates"], kinds, section)
+    if sections and section is None:
+        selected = list(dict.fromkeys(key for unit in sections for key in editorial.template_ids((), kinds, unit)))
+    else:
+        selected = editorial.template_ids(config["templates"], kinds, section)
     texts = _texts(selected, config)
     return [{"id": pid, "text": adapt(texts[pid], values, config)} for pid in selected]
 

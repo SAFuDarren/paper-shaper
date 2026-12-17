@@ -8,9 +8,36 @@ import manuscript_audit as ma
 import workflow_state as core
 from research_map import keyed, require
 
+SUPPLEMENT_METHOD = ("supplement-method", True,
+                     "Locate the applicable template fields, methods and reusable supporting material.")
+REVIEW_SCREENING = ("review-screening", True,
+                    "Locate the review search, selection, appraisal process and recorded limitations.")
+
+
 # Each evidence item is keyed by the same editorial group that requested the work.
 # Optional items require a supported applicability decision instead of silent omission.
 ITEMS = {
+    "synthesis": (("review-synthesis", True, "Locate the evidence comparison, conflicting sources and synthesis."),),
+    "review-scope": (("review-coverage", True, "Locate the review question, coverage and selection boundaries."),),
+    "supplement-delivery": (("supplement-delivery", True, "Locate the supporting material and its linked entry, "
+                             "contents and documented access limits."),),
+    "odmap": (SUPPLEMENT_METHOD,),
+    "odd": (SUPPLEMENT_METHOD,),
+    "trace": (SUPPLEMENT_METHOD,),
+    "named-template": (SUPPLEMENT_METHOD,),
+    "prisma-supplement": (REVIEW_SCREENING,),
+    "report-guideline": (("report-guideline", False, "Identify the applicable guideline and version, "
+                          "or give a sourced reason for inapplicability. Locate the reported items."),),
+    "display-stat": (("figure-caption-stat", False, "Locate statistical panels, their units, sample or repeat "
+                      "levels and interval or test descriptions where applicable."),),
+    "display-microscopy": (("figure-caption-microscopy", False, "Locate microscopy panels, the imaged subject, "
+                           "marker or channel and scale information."),),
+    "display-blot": (("figure-caption-blot", False, "Locate blot panels and the stated sample, target, "
+                     "control and source context where applicable."),),
+    "display-heatmap": (("figure-caption-heatmap", False, "Locate heatmaps and their color scale, transformation "
+                        "and handling of missing cells."),),
+    "figure-provenance": (("figure-provenance", False, "Locate each external figure's source, use or modification, "
+                           "permissions or license conditions, and attribution."),),
     "compare": (("comparison-basis", False, "Check the comparator, matched conditions, metrics and budget."),),
     "stat-report": (
         ("analysis-units", True, "Locate the units, sample counts, exclusions and dependencies."),

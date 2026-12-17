@@ -46,21 +46,6 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
-REVIEW_ARTICLE_NAMES = r"(?:systematic|scoping|narrative|umbrella|rapid)\s+review|review\s+(?:article|paper|manuscript)"
-REVIEW_ARTICLE_ZH = (
-    r"(?:系统(?:性)?|范围|叙述性|文献)?综述"
-    r"(?!(?:检索|筛选|评估|评价|综合)?(?:方法|技术|算法|工具|基准|模型))(?:论文|文章|稿件)?"
-)
-REVIEW_ARTICLE_REQUEST = re.compile(
-    rf"\b(?:write|draft|compose|prepare|outline|structure|plan)\s+(?:(?:an?|the|my|our|this)\s+)?(?:full\s+|complete\s+)?"
-    rf"(?:(?:an?\s+)?outline\s+(?:of|for)\s+(?:(?:an?|the|my|our|this)\s+)?)?"
-    rf"(?:{REVIEW_ARTICLE_NAMES})\b(?!\s+(?:(?:search|screening|evaluation)\s+)?(?:methods?|tools?|algorithms?|benchmarks?)\b)"
-    rf"|(?:写|撰写|起草|撰稿)\s*(?:一?(?:篇|份|版|个))?\s*(?:完整的?)?\s*{REVIEW_ARTICLE_ZH}"
-    rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
-    rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
-    rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
-    re.I,
-)
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
@@ -150,36 +135,11 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
     return checks
 
 
-def reporting_topics(task, section, domains, goal):
-    """Use a declared reporting intent and context, without inferring research design."""
-    if task in {"writing", "review", "revise"} and section == "supplement":
-        model_types = (
-            ("odmap", r"(?ai:\bspecies distribution model(?:s|ling|ing)?\b|\bODMAP\b)|物种分布模型"),
-            ("odd", r"(?ai:\b(?:agent|individual)[ -]based model(?:s|ling|ing)?\b)|主体模型|个体模型"),
-            ("trace", r"(?ai:\bmechanistic ecolog(?:ical|y) model(?:s|ling|ing)?\b)|生态机理模型|机理生态模型"),
-            ("prisma-supplement", r"(?ai:\bPRISMA\b|\b(?:systematic|scoping) review\b)|系统(?:性)?综述|范围综述"),
-            ("named-template", r"(?ai:\bstepFD\b)|社区(?:附录|补充材料|报告)模板"),
-        )
-        return tuple(topic for topic, cue in model_types if re.search(cue, goal))
-    if task not in {"writing", "review", "revise", "diagnose", "strengthening"} or section not in {None, "methods"}:
-        return ()
-    patterns = (
-        ("transparency", r"(?a:\bTOP\b(?![- ]?[kK]\b))|开放科学|透明度"),
-        ("dome", r"(?a:\bDOME\b)"),
-        ("aime", r"(?a:\bAIMe\b)"),
-    )
-    rules = [topic for topic, pattern in patterns if re.search(pattern, goal)]
-    if "bio-med" in domains:
-        if section == "methods" or re.search(r"(?ai:\b(?:RRID|PRO-MaP|material identifiers)\b)|资源标识|试剂报告", goal):
-            rules.append("resource-report")
-        if re.search(r"(?ai:\bsupervised (?:machine learning|learning)\b)|(?<!非)(?<!半)监督(?:式|机器)?学习", goal):
-            rules.append("dome")
-        if re.search(r"(?ai:\b(?:biomedical|clinical) (?:AI|artificial intelligence)\b)|生物医学\s*(?:AI|人工智能)", goal):
-            rules.append("aime")
-        if (re.search(r"(?ai:\b(?:microscopy|microscopic|bioimag(?:e|ing))\b)|显微|生物成像", goal)
-                and re.search(r"(?ai:\bdeep learning\b)|深度学习", goal)):
-            rules.append("bioimage-report")
-    return tuple(dict.fromkeys(rules))
+def reporting_topics(task, section, domains, goal, *, features=()):
+    """Call the reporting selector only for a planning or readback request."""
+    from reporting_applicability import topics
+
+    return topics(task, section, domains, goal, features=features)
 
 
 def venue_topics(contributions, venue_types, goal):
@@ -223,20 +183,34 @@ def writing_section(goal):
 
 
 def selected_section(text, *, allow_review_article):
-    from writing_intent import section_from
+    from research_intent import discussion_context
+    from writing_intent import review_article_requested, section_from
 
     section = section_from(text)
+    if section is None and discussion_context(text):
+        return "discussion"
     # The review venue archetype also covers perspectives and benchmarks.
-    if section is None and allow_review_article and REVIEW_ARTICLE_REQUEST.search(text):
+    if section is None and allow_review_article and review_article_requested(text):
         return "review-article"
     return section
 
 
-def writing_deliverable(goal):
-    """Expose planning-only requests to the single-section verifier."""
-    from writing_intent import goal_text, planning_output
+def scoped_writing_deliverable(text, goal, section):
+    from research_intent import consensus_question
+    from writing_intent import planning_output
 
-    return planning_output(goal_text(goal), goal=goal)
+    deliverable = planning_output(text, goal=goal)
+    if deliverable is None and section == "discussion" and consensus_question(goal):
+        return "approach"
+    return deliverable
+
+
+def writing_deliverable(goal, *, section=None):
+    """Expose the same planning-only decisions to the single-section verifier."""
+    from writing_intent import goal_text
+
+    text = goal_text(goal)
+    return scoped_writing_deliverable(text, goal, section or selected_section(text, allow_review_article=True))
 
 
 def writing_next(task, section, deliverable):
@@ -272,6 +246,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
 
     deliverable = None
+    sections = ()
     if task in {"writing", "review", "revise"}:
         import writing_intent
 
@@ -279,16 +254,24 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         if section is None:
             section = selected_section(text, allow_review_article=task != "review")
         if task in {"writing", "revise"}:
-            deliverable = writing_intent.planning_output(text, goal=goal)
+            deliverable = scoped_writing_deliverable(text, goal, section)
+            if section is None and writing_intent.frontmatter_requested(text):
+                sections = ("title", "abstract")
 
-    general = ("argument",) if deliverable and not section else TASKS[task]
-    core = editorial.principles(task, general, contributions, section)
+    import research_intent
+
+    research = research_intent.topics(task, goal, section=section)
+    early = research_intent.early_shaping(task, goal, research)
+    check_task = "contribution" if early else "narrative" if deliverable and not section else task
+    general = ("argument",) if deliverable and not section else TASKS["contribution" if early else task]
+    core = tuple(dict.fromkeys(key for unit in sections or (section,)
+                               for key in editorial.principles(task, general, contributions, unit)))
     paths = [base / "evaluation-methods.md"]
     if task in ("writing", "figures", "rebuttal", "review", "revise"):
         paths.append(base / "writing-and-review-standards.md")
     if "reader-model" in core:
         paths.append(base / "reader-model.md")
-    if task in CRAFT_TASKS and (not section or any(k.startswith("craft-") for k in core)):
+    if task in CRAFT_TASKS and (not (section or sections) or any(k.startswith("craft-") for k in core)):
         paths.append(base / "writing-craft.md")
     if task in VENUE_TASKS:
         paths.append(base / "venue-archetypes.md")
@@ -313,17 +296,35 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         result["venue_types"] = venue_types
     if section:
         result["section"] = section
+    if sections:
+        result["sections"] = list(sections)
     topics = (venue_topics(contributions, venue_types, goal) if task == "venue"
-              else reporting_topics(task, section, domains, goal))
-    check_task = "narrative" if deliverable and not section else task
-    checks = editorial_checks(base, check_task, contributions, section=section, features=features, compact=compact,
-                              reporting=topics)
+              else reporting_topics(task, section, domains, goal, features=features or ()))
+    research_checks = research
+    if "transfer" in research and "proof" in editorial.groups(check_task, contributions, section=section,
+                                                               features=features):
+        research_checks = tuple(key for key in research if key != "transfer")
+    checks = {}
+    for unit in sections or (section,):
+        checks.update(editorial_checks(
+            base, check_task, contributions, section=unit, features=features, compact=compact,
+            reporting=(*topics, *research_checks) if not sections else (),
+        ))
     if checks:
         result["editorial_checks"] = checks
+    if research:
+        result["research_next"] = research_intent.next_step(research)
     if task == "writing" or (task == "revise" and (section or deliverable)):
         if deliverable:
             result["deliverable"] = deliverable
-        result["next"] = writing_next(task, section, deliverable)
+        if deliverable == "approach" and section == "discussion" and "evidence-scope" in research:
+            result["next"] = ("Answer the evidence-scope question using the recorded results. Give bounded example "
+                              "wording if it helps clarify the distinction. Stop at advice.")
+        else:
+            result["next"] = writing_next(task, section, deliverable)
+        if sections:
+            result["next"] += (" Check each requested unit against its own requirements. For file verification, "
+                               "select one section and supply that section's text.")
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
         if section:
@@ -354,7 +355,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
             "Give the selected provider the claim, data and required checks. Keep machine paths out of figure code; "
             "resolve QA through the provider at runtime and report any required check that could not run."
         )
-    if task == "shaping":
+    if task == "shaping" and not early:
         result["scope"] = "stateless_shaping"
         result["shaping_steps"] = SHAPING_STEPS
     return result
