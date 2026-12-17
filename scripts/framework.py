@@ -5,6 +5,7 @@ import sys
 import workflow_state as core
 import edit_scope
 import first_draft
+import section_draft
 import rebuttal_audit
 import planning_tasks
 import planning_records
@@ -50,6 +51,16 @@ def workflow_next_steps(work, command, result, result_path=None):
 
 
 def plan_command(args):
+    draft_file = getattr(args, "draft_file", None)
+    if draft_file:
+        if getattr(args, "publication_task", None) or getattr(args, "review_role", None):
+            raise WorkflowError("--draft-file is for a local prose check, without publication or review flags")
+        writing_deliverable = getattr(planning_tasks, "writing_deliverable", None)
+        writing_section = getattr(planning_tasks, "writing_section", None)
+        section = args.section or (writing_section(args.goal) if writing_section else None)
+        if writing_deliverable and writing_deliverable(args.goal) in {"outline", "approach"}:
+            raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
+        return section_draft.verify(args.task, args.goal, section, draft_file)
     publication_task = publication.route(args.task, args.goal, getattr(args, "review_role", None),
                                          getattr(args, "publication_task", None))
     if publication_task in {"review-intake", "correction", "outreach"}:
@@ -71,7 +82,13 @@ def plan_command(args):
         result["venue_conventions"] = venue_conventions.packet_view(record)
         if args.task == "venue":
             result["venue_conventions_record"] = record
-    if args.task in writing_templates.load_config()["plan_tasks"]:
+    section = result.get("section")
+    exploratory = result.get("deliverable") in {"outline", "approach"}
+    if args.task in {"writing", "revise"} and section and not exploratory:
+        requirements = section_draft.requirements(args.goal, section)
+        if requirements is not None:
+            result["writing_requirements"] = requirements
+    if args.task in writing_templates.load_config()["plan_tasks"] and (section or not exploratory):
         templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
                                                 section=result.get("section"))
         if compact:

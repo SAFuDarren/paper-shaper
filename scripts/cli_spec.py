@@ -26,7 +26,7 @@ CORE_COMMANDS = {
 
 
 def add_evidence_scope(parser):
-    parser.add_argument("--section", choices=editorial.SECTIONS, help="focus writing or review on one unit")
+    parser.add_argument("--section", choices=editorial.SECTIONS, help="focus writing, revision or review on one unit")
     parser.add_argument("--contribution", choices=planning_tasks.CONTRIBUTIONS, action="append", default=[])
     parser.add_argument("--domain", action="append", default=[], metavar="DOMAIN",
                         help="repeatable evidence lens: " + ", ".join(planning_tasks.DOMAINS))
@@ -216,6 +216,8 @@ def parser():
     scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
     scoped.add_argument("--goal", required=True)
     add_evidence_scope(scoped)
+    scoped.add_argument("--draft-file", type=Path,
+                        help="check a single written/revised section in a UTF-8 .txt or plain .md file")
     scoped.add_argument("--review-role", choices=["author", "invited"],
                         help="explicit review role when a goal is ambiguous")
     scoped.add_argument("--publication-task", choices=publication.TASKS,
