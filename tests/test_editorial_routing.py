@@ -45,12 +45,37 @@ class EditorialRouting(unittest.TestCase):
         self.assertIn("--section", self.cli("plan-task", "--task", "venue", "--goal", "Test",
                                             "--section", "proof", code=2))
 
+    def test_review_articles_and_titles_have_dedicated_templates(self):
+        report = self.write("review-article", "theory", "--compact")
+        ids = [row["id"] for row in report["templates"]]
+        self.assertEqual(ids, ["craft-template-synthesis"])
+        self.assertIn("定向综述", report["editorial_checks"]["review-scope"])
+        self.assertIn("定向取样不能声称系统覆盖", report["editorial_checks"]["synthesis"])
+        self.assertEqual([row["id"] for row in self.write("title", "empirical")["templates"]],
+                         ["craft-template-title"])
+        inferred = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "Draft a review article",
+                                       "--venue-type", "review-perspective-benchmark", "--compact"))
+        self.assertEqual(inferred["section"], "review-article")
+        control = json.loads(self.cli("plan-task", "--task", "writing", "--goal", "Draft a benchmark report",
+                                      "--venue-type", "review-perspective-benchmark", "--compact"))
+        self.assertNotIn("review-scope", control["editorial_checks"])
+
+    def test_section_discussion_requires_previously_reported_evidence(self):
+        for task in ("writing", "review"):
+            plan = json.loads(self.cli("plan-task", "--task", task, "--goal", "Fix the discussion",
+                                       "--section", "discussion", "--compact"))
+            self.assertIn("讨论不首报新证据", plan["editorial_checks"]["discussion"])
+            self.assertIn("外部证据与假设分别标明", plan["editorial_checks"]["discussion"])
+        features = editorial.manuscript_features({"sections": [{"title": "Discussion"}]})
+        self.assertIn("discussion", editorial.groups("readback", (), features=features))
+        self.assertTrue(any("发现错误追查影响" in item for item in craft_checklists.for_stage("R08")["items"]))
+
     def test_contribution_and_phase_select_lenses(self):
         for kind, keys in editorial.KIND_CHECKS.items():
             checks = planning_tasks.editorial_checks(ROOT / "references", "diagnose", [kind], compact=True)
             self.assertTrue(set(keys) <= checks.keys())
             self.assertTrue(all(checks.values()))
-        self.assertEqual(editorial.groups("prepare", ()), ("focus", "adverse"))
+        self.assertEqual(editorial.groups("prepare", ()), ("focus", "prewrite", "adverse"))
         self.assertEqual(set(editorial.groups("readback", (), features=set())), {"appraise", "adverse"})
         self.assertIn("supplement", editorial.groups("readback", (), features={"supplement"}))
         self.assertNotIn("proof", editorial.groups("rebuttal", ["theory"]))

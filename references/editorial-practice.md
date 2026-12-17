@@ -26,6 +26,8 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **先写结果句再排顺序**：把每条结论、证据和关键条件写成一句，按推理依赖排列，删去重复的例证。
 2. **让上一个结果引出下一个问题**：每节交代本步要排除的解释、观察或证明、允许的推断和剩余疑问。
 3. **只串读标题、结果句和图题或主定理**：发现跳步就补承重前提或改顺序，固定节名时改用段首句。
+4. **结果首段服务跳读者**：先交代整体设计、区分竞争解释的步骤与读图所需方法，细节按目标稿型归位。
+5. **合并跳回的主题**：归并重复背景，段落开头承接上段已知信息，平行结果用同一比较维度和句式。
 <!-- /principle -->
 
 <!-- principle: edit-prose -->
@@ -45,7 +47,8 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **分开记录复用证据**：区分材料可取、能运行、可复算主结果、独立验证和换输入可用，缺哪个就限定相应措辞。
 2. **从主图或定理倒查**：追到版本、输入、关键处理、参数、评价切分和容差，或完整定义、前提与证明依赖。
 3. **消除方法捷径**：引用原始方法，同时写明本次具体做法、偏离和复算入口，避免只说沿用前文。
-4. **实测新输入**：工具论文提供最小输入、预期输出和容差。另换一组输入试用，记录需要作者介入的步骤和失败条件。
+4. **按稿型安排方法详略**：发现稿把理解结果必需的条件放正文。方法稿在正文交代机制、验证和适用边界，步骤留方法节。
+5. **实测新输入**：工具论文提供最小输入、预期输出和容差。另换一组输入试用，记录需要作者介入的步骤和失败条件。
 <!-- /principle -->
 
 <!-- principle: edit-supplement -->
@@ -105,6 +108,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- principle: edit-credit -->
 1. **按句核原始出处**：综述用于背景，具体发现回到原始论文的相应条件和位置，查更正及相反结果。将借用的结论与本稿推论分开。
 2. **给出最近工作的最强版本**：对齐假设后若已有更一般结果涵盖本命题，改写成推论、应用或新证明，明确实际增量。
+3. **检查引文取样**：搜索近期与早期的竞争结果，核对支持与反例的代表性，说明范围、遗漏风险和引用依据。
 <!-- /principle -->
 
 <!-- principle: edit-synthesis -->
@@ -114,7 +118,44 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 <!-- principle: edit-responsibility -->
 1. **交付前核对责任**：按实际贡献核对署名、工具披露、利益冲突和材料使用许可，把缺少授权的事项留给作者，不代作声明。
-2. **发现错误追查影响**：区分可修正笔误和会改变推断的错误，列明受影响的结果、图表和已传播版本，交由责任人决定对外更正。
+<!-- /principle -->
+
+<!-- principle: edit-correction-impact -->
+1. **发现错误追查影响**：区分可修正笔误和会改变推断的错误，列明受影响的结果、图表和已传播版本，交由责任人决定对外更正。
+<!-- /principle -->
+
+<!-- principle: edit-title -->
+1. **标题与证据同范围**：先确定主要对象和可守结论，加入领域读者实际检索的术语，避免含糊缩写和夸大词。
+2. **比较试写版本**：逐个核对其承诺、对象、适用条件及对照，给出满足已核限制的最简版本并说明取舍。
+<!-- /principle -->
+
+<!-- principle: edit-prewrite -->
+1. **先试写题名与短摘要**：列两种证据可支持的写法，逐句圈出尚无材料的承诺，再决定补证还是缩小主张。
+2. **列出证据中的矛盾**：按主张登记不一致结果、所在材料、为何无法同时成立和将改变哪句结论，待核点单列。
+3. **定稿前重走证据链**：调整结果顺序后再核题名、摘要、读者问题和原始条件，避免沿用旧方案的主张。
+<!-- /principle -->
+
+<!-- principle: edit-discussion -->
+1. **讨论不首报新证据**：把首次提出的本研究数据、检验或计算结果移回结果并补证。旧结果的复述、外部证据与假设分别标明。
+2. **从推断过渡到限制**：回应研究问题，比较最强替代解释，给出会改变解释的边界或反例，再交代适用意义。
+<!-- /principle -->
+
+<!-- principle: edit-review-scope -->
+1. **先定综述类型和选文边界**：定目标读者、问题、时间范围、来源和纳入排除理由。记录遗漏与争议材料。
+2. **按设计选报告标准**：系统综述按适用的 PRISMA 版本与扩展检查检索、筛选和偏倚。定向综述交代代表性与缺口。
+3. **安排协作者与图表**：标明检索、核证、综合、核图授权和终审负责人及时间。使用证据表、分类图或分歧图服务读者问题。
+4. **让综合观点可复查**：从主题归纳回查证据表与原文位置，保留相反发现、权衡和未决问题。
+<!-- /principle -->
+
+<!-- principle: edit-reader-repair -->
+1. **复述不出主张**：回到题名、摘要和结果首句，收回旁支或缩小承诺，重做一句话复述。
+2. **读者背景接不上**：补最必要的定义、已知前提或例子，复测首次读到术语时是否知道指什么。
+3. **读者看不出意义**：在引言明确决策和代价，给同条件对照，复测是否理解什么判断变了。
+4. **读者在一处失去线索**：查上一段的承诺及本段所需前提，调序或补桥，重新只读段首句。
+5. **摘要无法独立使用**：逐句对应问题、范围、主结果和位置，补此前省略但会改变结论的条件。
+6. **读者质疑结论**：复核最强反证与关键控制，说明缺证影响范围，改主张后重新核全文。
+7. **读者仍有关键疑问**：将替代解释、失败区间和未证外推反映在讨论，回查正文是否已提供证据。
+8. **读者在限时内没抓住重点**：删重复解释，把首图、题名及关键句改成可顺读的线索，再按相同限时试读。
 <!-- /principle -->
 
 ## Worked transformations
@@ -128,6 +169,9 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 - **Selection.** The split used to choose among 30 thresholds is part of development. Report its maximum as exploratory. Estimate performance on untouched units or by enclosing selection in an outer evaluation loop.
 
 ## Sources by decision
+
+- Review scope: [PRISMA 2020](https://www.prisma-statement.org/prisma-2020). Choose extensions for the design and check the target venue.
+
 
 - Choosing a check and interpreting evidence: [Alon](https://doi.org/10.1016/j.molcel.2009.09.013), [Platt](https://doi.org/10.1126/science.146.3642.347), [Cawley and Talbot](https://www.jmlr.org/papers/v11/cawley10a.html), [Feynman](https://calteches.library.caltech.edu/3043/1/CargoCult.pdf).
 - Proof scope and transfer: [Lakatos, chapter excerpt](https://assets.cambridge.org/97805212/90388/excerpt/9780521290388_excerpt.pdf), [Tao on downstream use](https://terrytao.wordpress.com/career-advice/think-ahead/), [Mermin's two examples](https://doi.org/10.1103/PhysRevLett.65.3373).

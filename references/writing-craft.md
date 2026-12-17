@@ -238,6 +238,16 @@
 - Check: `check:template.section_purpose`（启发式，仅提示）, `check:l2.early_skim_placement`；五点是否齐全由人工核对。
 <!-- /principle -->
 
+<!-- principle: craft-template-title -->
+**题名草拟（Title）**。
+- Template: 确定对象和带范围的结果 → 找实际使用的关键词 → 给出简短的候选题名 → 逐项核正文主张和投稿限制。
+<!-- /principle -->
+
+<!-- principle: craft-template-synthesis -->
+**综述组织（Review article）**。
+- Template: 研究问题与选文边界 → 可查的证据对照 → 主要一致与分歧 → 按假设归纳原因 → 未决范围与下一步。
+<!-- /principle -->
+
 <!-- principle: craft-template-contributions -->
 **贡献是可证伪陈述（Refutable contributions）**：每条贡献都能被核对，也知道去哪里核对。
 - Template: 每条贡献是一句可证伪的陈述（“证明在某条件下某结论成立”），不写“我们研究了某问题”；每条以 `\ref` 指向确立它的节、定理或实验。

@@ -9,23 +9,25 @@ class Section(NamedTuple):
 
 
 SECTIONS = {
+    "title": Section(("frontmatter",), ("title",), ("title",)),
+    "review-article": Section(("frontmatter", "argument"), ("synthesis",), ("synthesis", "review-scope", "credit")),
     "abstract": Section(("frontmatter",), ("abstract",), ("abstract",)),
     "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
     "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
     "methods": Section(("exposition", "notation"), ("paragraph", "notation"), ("reuse",)),
     "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
     "results": Section(("results", "craft-carrier", "craft-l3-argument"), ("paragraph",), ("story",)),
-    "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("adverse",)),
+    "discussion": Section(("argument", "craft-l3-tone"), ("paragraph",), ("discussion", "adverse")),
     "supplement": Section(("notation",), ("notation",), ("supplement",)),
 }
 MEASURED = {"empirical", "benchmark", "causal", "tool"}
 TASK_CHECKS = {
-    "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story",),
+    "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
     "shaping": ("focus", "story"), "results": ("story", "supplement"),
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
     "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
-    "diagnose": ("adverse",), "revise": ("story", "prose"),
-    "prepare": ("focus", "adverse"), "first-draft": ("story", "prose", "credit"),
+    "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
+    "prepare": ("focus", "prewrite", "adverse"), "first-draft": ("story", "prose", "credit"),
     "readback": ("appraise", "adverse"),
 }
 KIND_CHECKS = {
@@ -37,7 +39,7 @@ KIND_CHECKS = {
 UNIT_NAMES = {
     "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
-    "讨论": "discussion", "appendix": "supplement", "附录": "supplement",
+    "标题": "title", "题目": "title", "综述": "review-article", "讨论": "discussion", "appendix": "supplement", "附录": "supplement",
 }
 
 
@@ -82,6 +84,8 @@ def groups(task, kinds, *, section=None, features=None):
         for feature in ("supplement", "display"):
             if features is None or feature in features:
                 names.append(feature)
+    if not section and task in {"review", "readback"} and features and "discussion" in features:
+        names.append("discussion")
     if task in {"writing", "review", "diagnose", "strengthening", "first-draft", "results"} and (
             not section or section in {"methods", "results", "discussion"}):
         if MEASURED.intersection(kinds):
@@ -93,6 +97,9 @@ def groups(task, kinds, *, section=None, features=None):
 
 def manuscript_features(ladder):
     features = set()
+    if any(unit_section({"title": row.get("title")}) == "discussion"
+           for row in ladder.get("sections", []) if not row.get("in_appendix")):
+        features.add("discussion")
     if ladder.get("displays"):
         features.add("display")
     if any(row.get("in_appendix") for key in ("sections", "displays", "theorems") for row in ladder.get(key, [])):

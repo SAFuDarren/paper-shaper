@@ -46,6 +46,10 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
                "premier-conference", "soundness-first", "review-perspective-benchmark")
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
+REVIEW_ARTICLE_REQUEST = re.compile(
+    r"\b(?:write|draft|compose)\b[^.?!\n]{0,80}\breview (?:article|paper|manuscript)\b"
+    r"|(?:写|撰写|起草|撰稿)[^。？！\n]{0,35}综述", re.I
+)
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
@@ -169,6 +173,12 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     venue_types = selected_values(venue_types, VENUE_TYPES, "--venue-type")
     if venue_types and task not in VENUE_CONTEXT_TASKS:
         raise ValueError("--venue-type is available for: " + ", ".join(VENUE_CONTEXT_TASKS))
+
+    # The archetype also covers perspective and benchmark papers. Require a review-writing
+    # request as well, and let an explicitly selected section always take precedence.
+    if section is None and task == "writing" and "review-perspective-benchmark" in venue_types:
+        if REVIEW_ARTICLE_REQUEST.search(goal):
+            section = "review-article"
 
     core = editorial.principles(task, TASKS[task], contributions, section)
     paths = [base / "evaluation-methods.md"]
