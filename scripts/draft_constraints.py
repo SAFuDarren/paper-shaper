@@ -1,9 +1,10 @@
-"""Conservative extraction of explicit abstract requirements for the first-draft preview."""
+"""Conservative extraction and verification of explicit writing requirements."""
 
 import re
 import unicodedata
 
 import edit_scope
+import editorial
 import latex_text
 import workflow_state as core
 from research_map import require
@@ -48,9 +49,11 @@ LIMIT = tuple((kind, re.compile(pattern, re.I)) for kind, pattern in (
     ("max", rf"\blimit\s+(?:the\s+)?abstract\s+to\s+{AMOUNT}"),
     ("min", rf"(?:\b(?:{MIN_PREFIX})\b|{ZH_MIN})\s*[:：]?\s*{AMOUNT}"),
     ("min", rf"{AMOUNT}\s*(?:以上|为下限)"),
+    ("max", rf"(?P<number>{NUMBER})\s*[-‑]\s*(?P<unit>word|character)\s+limit\b"),
+    ("exact", rf"(?:\bexactly\b|恰好|刚好|正好|恰为)\s*{AMOUNT}"),
 ))
 # Some bounded forms are intentionally left for explicit interpretation.
-BOUND_CUE = re.compile(rf"{AMOUNT}|"
+BOUND_CUE = re.compile(rf"{AMOUNT}|(?:{NUMBER})\s*[-‑]\s*(?:word|character)\b|"
                        rf"(?:{NUMBER})\s*(?:tokens?|bytes?|glyphs?|syllables?|lines?|pages?|letters?)\b|"
                        rf"(?:{NUMBER})\s*(?:个\s*)?(?:英语|英文|中文)?\s*(?:词元|字节|字母|音节|行|页)|"
                        rf"\blength limit\b|字数(?:限制|上限|下限)|(?:{ZH_MAX}|{ZH_MIN})\s*(?:{NUMBER})\s*$", re.I)
@@ -59,11 +62,11 @@ UNCERTAIN = re.compile(r"\b(?:unless|except(?:ion)?|between|under|over|(?<!no )f
                        r"|(?<=\d)\s*-\s*(?=\d)", re.I)
 NON_REQUIREMENT = re.compile(r"\b(?:need not|needn't|(?:do|does) not need to|not required to|not necessary to)\b|"
                              r"不必|无需|不要求", re.I)
-REQUIRE = re.compile(r"(?:\b(?:must include|must contain|include|contain|retain|keep|require)\b"
-                     r"|不得删除|须(?:含有|包含|保留)|必须(?:含有|包含|保留)|包含|保留|含有)\s*(?:the (?:phrase|word)\s*)?$", re.I)
-FORBID = re.compile(r"(?:\b(?:never use|must not (?:use|include|contain|write)|"
-                    r"do not (?:use|include|contain|write)|avoid|omit|exclude|without|forbid)\b"
-                    r"|(?:不得|不能|不要|不)(?:出现|包含|使用|含有|写入|写)|禁止(?:使用|出现)?|禁用)"
+REQUIRE = re.compile(r"(?:\b(?:must include|must contain|must use|include|contain|retain|keep|require)\b"
+                     r"|不得删除|须(?:含有|包含|包括|保留)|必须(?:含有|包含|包括|保留|用)|包含|包括|保留|含有)\s*(?:the (?:phrase|word)\s*)?$", re.I)
+FORBID = re.compile(r"(?:\b(?:never use|must not (?:use|include|contain|write|mention|say)|"
+                    r"do not (?:use|include|contain|write|mention|say)|avoid|omit|exclude|without|forbid)\b"
+                    r"|(?:不得|不能|不要|不|别)(?:出现|包含|包括|使用|含有|写入|写|提及|提到|说|用)|禁止(?:使用|出现)?|禁用)"
                     r"\s*(?:the (?:phrase|word)\s*)?$", re.I)
 LITERAL_CUE = re.compile(r"\b(?:must (?:include|contain|not use|not include)|retain|omit|avoid|forbid)"
                          r"\s+(?:the\s+)?(?:literal|phrase|word|term)\b|"
@@ -114,34 +117,45 @@ def merge(limits, additions):
 
 
 def literal_checks(clause):
-    limits = {}
+    limits, safe_or = {}, []
     end, previous = 0, None
     for match in re.finditer(QUOTED, clause):
         prefix = clause[end:match.start()]
-        # Keep a list's directive for a following quoted item when a bare conjunction separates the items.
         if FORBID.search(prefix):
             previous = "forbid"
         elif REQUIRE.search(prefix):
             previous = "require"
-        elif not re.fullmatch(r"\s*(?:and|及|和|、|，|,)\s*", prefix, re.I):
+        elif previous == "forbid" and re.fullmatch(r"\s*(?:or|nor|或(?:者)?)\s*", prefix, re.I):
+            # Neither quoted alternative may appear. This does not apply to positive alternatives.
+            safe_or.append((end, match.start()))
+        elif not re.fullmatch(r"\s*(?:,|，|、)?\s*(?:and|及|和|、|，|,)?\s*", prefix, re.I):
             previous = None
         if previous:
             limits.setdefault(previous, []).append(match.group()[1:-1])
         end = match.end()
-    return limits
+    for lo, hi in reversed(safe_or):
+        clause = clause[:lo] + " " + clause[hi:]
+    return limits, pattern_text(clause)
 
 
-def request_clauses(goal):
+def request_clauses(goal, *, one_section=False):
     # A coordinated noun phrase can share one bound. Only split when the grammar
     # or the presence of a preceding bound makes an independent switch plausible.
     masked = re.sub(QUOTED, lambda m: " " * len(m.group()), goal)
+    punctuation = SECTION_PUNCT if one_section else CLAUSES
+    scope_switch = SECTION_SWITCH if one_section else SCOPE_BOUNDARY
+    quotes = list(re.finditer(QUOTED, goal)) if one_section else []
+    joins = [(a.end(), b.start()) for a, b in zip(quotes, quotes[1:])
+             if re.fullmatch(r"\s*[,，]\s*(?:and\s*)?", goal[a.end():b.start()], re.I)]
     start = 0
-    for begin, end in [*((m.start(), m.end()) for m in CLAUSES.finditer(masked)), (len(goal), len(goal))]:
+    boundaries = [(m.start(), m.end()) for m in punctuation.finditer(masked)
+                  if not any(lo <= m.start() < hi for lo, hi in joins)]
+    for begin, end in [*boundaries, (len(goal), len(goal))]:
         fragment = masked[start:begin]
-        mixed = ABSTRACT.search(fragment) and OTHER.search(fragment)
+        mixed = one_section or (ABSTRACT.search(fragment) and OTHER.search(fragment))
         offset = 0
         if mixed:
-            for boundary in SCOPE_BOUNDARY.finditer(fragment):
+            for boundary in scope_switch.finditer(fragment):
                 preceding = fragment[offset:boundary.start()]
                 following = fragment[boundary.end():]
                 connector = boundary.group().strip()
@@ -157,6 +171,38 @@ def request_clauses(goal):
         start = end
 
 
+def clause_limits(clause, text, blocked, *, separate_han=False):
+    limits, unverified = {}, False
+    checked_spans = []
+    waived = NON_REQUIREMENT.search(text)
+    literals, literal_text = ({}, "") if waived else literal_checks(clause)
+    candidates = list(BOUND_CUE.finditer(text))
+    if not (blocked or UNCERTAIN.search(literal_text or text)):
+        for level, expression in LIMIT:
+            for match in expression.finditer(text):
+                value = number(match["number"])
+                if value <= 0:
+                    continue
+                unit = match["unit"].strip()
+                if re.fullmatch(WORD_UNIT, unit, re.I):
+                    measure = "words"
+                elif separate_han and unit.endswith("汉字"):
+                    measure = "han_chars"
+                else:
+                    measure = "chars"
+                levels = ("min", "max") if level == "exact" else (level,)
+                merge(limits, {bound + "_" + measure: value for bound in levels})
+                checked_spans.append(match.span())
+    if any(not any(start <= cue.start() and cue.end() <= end for start, end in checked_spans)
+           for cue in candidates):
+        unverified = True
+    if literals and not (blocked or UNCERTAIN.search(literal_text)):
+        merge(limits, literals)
+    elif literals or (not waived and LITERAL_CUE.search(text)):
+        unverified = True
+    return limits, unverified
+
+
 def extract(goal):
     limits, unverified = {}, []
     if not goal:
@@ -165,43 +211,96 @@ def extract(goal):
     for clause in request_clauses(goal):
         if not clause:
             continue
-        pattern_text = unicodedata.normalize("NFKC", re.sub(QUOTED, " ", clause))
-        abstract, other = ABSTRACT.search(pattern_text), OTHER.search(pattern_text)
+        text = pattern_text(clause)
+        abstract, other = ABSTRACT.search(text), OTHER.search(text)
         if abstract:
             scoped = "abstract"
         elif other:
             scoped = "other"
         if scoped != "abstract":
             continue
-        checked_spans = []
         cautious = bool(abstract or re.match(
             r"^(?:it\b|(?:must|include|contain|retain|keep|require|do\s+not|never|avoid|omit|exclude|"
-            rf"without|forbid|at most|no more than|at least)\b|{ZH_MAX}|{ZH_MIN}|其|须|不得|不能|"
-            r"必须|包含|保留|含有|不要|禁用|禁止)", pattern_text, re.I))
+            rf"without|forbid|at most|no more than|at least)\b|{ZH_MAX}|{ZH_MIN}|其|须|不得|不能|别|"
+            r"必须|包含|保留|含有|不要|禁用|禁止)", text, re.I))
         if not cautious:
             continue
-        candidates = list(BOUND_CUE.finditer(pattern_text))
-        if candidates:
-            if not other and not UNCERTAIN.search(pattern_text):
-                for level, expression in LIMIT:
-                    for match in expression.finditer(pattern_text):
-                        value = number(match["number"])
-                        if value <= 0:
-                            continue
-                        unit = match["unit"].strip()
-                        key = level + ("_words" if re.fullmatch(WORD_UNIT, unit, re.I) else "_chars")
-                        merge(limits, {key: value})
-                        checked_spans.append(match.span())
-            if any(not any(start <= cue.start() and cue.end() <= end for start, end in checked_spans)
-                   for cue in candidates):
-                unverified.append(clause)
-        waived = NON_REQUIREMENT.search(pattern_text)
-        literals = {} if waived else literal_checks(clause)
-        if literals and not other and not UNCERTAIN.search(pattern_text):
-            merge(limits, literals)
-        elif (literals or (not waived and LITERAL_CUE.search(pattern_text))) and clause not in unverified:
+        values, unresolved = clause_limits(clause, text, bool(other))
+        merge(limits, values)
+        if unresolved:
             unverified.append(clause)
     return limits, list(dict.fromkeys(unverified))
+
+
+SECTION_KEYS = {
+    **{key: key for key in editorial.SECTIONS},
+    **{name.replace("-", " "): key for name, key in editorial.UNIT_NAMES.items()},
+    **{key.replace("-", " "): key for key in editorial.SECTIONS},
+    **{name: "other" for name in (*EN_OTHER.split("|"), *ZH_OTHER.split("|"))
+       if name not in {"title", "introduction", "discussion", "标题", "引言", "讨论"}},
+}
+ENGLISH_NAMES = sorted((name for name in SECTION_KEYS if name.isascii()), key=len, reverse=True)
+CHINESE_NAMES = sorted((name for name in SECTION_KEYS if not name.isascii()), key=len, reverse=True)
+WRITING_SECTION = r"(?:\b(?:" + "|".join(map(re.escape, ENGLISH_NAMES)) + r")\b|" + "|".join(CHINESE_NAMES) + ")"
+SECTION_MENTION = re.compile(WRITING_SECTION, re.I)
+SECTION_SWITCH = re.compile(
+    rf"""(?:\s+(?:and|then|while)\s+|然后|并(?:且)?|同时|以及)\s*(?=
+         (?:{EN_SCOPE_START}|{ZH_SCOPE_START})?{WRITING_SECTION})""", re.I | re.X
+)
+SECTION_PUNCT = re.compile(r"[。；！？：，,;!?:\n]|\.(?=\s|$)")
+STRUCTURE_SERIES = re.compile(
+    r"(?:按(?:照)?|采用|依(?:照)?|以|following|in the order of)\s*"
+    r"(?:[\u4e00-\u9fffA-Za-z ]{1,18}\s*[-–—→/／]\s*)+[\u4e00-\u9fffA-Za-z ]{1,18}?"
+    r"(?=\s*(?:[一二三四五六七八九十\d]+(?:个)?(?:句|部分)|(?:来)?(?:撰?写|组织)|[，,。；;]|$))", re.I)
+BODY_ONLY = re.compile(r"只(?:交付?|给|返回|输出)(?:文章)?正文|只要正文|仅(?:交付?|给|返回|输出)?正文"
+                       r"|\b(?:only|just)\s+(?:the\s+)?(?:body|prose|text)\b"
+                       r"|\b(?:body|prose|text)\s+only\b", re.I)
+WHITESPACE_REQUIRED = re.compile(r"包含空格|含空格|计(?:入|算)空格|\binclud(?:e|es|ing)\s+(?:all\s+)?(?:white)?spaces?\b",
+                                 re.I)
+PHRASE_WRITING = re.compile(r"\b(?:write|draft|rewrite|revise|trim|shorten|extend|limit|keep|prepare|compose)\b"
+                            r"|(?:写|撰写|改写|压缩|缩短|修订|限制|完成)", re.I)
+
+SCOPE_PREPOSITION = re.compile(r"(?:\b(?:in|for|inside|within|throughout)\s+(?:(?:the|a|an)\s+)?"
+                               r"|在|于|针对)\s*$", re.I)
+
+
+def pattern_text(clause):
+    text = unicodedata.normalize("NFKC", re.sub(QUOTED, " ", clause))
+    return BODY_ONLY.sub(" ", STRUCTURE_SERIES.sub(" ", text))
+
+
+def focused(goal, section):
+    """Resolve requirements for an already selected section without applying unrelated section limits."""
+    limits, unverified = {}, []
+    scoped = {section}
+    for clause in request_clauses(goal, one_section=True):
+        if not clause:
+            continue
+        text = pattern_text(clause)
+        matches = list(SECTION_MENTION.finditer(text))
+        # Treat section labels as instructions, not incidental prose such as "report the methods".
+        explicit = {SECTION_KEYS[m[0].casefold()] for m in matches} if matches and (
+            not text[:matches[0].start()].strip() or PHRASE_WRITING.search(text[:matches[0].start()]) or
+            any(SCOPE_PREPOSITION.search(text[:match.start()]) for match in matches) or
+            BOUND_CUE.search(text) or JOINT_SCOPE.search(text)
+        ) else set()
+        if explicit:
+            scoped = explicit
+        if section not in scoped:
+            continue
+        blocked = len(scoped) > 1 or bool(WHITESPACE_REQUIRED.search(text))
+        added, unknown = clause_limits(clause, text, blocked, separate_han=True)
+        merge(limits, added)
+        if unknown:
+            unverified.append(clause)
+    return {"checks": limits, "unverified": list(dict.fromkeys(unverified)), "conflicts": conflicts_in(limits)}
+
+
+def conflicts_in(limits):
+    conflicts = [unit for unit in ("words", "chars", "han_chars") if limits.get("min_" + unit, 0) >
+                 limits.get("max_" + unit, float("inf"))]
+    conflicts.extend(sorted(set(limits.get("require", ())) & set(limits.get("forbid", ()))))
+    return conflicts
 
 
 def resolve(spec):
@@ -220,21 +319,24 @@ def resolve(spec):
         merge(limits, checks)
     merge(limits, explicit)
     merge(limits, inferred)
-    conflicts = [unit for unit in ("words", "chars") if limits.get("min_" + unit, 0) >
-                 limits.get("max_" + unit, float("inf"))]
-    conflicts.extend(sorted(set(limits.get("require", ())) & set(limits.get("forbid", ()))))
+    conflicts = conflicts_in(limits)
     if limits or unverified:
         return {"checks": limits, "inferred": inferred, "unverified": [text for text in unverified if text not in resolutions],
                 "resolutions": resolutions, "conflicts": conflicts}
     return None
 
 
-def check(limits, text):
+def check(limits, text, *, nonspace=False):
     failures = edit_scope.literals(text, limits.get("require", []), limits.get("forbid", []))
-    counts = {"words": len(text.split()), "chars": len(text)}
-    if latex_text.CJK_RE.search(text) and any(name in limits for name in ("max_words", "min_words")):
-        failures.append({"unverified": "CJK word segmentation is unavailable. Confirm the unit or use character counts."})
+    han = len(latex_text.CJK_RE.findall(text))
+    counts = {"words": len(text.split()), "chars": sum(not ch.isspace() for ch in text) if nonspace else len(text)}
+    if nonspace:
+        counts["han_chars"] = han
     for unit, count in counts.items():
+        if unit == "words" and han and any(name in limits for name in ("max_words", "min_words")):
+            failures.append({"unverified": "CJK word segmentation is unavailable. Confirm the unit or use character counts."})
+            if nonspace:
+                continue
         for name, fails in (("max_" + unit, count > limits.get("max_" + unit, float("inf"))),
                             ("min_" + unit, count < limits.get("min_" + unit, 0))):
             if fails:
