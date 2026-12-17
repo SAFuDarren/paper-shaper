@@ -55,13 +55,17 @@ REVIEW_ARTICLE_REQUEST = re.compile(
     rf"\b(?:write|draft|compose|prepare|outline|structure|plan)\s+(?:(?:an?|the|my|our|this)\s+)?(?:full\s+|complete\s+)?"
     rf"(?:(?:an?\s+)?outline\s+(?:of|for)\s+(?:(?:an?|the|my|our|this)\s+)?)?"
     rf"(?:{REVIEW_ARTICLE_NAMES})\b(?!\s+(?:(?:search|screening|evaluation)\s+)?(?:methods?|tools?|algorithms?|benchmarks?)\b)"
-    rf"|(?:写|撰写|起草|撰稿)\s*(?:一(?:篇|份|版))?\s*(?:完整的?)?\s*{REVIEW_ARTICLE_ZH}"
+    rf"|(?:写|撰写|起草|撰稿)\s*(?:一?(?:篇|份|版|个))?\s*(?:完整的?)?\s*{REVIEW_ARTICLE_ZH}"
     rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
     rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
     rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
     re.I,
 )
-REVIEW_OUTLINE_REQUEST = re.compile(r"大纲|提纲|纲要|框架|\b(?:outline|structure|plan)\b", re.I)
+REVIEW_OUTLINE_REQUEST = re.compile(
+    r"大纲|提纲|纲要|(?:定|列|拟|搭)(?:个|一个)?框架|"
+    r"\b(?:outline|structure|plan)\s+(?:(?:for|of)\s+)?(?:an?|the|my|our|this)\s+",
+    re.I,
+)
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "

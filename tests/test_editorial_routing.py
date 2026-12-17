@@ -71,8 +71,8 @@ class EditorialRouting(unittest.TestCase):
         self.assertNotIn("review-scope", no["editorial_checks"])
 
     def test_review_outline_does_not_replace_explicit_scope_or_start_manuscript(self):
-        for goal in ("给系统综述定个大纲", "Outline a systematic review article",
-                     "Draft an outline for our review article"):
+        for goal in ("给系统综述定个大纲", "想写个综述，帮忙定个大纲吧。", "想写篇综述，列一份提纲",
+                     "Outline a systematic review article", "Draft an outline for our review article"):
             plan = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
             self.assertEqual((plan["section"], plan["deliverable"]), ("review-article", "outline"))
             self.assertIn("Expand to manuscript prose only when requested", plan["next"])
@@ -80,6 +80,9 @@ class EditorialRouting(unittest.TestCase):
                      "Write a systematic review search tool"):
             control = json.loads(self.cli("plan-task", "--task", "writing", "--goal", goal, "--compact"))
             self.assertNotIn("section", control)
+        full = json.loads(self.cli("plan-task", "--task", "writing", "--goal",
+                                   "Write a review article on project planning and evaluation", "--compact"))
+        self.assertNotIn("deliverable", full)
         scoped = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
                                      "--goal", "给系统综述定个大纲", "--compact"))
         self.assertEqual(scoped["section"], "supplement")
