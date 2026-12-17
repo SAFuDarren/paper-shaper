@@ -24,7 +24,7 @@ OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
 MEASURED = OBSERVATIONAL_OR_EXPERIMENTAL | {"tool"}
 TASK_CHECKS = {
     "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
-    "shaping": ("focus", "story"), "results": ("story", "supplement"),
+    "shaping": ("focus", "story"), "results": ("story",),
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
     "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
     "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
@@ -40,7 +40,9 @@ KIND_CHECKS = {
 UNIT_NAMES = {
     "introduction": "intro", "引言": "intro", "摘要": "abstract", "相关工作": "related-work",
     "method": "methods", "方法": "methods", "证明": "proof", "结果": "results",
-    "标题": "title", "题目": "title", "综述": "review-article", "讨论": "discussion", "appendix": "supplement", "附录": "supplement",
+    "标题": "title", "题目": "title", "综述": "review-article", "讨论": "discussion",
+    "appendix": "supplement", "附录": "supplement", "补充材料": "supplement",
+    "supplementary-information": "supplement", "supporting-information": "supplement",
 }
 
 
@@ -110,6 +112,8 @@ def manuscript_features(ladder):
         features.add("discussion")
     if ladder.get("displays"):
         features.add("display")
+    if any(unit_section({"title": row.get("title")}) == "supplement" for row in ladder.get("sections", [])):
+        features.add("supplement")
     if any(row.get("in_appendix") for key in ("sections", "displays", "theorems") for row in ladder.get(key, [])):
         features.add("supplement")
     return features

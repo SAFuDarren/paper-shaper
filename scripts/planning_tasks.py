@@ -141,6 +141,13 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
 
 def reporting_topics(task, section, domains, goal):
     """Use a declared reporting intent and context, without inferring research design."""
+    if task in {"writing", "review"} and section == "supplement":
+        model_types = (
+            ("odmap", r"(?ai:\bspecies distribution model(?:s|ling|ing)?\b|\bODMAP\b)|物种分布模型"),
+            ("odd", r"(?ai:\b(?:agent|individual)[ -]based model(?:s|ling|ing)?\b)|主体模型|个体模型"),
+            ("trace", r"(?ai:\bmechanistic ecolog(?:ical|y) model(?:s|ling|ing)?\b)|生态机理模型|机理生态模型"),
+        )
+        return tuple(topic for topic, cue in model_types if re.search(cue, goal))
     if task not in {"writing", "review", "diagnose", "strengthening"} or section not in {None, "methods"}:
         return ()
     patterns = (

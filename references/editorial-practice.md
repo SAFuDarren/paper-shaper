@@ -26,7 +26,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **先写结果句再排顺序**：把每条结论、证据和关键条件写成一句，按推理依赖排列，删去重复的例证。
 2. **让上一个结果引出下一个问题**：每节交代本步要排除的解释、观察或证明、允许的推断和剩余疑问。
 3. **只串读标题、结果句和图题或主定理**：发现跳步就补承重前提或改顺序，固定节名时改用段首句。
-4. **结果首段服务跳读者**：先交代整体设计、区分竞争解释的步骤与读图所需方法，细节按目标稿型归位。
+4. **结果首段服务跳读者**：交代整体设计和读图所需方法，关键对照与推断条件留在正文，细节按稿型归位。
 5. **合并跳回的主题**：归并重复背景，段落开头承接上段已知信息，平行结果用同一比较维度和句式。
 <!-- /principle -->
 
@@ -38,9 +38,12 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- /principle -->
 
 <!-- principle: edit-display -->
-1. **让图可独立核查**：图题给最窄可验证信息，图注解释对象、单位、独立样本、误差和面板，推断放在适合目标刊物的位置。
-2. **服从已核图注惯例**：要求描述性图注时，把解释移到结果段，保留必要参数，即使超过默认句数。
-3. **按最终版面验图**：对照原始数据核裁剪、变换和比例，标明处理步骤和异常样例，缩到最终栏宽后再检查标注与图例。
+1. **可追溯原始图像**：对图像面板保存未处理原图与定位，记录裁剪、拼接、变换和处理顺序，标清比例和边界。
+2. **让图可独立核查**：图题给最窄可验证信息，图注解释对象、单位、独立样本、误差和面板，推断放在适合目标刊物的位置。
+3. **服从已核图注惯例**：要求描述性图注时，把解释移到结果段，保留必要参数，即使超过默认句数。
+4. **按最终版面验图**：在目标栏宽核字号、比例、编号与图例，检验灰度和色觉差异下的可辨认性。
+5. **排查影响判断的处理**：图像查饱和、剪切、选择性增强和重复区域，确认对照处理一致。缺原图时标待核。
+6. **复核候选双图**：对照图像登记与原始视野，解释合法共用范围和依据。相似只提示复核，不能判定造假。
 <!-- /principle -->
 
 <!-- principle: edit-reuse -->
@@ -55,6 +58,9 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 1. **遮掉附录再读正文**：补回会改变结论的前提、主证据和关键反例，完整推导可放附录。
 2. **单独打开附录**：按问题命名各节、重述必要记号及单位，逐项核正文往返指针，数值表提供可计算来源。
 3. **分开阅读与长期复用**：附录说明推理和资料索引，原始数据与代码按许可使用稳定的版本化存档，受限时给出取得条件。
+4. **组织可导航的文件**：按目标期刊核独立文件或合集。建文件目录、稳定编号、节摘要，逐一打开正文和附录双向跳转。
+5. **查附属文件可用性**：结果表用机读格式并注明变量字典，核仓库版本和访问。动态附件给静态替代与可用性说明。
+6. **按目标与设计选清单**：交代适用指南、采用的版本和对应位置。若指南与投稿格式不同，记录取舍并复核目标要求。
 <!-- /principle -->
 
 <!-- principle: edit-appraise -->
@@ -198,6 +204,18 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 3. **分别记录公开和核验**：区分仅声明、可定位共享与独立核验。单列结果透明度与计算复现证据，缺项不推定造假。
 <!-- /principle -->
 
+<!-- principle: edit-odmap -->
+1. **物种分布模型附录**：核 ODMAP 的研究概况、数据、模型、评价与预测。在正文留研究目的，附录挂输入表和评估细则。
+<!-- /principle -->
+
+<!-- principle: edit-odd -->
+1. **主体或个体模拟附录**：以 ODD 组织概览、设计概念与明细。按适用性登记状态量、时间步、调度与初始化，回指代码版本。
+<!-- /principle -->
+
+<!-- principle: edit-trace -->
+1. **生态机理模型附录**：用 TRACE 串起建模目的、假设、开发测试、敏感性与应用约束，区分模型诊断和外部评价。
+<!-- /principle -->
+
 ## Worked transformations
 
 - **Missing bridge.** “Our detector finds twice as many events” can reflect false positives. First show sensitivity and the false positive rate on a labelled control. Only then estimate event counts in the target population. Without calibration, report flagged events and withhold a prevalence claim.
@@ -211,6 +229,8 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 ## Sources by decision
 
 - Reporting guidance: [DOME](https://www.nature.com/articles/s41592-021-01205-4), [AIMe](https://www.nature.com/articles/s41592-021-01241-0), [TOP](https://www.cos.io/initiatives/top-guidelines), [PRO-MaP](https://op.europa.eu/en/publication-detail/-/publication/a9dd7e54-4575-11ef-865a-01aa75ed71a1/language-en), [RRIDs](https://www.equator-network.org/reporting-guidelines/unique-identification-of-research-resources-in-the-biomedical-literature-the-resource-identification-initiative/).
+- Model documentation examples: [ODMAP for species distribution models and downloadable templates](https://odmap.wsl.ch/), [ODD for individual- and agent-based models](https://www.jasss.org/23/2/7.html), [TRACE for ecological model evaluation](https://doi.org/10.1016/j.ecolmodel.2014.01.018).
+- Image checks: [Nature Portfolio image integrity](https://www.nature.com/nature-portfolio/editorial-policies/image-integrity). Verify applicable requirements for the venue and material.
 - Review scope: [PRISMA 2020](https://www.prisma-statement.org/prisma-2020). Choose extensions for the design and check the target venue.
 
 

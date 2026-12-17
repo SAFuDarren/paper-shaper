@@ -83,9 +83,15 @@ def build(spec, values, config, blocks):
     head = convention_line(spec.get("conventions") or [], values, config)
     if head:
         items.append(head)
-    per_principle = [rule_lines(pid, blocks, values) for pid in spec["principles"]]
-    # Round-robin, so every principle of the layer is represented before any gets a second line.
-    pool = [rules[i] for i in range(max(map(len, per_principle))) for rules in per_principle if i < len(rules)]
+    preferred, per_principle = [], []
+    for pid in spec["principles"]:
+        rules = rule_lines(pid, blocks, values)
+        count = spec.get("priority", {}).get(pid, 0)
+        preferred.extend(rules[:count])
+        per_principle.append(rules[count:])
+    # Keep the configured priority rules, then use round-robin for the remaining space.
+    pool = preferred + [rules[i] for i in range(max(map(len, per_principle)))
+                        for rules in per_principle if i < len(rules)]
     room = cap - len(items)
     items.extend(pool[:room])
     view = {"items": items, "principles": list(spec["principles"])}

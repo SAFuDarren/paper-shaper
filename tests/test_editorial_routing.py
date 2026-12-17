@@ -87,6 +87,36 @@ class EditorialRouting(unittest.TestCase):
         self.assertTrue({"stat-report", "analysis-plan", "selection"} <= benchmark.keys())
         self.assertTrue({"dome", "aime", "transparency", "resource-report", "release"}.isdisjoint(benchmark))
 
+    def test_display_and_supplement_recover_their_conditions(self):
+        figures = json.loads(self.cli("plan-task", "--task", "figures", "--goal", "Synthetic figure", "--compact"))
+        display = figures["editorial_checks"]["display"]
+        for term in ("目标栏宽", "灰度", "未处理原图", "选择性增强", "饱和", "缺原图时标待核"):
+            self.assertIn(term, display)
+        self.assertNotIn("supplement", figures["editorial_checks"])
+        plan = self.write("supplement", "theory", "--compact")
+        attachment = plan["editorial_checks"]["supplement"]
+        for term in ("文件目录", "双向跳转", "机读格式", "仓库版本", "动态附件"):
+            self.assertIn(term, attachment)
+        self.assertTrue({"display", "odmap", "odd", "trace"}.isdisjoint(plan["editorial_checks"]))
+        species = json.loads(self.cli("plan-task", "--task", "writing", "--section", "supplement",
+                                      "--goal", "Document a species distribution model", "--compact"))
+        self.assertIn("ODMAP", species["editorial_checks"]["odmap"])
+        self.assertNotIn("odd", species["editorial_checks"])
+
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "main.tex"
+            text = (r"\documentclass{article}\title{Synthetic study}\begin{document}"
+                    r"\section{Results}The interval is bounded.")
+            args = ("audit", temp, "--entry", path.name, "--existing", "--review", "--compact")
+            path.write_text(text + r"\end{document}", encoding="utf-8")
+            bare = json.loads(self.cli(*args))["review_brief"]["editorial_checks"]
+            self.assertFalse({"supplement", "display"} & bare.keys())
+            path.write_text(text + r"\section{Supporting Information}Calibration data.\end{document}",
+                            encoding="utf-8")
+            supplement = json.loads(self.cli(*args))["review_brief"]["editorial_checks"]
+            self.assertIn("双向跳转", supplement["supplement"])
+            self.assertNotIn("display", supplement)
+
     def test_contribution_and_phase_select_lenses(self):
         for kind, keys in editorial.KIND_CHECKS.items():
             checks = planning_tasks.editorial_checks(ROOT / "references", "diagnose", [kind], compact=True)
