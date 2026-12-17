@@ -47,7 +47,16 @@ HYPOTHESIS = re.compile(r"^(?:we hypothesi[sz]e|we expect|if\b|suppose\b|assumin
                         r"假设|如果|若|我们(?:假设|预期))", re.I)
 
 
-VALUE = r"[+-]?(?:\d{1,24}(?:\.\d{1,24})?|\.\d{1,24})(?:[eE][+-]?\d{1,3})?"
+MANTISSA = r"[+-]?(?:\d{1,24}(?:\.\d{1,24})?|\.\d{1,24})"
+EXPONENT = r"[+-]?\d{1,3}"
+VALUE = rf"{MANTISSA}(?:[eE]{EXPONENT})?"
+TEX_SPACE = r"(?:\s|\\[,;:!])*"
+MULTIPLY = r"(?:\\(?:times|cdot)(?![A-Za-z@])|[×·*])"
+VALUE_END = rf"(?![A-Za-z0-9_^]|[.]\d|{TEX_SPACE}(?:{MULTIPLY}|[/^]|[+-]\s*\d))"
+TEX_SCIENTIFIC = re.compile(
+    rf"(?<![A-Za-z0-9_.\\])(?:(?P<coefficient>{MANTISSA}){TEX_SPACE}{MULTIPLY}{TEX_SPACE}|(?P<sign>[+-])?)"
+    rf"10\s*\^\s*\{{\s*(?P<exponent>{EXPONENT})\s*\}}{VALUE_END}"
+)
 STAT_NAMES = {
     "p": r"(?i:\bp[-–\s]values?\b)|[pP]\s*值",
     "sensitivity": r"(?i:\bsensitivity\b)|灵敏度|敏感度",
@@ -64,7 +73,7 @@ STAT_NAMES = {
     "chi-square": r"(?i:\bchi[-\s]square(?: statistic)?\b)|χ\s*[²2]|卡方统计量",
 }
 COMPARATOR = r"<=|>=|[=<>\u2264\u2265]|不超过|不低于|小于|大于|等于"
-STAT_ASSIGNMENT = rf"(?:(?P<op>{COMPARATOR})|(?:of|was|is|:|：|为|是)\s*)\s*(?P<value>{VALUE})(?![A-Za-z0-9_^]|[.]\d)"
+STAT_ASSIGNMENT = rf"(?:(?P<op>{COMPARATOR})|(?:of|was|is|:|：|为|是)\s*){TEX_SPACE}(?P<value>{VALUE}){VALUE_END}"
 NAMED_STATISTICS = {name: re.compile(rf"(?:{pattern})\s*{STAT_ASSIGNMENT}")
                     for name, pattern in STAT_NAMES.items()}
 P_NOTATION = re.compile(rf"\b[pP]\s*(?={COMPARATOR}){STAT_ASSIGNMENT}")
@@ -161,8 +170,16 @@ def clean(text):
     text = lt.reader_text(text.replace(r"\%", "%"))
     text = re.sub(r"(?<!\\)\$|\\[()[\]]", "", text)
     operators = {"le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "lt": "<", "gt": ">"}
-    return re.sub(r"\\(leq?|geq?|lt|gt)\b", lambda match: operators[match[1]], text)
+    return re.sub(r"\\(leq?|geq?|lt|gt)(?![A-Za-z@])", lambda match: operators[match[1]], text)
 
+
+def scientific_literals(text):
+    """Normalize just base-ten scientific literals for the numeric readers."""
+    def normalize(match):
+        coefficient = match["coefficient"] or (match["sign"] or "") + "1"
+        return f"{coefficient}e{match['exponent']}"
+
+    return TEX_SCIENTIFIC.sub(normalize, text)
 
 QUANTITY = re.compile(rf"(?<![A-Za-z0-9_.])({VALUE})(?![A-Za-z0-9_]|[.]\d)"
                       r"[ \t]*(%|％|percentage points?\b|percent\b|个百分点|"
@@ -171,7 +188,7 @@ QUANTITY = re.compile(rf"(?<![A-Za-z0-9_.])({VALUE})(?![A-Za-z0-9_]|[.]\d)"
 
 def numbers(text):
     # Decode commas inside a numeric token. Keep letters and formula boundaries out of the value set.
-    normalized = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+    normalized = scientific_literals(re.sub(r"(?<=\d),(?=\d{3}\b)", "", text))
     aliases = {
         "%": "%", "％": "%", "percent": "%", "percentage point": "pp", "percentage points": "pp",
         "个百分点": "pp", "millisecond": "ms", "milliseconds": "ms", "ms": "ms", "毫秒": "ms",
@@ -201,6 +218,7 @@ def metric_value(text):
 
 def statistical_values(text):
     """Match named statistics with attached values. Bare p needs a statistical context."""
+    text = scientific_literals(text)
     aliases = {"≤": "<=", "≥": ">=", "小于": "<", "大于": ">", "不超过": "<=", "不低于": ">=", "等于": "="}
     patterns = list(NAMED_STATISTICS.items())
     if STAT_CONTEXT.search(text):
