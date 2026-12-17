@@ -80,6 +80,58 @@ class DraftConstraints(unittest.TestCase):
         self.assertEqual(report["abstract_result"]["failures"], [{"max_words": 6, "actual": 7}])
         self.assertEqual(self.readback(strict, report)["action"], "revise")
 
+    def test_title_and_abstract_limits_stay_in_scope(self):
+        for goal in (
+            "Please write the article. Limit the title to six words and include an abstract.",
+            "Write an abstract and a title of six words.",
+            "标题不超过6词并附摘要。",
+            "生成摘要、标题控制在6词以内。",
+        ):
+            with self.subTest(goal=goal):
+                spec = self.spec(goal)
+                result = self.fixture.check(spec, "--entry", "preview.tex")
+                self.assertNotIn("abstract_requirements", result)
+                self.assertEqual(self.readback(spec, result)["action"], "deliver_preview")
+        for goal, limit in (
+            ("Write an abstract in no more than 100 words and a title of 6 words.", 100),
+            ("Limit the title to six words and limit the abstract to eight words.", 8),
+            ("请给出150词内的摘要并给出一个标题。", 150),
+            ("标题最多6词，摘要不超过100词。", 100),
+            ("摘要不超过6词并给出一个标题。", 6),
+        ):
+            with self.subTest(goal=goal):
+                spec = self.spec(goal)
+                result = self.fixture.check(spec, "--entry", "preview.tex", "--compact")
+                self.assertEqual(result["abstract_checks"], {"max_words": limit})
+                self.assertEqual(result["abstract_requirements"]["unverified"], [])
+                self.assertEqual(self.readback(spec, result)["action"], "revise" if limit == 6 else
+                                 "deliver_preview")
+
+    def test_shared_title_and_abstract_limit_stays_unverified(self):
+        for goal in (
+            "A title and abstract of at most 150 words.",
+            "The title and the abstract together may contain at most 150 words.",
+            "标题与摘要合计最多150词。",
+        ):
+            with self.subTest(goal=goal):
+                spec = self.spec(goal)
+                result = self.fixture.check(spec, "--entry", "preview.tex")
+                self.assertEqual(result["abstract_checks"], {})
+                self.assertTrue(result["abstract_requirements"]["unverified"])
+                self.assertEqual(self.readback(spec, result)["action"], "revise")
+
+    def test_unverified_shared_scope_cannot_relax_an_explicit_limit(self):
+        spec = self.spec("Limit the abstract to 6 words, and the title and abstract together to at most 150 words.")
+        result = self.fixture.check(spec, "--entry", "preview.tex")
+        unmatched, = result["abstract_requirements"]["unverified"]
+        self.assertEqual(result["abstract_checks"], {"max_words": 6})
+        spec["abstract_check_resolutions"] = {
+            unmatched: {"checks": {"max_words": 150}, "basis": "Synthetic interpretation for the mixed request."},
+        }
+        result = self.fixture.check(spec, "--entry", "preview.tex")
+        self.assertEqual(result["abstract_checks"], {"max_words": 6})
+        self.assertEqual(self.readback(spec, result)["action"], "revise")
+
     def test_unsupported_units_do_not_pass_silently_in_mixed_requests(self):
         for goal in ("Abstract at most 150 English words and 6 lines.", "摘要上限120。",
                      "摘要不超过100-150个英文单词。", "摘要不超过二百个英文词元。"):
