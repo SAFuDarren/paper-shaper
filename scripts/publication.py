@@ -278,6 +278,10 @@ def public_reply(record, expected, report, target_sha256):
             if coverage.get("status") != "mapped":
                 pending.append("rebuttal_request_coverage")
             comments = keyed(report.get("comments", []), "reply audit findings")
+            fidelity = coverage.get("request_fidelity", {})
+            if set(fidelity) != set(comments) or any(value not in {"verified", "redacted"}
+                                                       for value in fidelity.values()):
+                pending.append("rebuttal_original_wording")
             open_ids = [cid for cid, row in comments.items() if row.get("status") != "resolved"]
             if open_ids or not comments:
                 pending.append("rebuttal_items_open")

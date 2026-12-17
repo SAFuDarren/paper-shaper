@@ -249,6 +249,17 @@ class PublicationTest(unittest.TestCase):
         checked = self.evaluate("public-reply", spec, *compare)
         spec["rebuttal_audit_sha256"] = checked["reply_evidence"]["rebuttal_audit_sha256"]
         self.assertEqual(self.evaluate("public-reply", spec, *compare)["status"], "recorded")
+        old_report = redo()
+        del old_report["coverage"]["request_fidelity"]
+        report_path.write_text(json.dumps(old_report), encoding="utf-8")
+        previous_schema = self.evaluate("public-reply", spec, *compare)
+        self.assertIn("rebuttal_original_wording", previous_schema["unresolved"])
+        redo()
+        row["comment"] = "Editor: What was the weather?"
+        redo()
+        self.assertIn("rebuttal_original_wording", self.evaluate("public-reply", spec, *compare)["unresolved"])
+        row["comment"] = "Editor: Scope?"
+        redo()
         stale = self.evaluate("public-reply", spec, "--rebuttal-report", report_path, "--target-sha256", "0" * 64)
         self.assertIn("revised_manuscript_changed", stale["needs_action"])
         spec.update(review_mode="manual", manual_review={"version_id": "response-v1", "original_ref": "editor note",

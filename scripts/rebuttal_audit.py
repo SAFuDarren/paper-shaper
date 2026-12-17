@@ -4,6 +4,7 @@ from difflib import SequenceMatcher
 from hashlib import sha256
 from pathlib import Path
 
+import rebuttal_quotes
 import workflow_state as core
 from manuscript_audit import Files, MAX_TEXT, passage
 from research_map import keyed, require
@@ -96,15 +97,19 @@ def request_coverage(root, spec):
         unassigned.difference_update(range(row["start"], row["end"] + 1))
         requests[key] = {"text": text, "responses": []}
     require(requests, "empty original request inventory")
-    for item in spec["comments"]:
+    fidelity = {}
+    for item in keyed(spec["comments"], "reviewer comments").values():
         ids = item.get("request_ids")
         require(isinstance(ids, list) and ids and len(set(ids)) == len(ids) and all(i in requests for i in ids),
                 "each response needs distinct known request IDs")
         for key in ids:
             requests[key]["responses"].append(item["id"])
+        fidelity[item["id"]] = rebuttal_quotes.check(item, requests)
+    mismatches = [key for key, value in fidelity.items() if value not in {"verified", "redacted"}]
     missing = [key for key, row in requests.items() if not row["responses"]]
-    return {"status": "incomplete" if missing or unassigned else "mapped",
-            "requests": requests, "missing": missing, "unassigned_lines": sorted(unassigned)}
+    return {"status": "incomplete" if missing or unassigned or mismatches else "mapped",
+            "requests": requests, "missing": missing, "unassigned_lines": sorted(unassigned),
+            "request_fidelity": fidelity, "comment_mismatches": mismatches}
 
 
 def audit(state, work, spec):
@@ -122,7 +127,8 @@ def audit(state, work, spec):
     binding = {"target": spec["target_delivery_id"], "baseline": spec["baseline_delivery_id"]}
     coverage = request_coverage(work, spec)
     result = audit_comments(spec, before, after, binding, result_lookup,
-                            lambda item: current and item.get("target_delivery_id") == binding["target"])
+                            lambda item: current and item.get("target_delivery_id") == binding["target"],
+                            coverage=coverage)
     return {"coverage": coverage, "baseline": {"delivery_id": binding["baseline"], "artifact": before_ref},
             "target": {"delivery_id": binding["target"], "artifact": after_ref, "current": current}, **result}
 
@@ -160,12 +166,12 @@ def audit_existing(root, spec):
     coverage = request_coverage(root, spec)
     result = audit_comments(spec, texts["baseline"], texts["target"], binding,
                             current_artifact, lambda item: item.get("target_sha256", binding["target"]["sha256"])
-                            == binding["target"]["sha256"])
+                            == binding["target"]["sha256"], coverage=coverage)
     return {"coverage": coverage, "baseline": {"artifact": binding["baseline"]},
             "target": {"artifact": binding["target"], "current": True}, **result}
 
 
-def audit_comments(spec, before, after, binding, result_lookup, target_matches):
+def audit_comments(spec, before, after, binding, result_lookup, target_matches, *, coverage=None):
     comments = keyed(spec["comments"], "reviewer comments")
     if "review_source" in spec:
         binding = {**binding, "review_source": spec["review_source"]}
@@ -173,12 +179,16 @@ def audit_comments(spec, before, after, binding, result_lookup, target_matches):
     findings = []
     for item in comments.values():
         row = {key: item[key] for key in ("id", "comment", "response", "kind")}
-        if "request_ids" in item:
-            row["request_ids"] = item["request_ids"]
+        for key in ("request_ids", "request_quotes", "clarification"):
+            if key in item:
+                row[key] = item[key]
         findings.append(row)
         try:
             require(core.nonempty(row["comment"]) and core.nonempty(row["response"]),
                     "record the actual reviewer comment and the proposed response")
+            if item["id"] in (coverage or {}).get("comment_mismatches", []):
+                row.update(status="unverified", diagnostic="Displayed comment differs from the pinned reviewer requests.")
+                continue
             if not target_matches(item):
                 row.update(status="recheck", diagnostic="target manuscript delivery is different or historical")
                 continue
