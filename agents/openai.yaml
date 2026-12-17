@@ -1,4 +1,4 @@
 interface:
   display_name: "PaperShaper"
   short_description: "Shape research into papers, with authors in charge."
-  default_prompt: "Use $paper-shaper to complete my requested section, full draft, review or plan. Preserve the writing constraints, check the result against the original request and deliver the requested work."
+  default_prompt: "Use $paper-shaper to complete my requested section, full draft, review article, or publication task. For an invitation to review, check permission before handling manuscripts. For related submissions or a published error, use the relevant scoped workflow. Preserve the writing constraints, check the result against the original request and deliver the requested work."

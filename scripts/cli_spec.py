@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import re
+import publication
 import planning_tasks
 import editorial
 import artifact_templates
@@ -72,6 +73,9 @@ def parser():
             s.add_argument("--spec", type=Path, required=True)
             s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
         if name == "audit":
+            s.add_argument("--review-role", choices=["author", "invited"], default="author",
+                           help="invited review requires a scoped intake before reading the bundle")
+            s.add_argument("--review-intake", type=Path, help="invited-review metadata and policy record")
             s.add_argument("--spec", type=Path, help="audit specification JSON (optional with --existing --entry)")
             s.add_argument("--entry", help="root-relative .tex entry for mechanical-only --existing checks without --spec")
             s.add_argument("--previous", type=Path)
@@ -200,10 +204,22 @@ def parser():
             s.add_argument("--root", action="append", default=[])
             s.add_argument("--stateless", action="store_true", help="discover installed skills without a workflow directory")
             s.add_argument("--project-root", type=Path, help="optional project root to include with --stateless")
+    publication_parser = sub.add_parser("publication", help="check metadata for review and publication decisions")
+    publication_parser.add_argument("--task", choices=publication.TASKS, required=True)
+    publication_parser.add_argument("--record", type=Path, help="local decision metadata JSON, without manuscript text")
+    publication_parser.add_argument("--version-id", help="expected draft or publication version identifier")
+    publication_parser.add_argument("--rebuttal-report", type=Path,
+                                    help="current audit-rebuttal JSON report for a public reply")
+    publication_parser.add_argument("--target-sha256", help="current revised manuscript digest for a public reply")
+
     scoped = sub.add_parser("plan-task", help="select focused principles or a stateless shaping contract")
     scoped.add_argument("--task", choices=planning_tasks.TASKS, required=True)
     scoped.add_argument("--goal", required=True)
     add_evidence_scope(scoped)
+    scoped.add_argument("--review-role", choices=["author", "invited"],
+                        help="explicit review role when a goal is ambiguous")
+    scoped.add_argument("--publication-task", choices=publication.TASKS,
+                        help="explicitly request a scoped publication decision packet")
     scoped.add_argument("--venue-type", action="append", default=[], metavar="TYPE",
                         help=("repeatable for " + ", ".join(planning_tasks.VENUE_CONTEXT_TASKS)
                               + "; choices: " + ", ".join(planning_tasks.VENUE_TYPES)))
