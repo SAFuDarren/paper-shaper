@@ -8,7 +8,6 @@ import draft_constraints
 import draft_results
 import draft_artifacts
 import draft_reporting
-import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
 import planning_tasks
@@ -19,6 +18,38 @@ import workflow_state as core
 from research_map import keyed, require
 
 REFERENCES = Path(__file__).resolve().parents[1] / "references"
+COMPACT_EXCERPT_CHARS = 1000
+
+DRAFT_FORMS = {
+    "theory": "State the claim and assumptions together. Outline the decisive proof step and place "
+              "routine derivations where they can be followed from the statement.",
+    "empirical": "Write the decisive comparison with its outcome and uncertainty. Give enough of the "
+                 "measurement protocol for a reader to judge that comparison.",
+    "causal": "Present the identifying comparison before the proposed mechanism. Show where "
+              "the strongest rival explanation survives the design.",
+    "tool": "Explain the reader's task and the method's distinctive step. Follow with the matched "
+            "validation and a traceable example of input, run and output.",
+    "benchmark": "Define what the evaluation represents, then show the comparison it enables. "
+                 "Bring the most consequential coverage gap into the interpretation.",
+    "negative": "State the prediction under test. Show the counterexample under its premises or "
+                "the failed test with its resolution, then name the conclusion that survives.",
+}
+
+
+def writing_path(kinds):
+    return {
+        "sequence": [
+            "Sketch the question and scoped primary claim for the stated reader. Identify the prior "
+            "alternative they would actually use and the decision this result could change.",
+            "Draft the main argument from the primary claim and its dependencies. Read the cited passages "
+            "and use each warrant to connect its evidence to the claim.",
+            "Address each material challenge beside the inference it limits. Keep secondary findings "
+            "that carry that inference, and qualify the claim where the evidence conflicts.",
+            "Write the opening from that argument and the implications from its scope. Finish the "
+            "abstract and title after checking what the body establishes.",
+        ],
+        "result_forms": {kind: DRAFT_FORMS[kind] for kind in kinds},
+    }
 
 
 def starter(files, paths):
@@ -87,34 +118,8 @@ def outline(files, spec):
     return claims, order
 
 
-def in_body(root, files, entry, location):
-    """Check the primary anchor in reading order, including literal inputs before the appendix."""
-    started = False
-    for chunk in ladder_scan.traverse_latex(root, [entry], files=files):
-        source = chunk["source"]
-        if chunk["in_appendix_at_start"]:
-            break
-        cut = ladder_scan.APPENDIX_RE.search(source)
-        source = source[:cut.start()] if cut else source
-        if not started:
-            prefix, begin, source = source.partition(r"\begin{document}")
-            if not begin:
-                continue
-            started = True
-            source = "\n" * prefix.count("\n") + source
-        source, end, _ = source.partition(r"\end{document}")
-        if chunk["path"] == location["path"]:
-            if "quote" in location:
-                if location["quote"] in source:
-                    return True
-            elif 0 <= location["label_line"] - chunk["start_line"] < len(source.splitlines()):
-                return True
-        if end:
-            break
-    return False
-
-
-def check_preview(root, files, entry, claims, primary, values, *, kinds, drafting_checks, reporting=()):
+def check_preview(root, files, entry, claims, primary, values, *,
+                  kinds, drafting_checks, reporting, late_sections):
     require(Path(entry).suffix.lower() == ".tex", "preview needs a LaTeX entry")
     require(files.fingerprint(entry) is not None, "missing preview")
     hygiene = ma.hygiene(root, [entry], files=files)
@@ -130,8 +135,12 @@ def check_preview(root, files, entry, claims, primary, values, *, kinds, draftin
         locations[key] = ma.anchor(files, use)
     alerts = [row for row in diagnostics["findings"] if row["check_id"] == "check:l2.scope_shift"]
     missing = [name for name in ("title", "abstract", "sections") if not ladder.get(name)]
-    if not in_body(root, files, entry, locations[primary["id"]]):
+    pieces = list(draft_results.pieces(root, entry, files, late_sections))
+    location = locations[primary["id"]]
+    if not any(region != "abstract" and path == location["path"] and draft_results.locates(snippet, location)
+               for region, path, _, snippet in pieces):
         missing.append("primary_claim_in_main_text")
+    candidates = draft_results.collect(pieces, locations, claims)
     issues = {key: rows for key, rows in hygiene.items() if isinstance(rows, list) and rows
               and not key.startswith("checked_") and key != "figure_reuse_candidates"}
     unchecked_citations = not hygiene["bibliographies_complete"] and any(
@@ -153,16 +162,44 @@ def check_preview(root, files, entry, claims, primary, values, *, kinds, draftin
             "reader": selfcheck.build_retelling_packets(report)["skim_path"],
             "next": "Correct material problems, rerun on changed text, then independently compare the reader's "
                     "retelling with each scope and source. Deliver the draft and unresolved decisions separately. "
-                    "Never infer approval or semantic support from these checks."}
+                    "Never infer approval or semantic support from these checks."}, candidates
+
+
+def compact_excerpts(order, primary):
+    """Keep whole short passages once, giving the primary claim first choice of the budget."""
+    selected, seen = {}, set()
+    remaining = ma.MAX_PASSAGE
+    for step in sorted(order, key=lambda row: row["id"] != primary):
+        for ref in step["passages"]:
+            location = (ref["path"], ref["start"], ref["end"])
+            size = len(ref["text"])
+            if location in seen or size > min(COMPACT_EXCERPT_CHARS, remaining):
+                continue
+            seen.add(location)
+            selected.setdefault(step["id"], []).append(ref)
+            remaining -= size
+    return selected
 
 
 def compact(result):
     """Trim only the repeated material. All checks and the review digest use the full inputs."""
     out = {**result, "compact": True}
-    if "locations" in out:
-        out["order"] = [{k: v for k, v in step.items() if k not in {"passages", "warrant", "challenge"}}
-                        for step in result["order"]]
-        out["locations"] = {key: {k: v for k, v in ref.items() if k in {"path", "start", "end"}}
+    is_review = "locations" in out
+    if "order" in result:
+        omitted = {"passages", "warrant", "challenge"} if is_review else {"passages"}
+        excerpts = {} if is_review else compact_excerpts(result["order"], result["primary"])
+        order = []
+        for step in result["order"]:
+            narrowed = {k: v for k, v in step.items() if k not in omitted}
+            narrowed["evidence"] = [{key: ref[key] for key in ("path", "start", "end")}
+                                    for ref in step["passages"]]
+            if step["id"] in excerpts:
+                narrowed["passages"] = excerpts[step["id"]]
+            order.append(narrowed)
+        out["order"] = order
+    if is_review:
+        out["locations"] = {key: {k: v for k, v in ref.items()
+                                  if k in {"path", "start", "end", "label", "label_line", "sha256"}}
                             for key, ref in result["locations"].items()}
         if result["action"] == "deliver_preview":
             for key in ("reader", "editorial_checks"):
@@ -289,15 +326,19 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
     kinds = list(dict.fromkeys([primary["kind"], *(row["kind"] for row in order)]))
     pending = {k: v for k, v in spec["assessment"].items() if v["status"] != "supported"}
     result.update(primary=spec["primary"], reader_profile=spec["reader"], problem=spec["problem"],
-                  order=order, pending=pending)
+                  order=order, pending=pending,
+                  source_pins=[{"path": pin["path"], "sha256": pin["sha256"]} for pin in spec["sources"]])
     if any(k in pending and pending[k]["status"] in ("blocked", "unverified") for k in ("evidence", "narrative")):
         return {**result, "action": "narrow_or_recover", "ok": False,
                 "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
     drafting_checks = planning_tasks.editorial_checks(REFERENCES, "first-draft", kinds, compact=True,
                                                      reporting=reporting)
     if entry:
-        result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions),
-                                    kinds=kinds, drafting_checks=drafting_checks, reporting=reporting))
+        preview, candidates = check_preview(
+            root, files, entry, claims, primary, venue_conventions.resolve(conventions),
+            kinds=kinds, drafting_checks=drafting_checks, reporting=reporting,
+            late_sections=spec.get("late_sections", []))
+        result.update(preview)
         if requirements is not None:
             limits = requirements["checks"]
             if limits:
@@ -308,8 +349,6 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
             if requirements["unverified"] or requirements["conflicts"]:
                 result.update(action="revise", next="Resolve the unverified or conflicting abstract requirements "
                               "in the brief before delivering the preview.")
-        candidates = draft_results.collect(root, entry, files, result["locations"], claims,
-                                           late_sections=spec.get("late_sections", []))
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
         require(review is None or isinstance(review, dict) and review.get("review_sha256") == digest,
                 "stale review, repeat the readback on the current draft and brief")
@@ -336,7 +375,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         result["reporting_evidence"] = {"requirements": list(items.values())}
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
             "editorial_checks": drafting_checks,
+            "writing_path": writing_path(kinds),
             "conventions": venue_conventions.packet_view(conventions),
-            "next": "Write the complete authorized preview in a new file. Start with the ordered evidence, "
-                    "then write the opening. Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex --compact "
+            "next": "Use the writing path to compose the complete authorized preview in a new file. "
+                    "Check first-draft ROOT --spec BRIEF.json --entry PREVIEW.tex --compact "
                     "and repair it before delivery. Keep any unverified novelty and venue promise out."}

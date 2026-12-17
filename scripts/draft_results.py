@@ -9,7 +9,7 @@ import manuscript_audit as ma
 import workflow_state as core
 from research_map import keyed, require
 
-BOUNDARY = re.compile(r"\\(?:(?:begin|end)\s*\{(?:abstract|document)\}|"
+BOUNDARY = re.compile(r"\\(?:(?:begin|end)\s*\{(?:abstract\*?|document)\}|"
                       r"(?:section|subsection|subsubsection)\*?(?:\[[^\]]*\])?\s*\{)")
 LATE_SECTION = re.compile(r"\b(?:discussion|conclusions?|implications|concluding remarks|interpretation|outlook)\b"
                           r"|讨论|结论|启示|结语|结果解读", re.I)
@@ -105,8 +105,9 @@ def requested_sections(rows):
     return chosen
 
 
-def pieces(root, entry, files, requested):
-    """Read main-text fragments in order, retaining section roles across literal inputs."""
+def pieces(root, entry, files, late_sections):
+    """Read fragments in order, retaining abstract and discussion roles across literal inputs."""
+    requested = requested_sections(late_sections)
     in_document, in_abstract, section_roles = False, False, {}
     matched = set()
     for chunk in ls.traverse_latex(root, [entry], files=files):
@@ -279,19 +280,21 @@ def compatible_reporting(text, established, kind):
     return bool(english(text) & english(established) or cjk(text) & cjk(established))
 
 
-def collect(root, entry, files, locations, claims, *, late_sections=()):
+def locates(snippet, location):
+    if "quote" in location:
+        return location["quote"] in snippet
+    return any(match[1] == location["label"] for match in ma.LABEL.finditer(snippet))
+
+
+def collect(pieces, locations, claims):
     """Record candidate locations and earlier body passages for each dated reading."""
     output, body, claim_body = [], {}, {}
-    chosen = requested_sections(late_sections) if late_sections != () else set()
-    for index, (region, path, first_line, snippet) in enumerate(pieces(root, entry, files, chosen)):
+    for index, (region, path, first_line, snippet) in enumerate(pieces):
         if region == "body":
             for key, loc in locations.items():
                 if key in claim_body or loc["path"] != path:
                     continue
-                quote = loc.get("quote")
-                label_here = "label_line" in loc and (
-                    first_line <= loc["label_line"] < first_line + len(snippet.splitlines()))
-                if (quote and quote in snippet) or label_here:
+                if locates(snippet, loc):
                     claim_body[key] = (loc, index)
         for line, raw in sentences(snippet, first_line):
             text = clean(raw)
