@@ -45,9 +45,14 @@ OBJECT_PATTERNS = tuple(re.compile(pattern, re.I) for pattern in (
     rf"(?=\s*(?:[:,：，]|(?:怎么|如何|该怎么|应该)?{ZH_VERB}|请|帮我|只))",
     rf"(?P<unit>{ZH_UNIT}|{EN_UNIT}){ZH_TRAIL}\s*(?:该怎么|怎么|如何)(?:来)?{ZH_VERB}",
 ))
+# Additional named sections keep a coordinated request broad even when there
+# is no single-section template for the additional section.
+EN_OTHER_UNIT = r"technical overview|conclusions?|limitations|future work|acknowledg(?:e)?ments|body|captions?"
+ZH_OTHER_UNIT = r"技术概览|技术概述|结论|局限|展望|致谢|正文|图注"
 ADDITIONAL_UNIT = (
-    re.compile(rf"\s*(?:section\s*)?(?:,|/|\band\b|\bor\b|&)\s*{EN_MODIFIER}(?:{EN_UNIT})(?![\w-])", re.I),
-    re.compile(rf"\s*[和与及、/]\s*{ZH_MODIFIER}(?:{ZH_UNIT}|{EN_UNIT})", re.I),
+    re.compile(rf"\s*(?:section\s*)?(?:,|/|\band\b|\bor\b|&)\s*{EN_MODIFIER}"
+               rf"(?:{EN_UNIT}|{EN_OTHER_UNIT})(?![\w-])", re.I),
+    re.compile(rf"\s*[和与及、/]\s*{ZH_MODIFIER}(?:{ZH_UNIT}|{EN_UNIT}|{ZH_OTHER_UNIT})", re.I),
 )
 OUTLINE = re.compile(
     r"(?:只|仅)(?:需要|想要|要|给|列)[^。！？；]{0,16}(?:大纲|提纲|纲要|框架)|"

@@ -121,6 +121,7 @@ class EditorialRouting(unittest.TestCase):
         for goal in (
             "Write the abstract and introduction",
             "写摘要和引言，长度都要短",
+            "帮我只改摘要和技术概览",
             "写一篇原创论文，摘要控制在65词内",
             "Draft a complete manuscript. Write the abstract in 65 words.",
             "Rework the paragraph containing 'draft the abstract'.",
