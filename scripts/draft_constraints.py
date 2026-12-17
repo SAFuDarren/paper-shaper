@@ -257,6 +257,11 @@ BODY_ONLY = re.compile(r"只(?:交付?|给|返回|输出)(?:文章)?正文|只�
                        r"|\b(?:body|prose|text)\s+only\b", re.I)
 WHITESPACE_REQUIRED = re.compile(r"包含空格|含空格|计(?:入|算)空格|\binclud(?:e|es|ing)\s+(?:all\s+)?(?:white)?spaces?\b",
                                  re.I)
+PER_CANDIDATE = re.compile(
+    r"每(?:一)?(?:个|条|版|项|则|份|篇|段|节|章|句|题名|标题)"
+    r"|\beach\b|\bper\s+(?:title|heading|option|version|candidate|sentence|paragraph)\b",
+    re.I,
+)
 PHRASE_WRITING = re.compile(r"\b(?:write|draft|rewrite|revise|trim|shorten|extend|limit|keep|prepare|compose)\b"
                             r"|(?:写|撰写|改写|压缩|缩短|修订|限制|完成)", re.I)
 
@@ -288,7 +293,7 @@ def focused(goal, section):
             scoped = explicit
         if section not in scoped:
             continue
-        blocked = len(scoped) > 1 or bool(WHITESPACE_REQUIRED.search(text))
+        blocked = len(scoped) > 1 or bool(WHITESPACE_REQUIRED.search(text) or PER_CANDIDATE.search(text))
         added, unknown = clause_limits(clause, text, blocked, separate_han=True)
         merge(limits, added)
         if unknown:

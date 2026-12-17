@@ -162,6 +162,8 @@ class EditorialRouting(unittest.TestCase):
                 self.assertIn("prewrite", plan["editorial_checks"])
                 self.assertEqual([p["id"] for p in plan["principles"]], ["argument"])
                 self.assertNotIn("Draft the requested text", plan["next"])
+                self.assertNotIn("templates", plan)
+                self.assertNotIn("writing_requirements", plan)
 
     def test_venue_and_rebuttal_keep_scoped_decision_rules_in_compact_output(self):
         methods = json.loads(self.cli("plan-task", "--task", "venue", "--goal",

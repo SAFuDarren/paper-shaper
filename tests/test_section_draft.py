@@ -57,6 +57,44 @@ class SectionDraft(unittest.TestCase):
         self.assertNotIn("templates", passed)
         self.assertEqual(list(self.root.iterdir()), [self.draft])
 
+    def test_inferred_scope_is_identical_for_planning_and_readback(self):
+        for task, goal in (
+            ("writing", GOAL),
+            ("revise", 'Rewrite only the abstract. Keep "paired trials" and use at most 65 words.'),
+        ):
+            with self.subTest(task=task):
+                planned = self.call(goal, task=task, section=None)
+                self.assertEqual(planned["section"], "abstract")
+                failed = self.readback("No required wording.", goal, task=task, section=None, code=1)
+                self.assertEqual(failed["constraint_status"], "revise")
+                self.assertEqual(failed["constraint_result"]["failures"], [{"missing_text": "paired trials"}])
+                passed = self.readback("The approach used paired trials.", goal, task=task, section=None)
+                self.assertEqual(passed["constraint_status"], "passed")
+                self.assertEqual(passed["writing_requirements"]["checks"], planned["writing_requirements"]["checks"])
+        for goal in ("Give me an outline for the methods section.", "先别写，讨论一下怎么安排。"):
+            with self.subTest(goal=goal):
+                response = self.call(goal, "--draft-file", self.draft.name, section=None, code=2)
+                self.assertIn("outline or approach", response["error"])
+        for goal in ("Write the abstract and introduction.", "Write a complete manuscript.",
+                     "Draft a systematic review, at most 1000 words."):
+            with self.subTest(goal=goal):
+                response = self.call(goal, "--draft-file", self.draft.name, section=None, code=2)
+                self.assertIn("single section", response["error"])
+
+    def test_limits_for_each_title_are_not_applied_to_combined_titles(self):
+        text = "Sampling shifts calibration for city stations. Blocked splits reveal drift in forecasts."
+        for goal in (
+            "帮我想三个英文标题，每个不超过十个词。",
+            "Draft a title. Each candidate must have at most 10 words.",
+        ):
+            with self.subTest(goal=goal):
+                plan = self.call(goal, section="title")
+                self.assertEqual(plan["writing_requirements"]["checks"], {})
+                self.assertTrue(plan["writing_requirements"]["unverified"])
+                result = self.readback(text, goal, section="title", code=1)
+                self.assertEqual(result["constraint_status"], "unverified")
+                self.assertEqual(result["constraint_result"]["failures"], [])
+
     def test_other_sections_do_not_inherit_abstract_limits_or_vice_versa(self):
         for goal in (
             "Please write the article. Limit the title to six words and include an abstract.",

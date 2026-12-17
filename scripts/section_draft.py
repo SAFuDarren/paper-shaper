@@ -12,7 +12,8 @@ MARKUP = re.compile(r"(?m)^[ \t]*(?:[>\x23]|[-*+]\s|\d+\.\s|[-*_]{3,}\s*$|[\x60~
                     r"(?<![\w*])\*[^*\n]+\*|(?<![\w_])_[^_\n]+_(?!\w)")
 WRITER_REVIEW = (
     "Check the original request against the actual text: language, sentence and rhetorical structure, "
-    "audience and phrasing, evidence fidelity, and whether the deliverable contains only the requested text."
+    "audience and phrasing, evidence fidelity, and whether the deliverable contains only the requested text. "
+    "Check any requirements for each alternative separately."
 )
 
 
@@ -21,6 +22,8 @@ def available(spec):
 
 
 def requirements(goal, section):
+    if section == "review-article":
+        return None
     rules = draft_constraints.focused(goal, section)
     if not available(rules):
         return None
@@ -43,7 +46,7 @@ def read_text(path):
 
 
 def verify(task, goal, section, path):
-    require(task in {"writing", "revise"} and section,
+    require(task in {"writing", "revise"} and section and section != "review-article",
             "--draft-file requires --task writing or revise and a single section selected by --goal or --section")
     require(1 <= len(goal.strip()) <= 1000, "a planning task needs a goal of 1..1000 characters")
     rules = requirements(goal, section)

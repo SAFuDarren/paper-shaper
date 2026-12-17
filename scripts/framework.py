@@ -55,10 +55,8 @@ def plan_command(args):
     if draft_file:
         if getattr(args, "publication_task", None) or getattr(args, "review_role", None):
             raise WorkflowError("--draft-file is for a local prose check, without publication or review flags")
-        writing_deliverable = getattr(planning_tasks, "writing_deliverable", None)
-        writing_section = getattr(planning_tasks, "writing_section", None)
-        section = args.section or (writing_section(args.goal) if writing_section else None)
-        if writing_deliverable and writing_deliverable(args.goal) in {"outline", "approach"}:
+        section = args.section or planning_tasks.writing_section(args.goal)
+        if planning_tasks.writing_deliverable(args.goal):
             raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
         return section_draft.verify(args.task, args.goal, section, draft_file)
     publication_task = publication.route(args.task, args.goal, getattr(args, "review_role", None),
@@ -90,7 +88,7 @@ def plan_command(args):
             result["writing_requirements"] = requirements
     if args.task in writing_templates.load_config()["plan_tasks"] and (section or not exploratory):
         templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
-                                                section=result.get("section"))
+                                                section=section)
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates
