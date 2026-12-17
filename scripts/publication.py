@@ -143,6 +143,25 @@ def intake(record, work=None, entry=None):
             "human_decision_required": True, "external_tool_permission": False}
 
 
+def method_rules(record, profiles, targets):
+    """Keep the method rule tied to its current official source and destination."""
+    legacy = record.get("method_first_required")
+    require(legacy is None or type(legacy) is bool, "method_first_required must be boolean or null")
+    scoped = record.get("method_publication_rules", {})
+    require(isinstance(scoped, dict) and set(scoped) <= set(profiles), "unknown method policy venue profile")
+    choices = {}
+    if legacy is not None and len(targets) == 1:
+        choices[next(iter(targets))] = legacy
+    for pid, rule in scoped.items():
+        require(isinstance(rule, dict) and type(rule.get("required")) is bool, pid + ": method policy needs a boolean")
+        require(nonempty(rule.get("basis")), pid + ": record the applicable method publication provision")
+        sources = keyed(profiles[pid]["sources"], pid + " source records")
+        source = sources.get(rule.get("source_id"), {})
+        require(source.get("kind") == "official", pid + ": method policy requires an official source")
+        choices[pid] = rule["required"] if source["status"] == "current" else None
+    return choices
+
+
 def submission(record):
     denied, pending = note_checks(record, SUBMISSION, ("funder_open_access", "related_disclosure",
                                                        "method_publication_policy"))
@@ -156,8 +175,11 @@ def submission(record):
         pending.append("manuscript_relationships")
     formal_or_planned = []
     statuses = ("planned", "pre_inquiry", "preprint", "under_review", "withdrawn", "accepted", "published")
-    method_rule = record.get("method_first_required")
-    require(method_rule is None or type(method_rule) is bool, "method_first_required must be boolean or null")
+    targets = {draft["venue_profile_id"] for draft in drafts.values()
+               if draft.get("status") in {"planned", "pre_inquiry", "under_review"} or draft.get("method_dependency")
+               if nonempty(draft.get("venue_profile_id"))}
+    profiles = keyed(evidence["profiles"], "venue profiles") if evidence is not None else {}
+    method_rules_by_venue = method_rules(record, profiles, targets)
     for did, draft in drafts.items():
         status = draft["status"]
         require(status in statuses, did + ": invalid submission status")
@@ -174,6 +196,8 @@ def submission(record):
             require(method_id in drafts and method_id != did, did + ": unknown method manuscript")
             if drafts[method_id].get("validation") != "confirmed":
                 pending.append(did + ": method validation")
+            profile = draft.get("venue_profile_id")
+            method_rule = method_rules_by_venue.get(profile) if profile in current else None
             if drafts[method_id]["status"] != "published" and method_rule is True:
                 denied.append(did + ": cited method still unpublished")
             elif method_rule is None:
@@ -187,8 +211,7 @@ def submission(record):
     for i, (did, draft) in enumerate(formal_or_planned):
         for other_id, other in formal_or_planned[:i]:
             active = draft["status"] == other["status"] == "under_review"
-            if not active and "under_review" not in (draft["status"], other["status"]):
-                continue
+            both_planned = draft["status"] == other["status"] == "planned"
             same_work = draft["work_id"] == other["work_id"]
             shared = sorted(set(draft.get("shared_material", [])) & set(other.get("shared_material", [])))
             if not (same_work or shared):
@@ -197,9 +220,11 @@ def submission(record):
             consent = any(set(grant["manuscripts"]) == pair and nonempty(grant.get("authorization"))
                           and policy(grant.get("policy")) for grant in exemptions.values())
             pairs.append({"manuscripts": sorted(pair), "same_work": same_work,
-                          "both_under_review": active, "shared_material": shared,
-                          "exception_recorded": consent})
-            if not consent:
+                          "both_under_review": active, "both_planned": both_planned,
+                          "shared_material": shared, "exception_recorded": consent})
+            if both_planned:
+                pending.append("overlapping planned submissions: " + ", ".join(sorted(pair)))
+            elif not consent:
                 (denied if same_work and active else pending).append(
                     "potential concurrent submission: " + ", ".join(sorted(pair)))
     return {"status": check_status(denied, pending), "needs_action": denied, "unresolved": pending,
@@ -279,6 +304,40 @@ def public_reply(record, expected, report, target_sha256):
     return result
 
 
+EDITORIAL_NEXT_STEPS = {
+    "seek_editorial_decision_on_reliability": "Please review whether the reported issue changes the main conclusion and advise on the appropriate editorial action.",
+    "prepare_correction_for_author_and_editor": "Please review the evidence and affected locations, and advise on the appropriate correction procedure.",
+    "prepare_typographic_correction": "Please confirm that the recorded changes leave the scientific inference unchanged and advise on correcting the publication.",
+    "investigate": "Please review the suspected issue and the outstanding checks before deciding whether a correction is warranted.",
+}
+
+
+def correction_note(record, changes, locations, affected, possible, confirmed, action):
+    """Prepare a local review draft from the record, with no claims about unverified impact."""
+    lines = [f"Draft for author and editor review of public version {record['version_id']}.", ""]
+    for error in changes.values():
+        ref = locations[error["item"]]
+        lines.extend((f"{error['status'].capitalize()} issue at {ref['location']} (version {ref['version_id']}).",
+                      f"Recorded evidence: {error['evidence']}"))
+        if nonempty(error.get("original_statement")):
+            lines.append(f"Recorded wording: {error['original_statement']}")
+        if nonempty(error.get("proposed_change")):
+            lines.append(f"Proposed change for verification: {error['proposed_change']}")
+        if error.get("severity") == "typographic" and nonempty(error.get("impact_basis")):
+            lines.append(f"Recorded basis for no change to inference: {error['impact_basis']}")
+        lines.append("")
+    for heading, ids in (("Recheck these dependent locations", affected - confirmed),
+                         ("Investigate these suspected or potentially affected locations", possible - affected)):
+        if ids:
+            lines.append(heading)
+            for iid in sorted(ids):
+                ref = locations[iid]
+                lines.append(f"- {ref['location']} (version {ref['version_id']})")
+            lines.append("")
+    lines.append(EDITORIAL_NEXT_STEPS[action])
+    return "\n".join(lines)
+
+
 def correction(record, expected):
     verify_version(record, expected)
     items = keyed(record.get("items", []), "public record items")
@@ -331,8 +390,7 @@ def correction(record, expected):
             "suspected_or_dependent": sorted(possible - affected), "affected_locations": locations,
             "no_recorded_dependency": sorted(set(items) - affected - possible - editorial_only),
             "version_id": record["version_id"],
-            "note_fields": ["public_record_and_version", "original_statement_and_location",
-                            "verified_change_and_evidence", "remaining_uncertainty", "proposed_editorial_action"],
+            "draft_note": correction_note(record, changes, locations, affected, possible, confirmed, action),
             "send_status": "requires_authorization"}
 
 
@@ -348,7 +406,7 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
                             policy={"url": None, "rule": None, "checked_on": None})
         elif task == "submission":
             template.update(venue_evidence=planning_records.scoped_venue_evidence()["template"],
-                            manuscripts=[], exceptions=[], method_first_required=None)
+                            manuscripts=[], exceptions=[], method_publication_rules={})
         else:
             template["version_id"] = None
             if task == "responsibility":
@@ -369,10 +427,14 @@ def packet(task, record=None, *, version_id=None, work=None, entry=None,
 AUTHOR_REVIEW = re.compile(r"我(?:们)?(?:的|自己的)(?:稿|论文|文章)|模拟(?:同行)?外审|"
                            r"\b(?:my|our) (?:manuscript|paper|draft)\b|\bmock (?:peer )?review\b")
 REVIEW_INVITATION = re.compile(
-    r"审稿邀请|(?:邀请|请)我[^。！？]{0,16}(?:审稿|审稿人|评审|外审)|"
-    r"我是[^。！？]{0,18}(?:审稿人|外审人)|\binvit\w*\b[^.!?]{0,45}\b(?:review|referee)\b|"
-    r"\b(?:a|the) (?:journal|editor)\b[^.!?]{0,35}\basked me\b[^.!?]{0,30}\breview\b|"
-    r"\breview invitation\b")
+    r"(?:邀请|请|找)我(?:们)?(?![们的])[^。！？]{0,16}(?:审稿|审稿人|评审|外审)|"
+    r"我(?:们)?[^。！？]{0,9}(?:收到|接到|接获|收到过|接受|拒绝)[^。！？]{0,12}"
+    r"(?:审稿|外审|评审)邀请|我是[^。！？]{0,18}(?:审稿人|外审人)|"
+    r"\b(?:i (?:was|got|am|have been)|i['’]ve been) invit\w*\b[^.!?]{0,30}\b(?:review|referee)\b|"
+    r"\b(?:invit\w*|ask\w*) me\b[^.!?]{0,25}\b(?:review|referee)\b|"
+    r"\bi (?:just |recently )?(?:received|got|accepted|declined)\b[^.!?]{0,24}"
+    r"\b(?:peer[- ]?)?review invitation\b")
+REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
 PUBLISHED = re.compile(r"(?:已经|刚|已)发表|刊后|\b(?:published|post-publication)\b")
 PUBLIC_REPLY = re.compile(r"(?:公开|透明同行评审)[^。！？]{0,20}(?:回复|回信|审稿)|"
                           r"(?:回复|回信|意见)[^。！？]{0,18}公开|\b(?:public response|open peer review)\b")
@@ -391,8 +453,11 @@ def route(task, goal, role=None, explicit=None):
         require(task == "review", "invited role is available for the review task")
         return "review-intake"
     words = goal.casefold()
-    if task == "review" and role is None and REVIEW_INVITATION.search(words) and not AUTHOR_REVIEW.search(words):
-        return "review-intake"
+    if task == "review" and role is None:
+        invitation = REVIEW_INVITATION.search(words)
+        ambiguous = REVIEW_INVITATION_METADATA.search(words) and not AUTHOR_REVIEW.search(words)
+        if invitation or ambiguous:
+            return "review-intake"
     if explicit:
         return explicit
     if PUBLISHED.search(words):

@@ -46,14 +46,23 @@ class PublicationTest(unittest.TestCase):
     def test_plan_routes_author_and_invited_review_before_discovery(self):
         for goal in ("期刊邀请我评审一篇文章", "我刚收到审稿邀请", "I have a review invitation.",
                      "期刊请我当审稿人，帮我看看能不能接", "我是期刊的审稿人，要给这篇未公开的稿子提意见",
-                     "I was invited to review it for a journal"):
+                     "I was invited to review it for a journal",
+                     "期刊邀请我担任审稿人，但和我的论文有重叠，应该接吗？",
+                     "I was invited to review a paper that overlaps with my paper",
+                     "我收到审稿邀请，跟我的论文有重合。",
+                     "I received a review invitation and it overlaps with my paper.",
+                     "期刊刚找我审稿，能接吗？",
+                     "我刚接到一个外审邀请，帮我确认一下。"):
             with self.subTest(goal=goal):
                 result = self.cli("plan-task", "--task", "review", "--goal", goal,
                                   "--conventions", "absent.json", "--discover-skills",
                                   "--project-root", "absent")
                 self.assertEqual(result["task"], "review-intake")
                 self.assertNotIn("recommended_capabilities", result)
-        for goal in ("我的论文收到外审意见，帮我看看。", "我的稿子想请你模拟外审"):
+        for goal in ("我的论文收到外审意见，帮我看看。", "我的稿子想请你模拟外审",
+                     "My manuscript has received reviewer comments. Could you review our response?",
+                     "期刊邀请我的同事审我的论文。先帮我自己过一遍。",
+                     "My journal invited another expert to review my manuscript. Please help me read my draft."):
             result = self.cli("plan-task", "--task", "review", "--goal", goal, "--compact")
             self.assertIn("review_steps", result)
             self.assertNotIn("publication", result)
@@ -131,12 +140,57 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(self.evaluate("submission", spec)["status"], "recorded")
         spec["manuscripts"][2]["venue_profile_id"] = "unrelated"
         self.assertIn("mirror: target venue evidence", self.evaluate("submission", spec)["unresolved"])
+        spec["manuscripts"][2]["venue_profile_id"] = "target"
         spec["method_first_required"] = True
         self.assertIn("finding: cited method still unpublished", self.evaluate("submission", spec)["needs_action"])
         for goal in ("我想同时投两本期刊", "I want to submit the same study to two journals at once"):
             plan = self.cli("plan-task", "--task", "venue", "--goal", goal, "--compact")
             self.assertEqual(plan["publication"]["task"], "submission")
             self.assertIn("venue_evidence", plan)
+
+
+    def test_submission_method_policies_follow_the_exact_target(self):
+        spec = self.submission()
+        second = deepcopy(spec["venue_evidence"]["profiles"][0])
+        second["id"] = "alternative"
+        second["scope"]["venue"] = "Second Journal"
+        spec["venue_evidence"]["profiles"].append(second)
+        spec["checks"]["method_publication_policy"]["basis"] = "The two venues have different rules."
+        discovery = spec["manuscripts"][1]
+        mirror = spec["manuscripts"][2]
+        mirror.update(status="planned", venue_profile_id="alternative", method_dependency="method")
+        discovery["status"] = "planned"
+
+        res = self.evaluate("submission", spec)
+        self.assertEqual(res["status"], "unresolved")
+        self.assertIn("finding: venue method publication rule", res["unresolved"])
+        self.assertIn("mirror: venue method publication rule", res["unresolved"])
+        self.assertIn("overlapping planned submissions: finding, mirror", res["unresolved"])
+        self.assertTrue(res["related_active_submissions"][0]["both_planned"])
+        self.assertFalse(res["related_active_submissions"][0]["both_under_review"])
+
+        mirror["work_id"] = "different-work"
+        spec["method_publication_rules"] = {
+            "target": {"required": True, "source_id": "official", "basis": "Synthetic publication-first rule."},
+            "alternative": {"required": False, "source_id": "official", "basis": "Synthetic preprint exception."},
+        }
+        res = self.evaluate("submission", spec)
+        self.assertIn("finding: cited method still unpublished", res["needs_action"])
+        self.assertNotIn("mirror: cited method still unpublished", res["needs_action"])
+        spec["method_publication_rules"]["target"]["source_id"] = "exemplar"
+        res = self.evaluate("submission", spec, code=2)
+        self.assertIn("requires an official source", res["error"])
+        spec["method_publication_rules"]["target"].update(source_id="official", required=False)
+        discovery["shared_material"] = mirror["shared_material"] = ["common input measurements"]
+        res = self.evaluate("submission", spec)
+        self.assertEqual(res["status"], "unresolved")
+        self.assertFalse(res["related_active_submissions"][0]["same_work"])
+        self.assertIn("overlapping planned submissions: finding, mirror", res["unresolved"])
+        for source in second["sources"]:
+            if source["kind"] == "official":
+                source["status"] = "unavailable"
+        res = self.evaluate("submission", spec)
+        self.assertIn("mirror: venue method publication rule", res["unresolved"])
 
     def test_approval_and_redaction_apply_to_the_exact_version(self):
         spec = self.record("responsibility")
@@ -209,7 +263,7 @@ class PublicationTest(unittest.TestCase):
         spec.update(version_id="published-v1",
                     items=[{"id": "A", "location": "Table 1"},
                            {"id": "B", "location": "Conclusion", "depends_on": ["A"], "central": True},
-                           {"id": "C", "location": "Figure 1", "depends_on": ["B"]},
+                           {"id": "C", "location": "Figure 1", "version_id": "supplement-v3", "depends_on": ["B"]},
                            {"id": "D", "location": "Appendix table"},
                            {"id": "E", "location": "Section 4"}],
                     errors=[{"id": "e1", "item": "A", "status": "confirmed", "evidence": "Synthetic sign reversal"},
@@ -221,6 +275,14 @@ class PublicationTest(unittest.TestCase):
         self.assertEqual(assessment["no_recorded_dependency"], ["D"])
         self.assertFalse(assessment["executed"])
         self.assertEqual(assessment["send_status"], "requires_authorization")
+        note = assessment["draft_note"]
+        for term in ("public version published-v1", "Confirmed issue at Table 1", "Synthetic sign reversal",
+                     "Suspected issue at Section 4", "Figure 1 (version supplement-v3)",
+                     "Recheck these dependent locations", "whether the reported issue changes the main conclusion"):
+            self.assertIn(term, note)
+        self.assertNotIn("Confirmed issue at Conclusion", note)
+        self.assertNotIn("D", assessment["affected_locations"])
+        self.assertNotIn("Proposed change", note)
         typo = deepcopy(spec)
         typo["errors"] = [dict(typo["errors"][0], severity="typographic", impact_basis="Label spelling only.")]
         self.assertEqual(self.evaluate("correction", typo)["action"], "prepare_typographic_correction")
