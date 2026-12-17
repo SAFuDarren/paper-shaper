@@ -189,6 +189,63 @@ class DraftResults(unittest.TestCase):
                                               "claim": "change", "basis": "The number is the same."}], code=2)
         self.assertIn("compatible results", status["error"])
 
+    def test_measurement_assignments_and_replication_are_findings(self):
+        for sentence, kind in (
+            ("Our test returned a p-value of 0.012.", "quantitative"),
+            (r"Our rank test returned $P \leq 0.01$.", "quantitative"),
+            (r"We found a group difference ($p<.05$).", "quantitative"),
+            ("An independent study revealed a significant association (p = 0.013).", "quantitative"),
+            ("New measurements showed a sensitivity of 0.89.", "quantitative"),
+            ("The estimated odds ratio was 2.4.", "quantitative"),
+            ("The analysis returned Cohen's d = -0.61.", "quantitative"),
+            ("The test returned t(12)=2.4.", "quantitative"),
+            ("实际检验显示p值小于0.01。", "quantitative"),
+            ("We confirmed the effect in a second cohort.", "qualitative"),
+            ("We did not reproduce the result on an independent dataset.", "qualitative"),
+            ("We failed to reproduce this result in an independent sample.", "qualitative"),
+        ):
+            with self.subTest(sentence=sentence):
+                packet = self.scan(PAPER.replace(END, sentence + "\n" + END))
+                item, = packet["quantitative_results"]["candidates"]
+                self.assertEqual(item["kind"], kind)
+                self.assertEqual(self.review(packet)["action"], "revise")
+
+    def test_plans_design_thresholds_and_attributed_prior_studies_are_not_new_findings(self):
+        text = (
+            r"We prespecified $p < 0.05$ as the significance threshold." "\n"
+            r"We will record a sensitivity of 0.89 in a second cohort." "\n"
+            r"我们将检验独立队列中的效应并估计敏感度。" "\n"
+            r"An independent study reported an association ($p = 0.013$) \cite{prior}." "\n"
+            r"We use $p=0.12$ as the setting of a synthetic population." "\n"
+            r"\bibliography{refs}" "\n"
+        )
+        (self.fixture.root / "refs.bib").write_text(
+            "@article{prior, title={Synthetic citation}, author={M. Example}, year={2025}}\n", encoding="utf-8")
+        packet = self.scan(PAPER.replace(END, text + END))
+        self.assertEqual(packet["quantitative_results"]["candidates"], [])
+        self.assertEqual(self.review(packet)["action"], "deliver_preview")
+
+    def test_typed_statistics_and_replication_preserve_supported_restatements(self):
+        assay = "Our test returned a p-value of 0.012."
+        replicate = "We confirmed the effect in a second cohort."
+        for established, restated, mismatched in (
+            (assay, r"The test returned $p = .012$.", "The test found an effect size of 0.012."),
+            (replicate, "The effect was reproduced in a second cohort.", "We did not reproduce it in a second cohort."),
+            (replicate, "The effect was reproduced in a second cohort.", "We confirmed the effect in a third cohort."),
+        ):
+            with self.subTest(restated=restated, mismatched=mismatched):
+                anchored = PAPER.replace(DISCUSSION, established+"\n\n"+DISCUSSION)
+                brief = {**self.brief, "claims": [*self.brief["claims"],
+                    {**self.brief["claims"][0], "id": "check", "statement": established}]}
+                for sentence, eligible in ((restated, True), (mismatched, False)):
+                    packet = self.scan(anchored.replace(END, sentence + "\n" + END), brief=brief)
+                    item, = packet["quantitative_results"]["candidates"]
+                    self.assertEqual(item["compatible_claims"], ["check"] if eligible else [])
+                    if eligible:
+                        record = {"id": item["id"], "disposition": "restatement", "claim": "check",
+                                  "basis": "The same statistic or replication scope is reported in the earlier result."}
+                        self.assertEqual(self.review(packet, brief=brief, checks=[record])["action"], "deliver_preview")
+
     def test_a_claim_registered_only_in_discussion_still_requires_relocation(self):
         self.fixture.notes.write_text("Only a fixed distribution gives zero drift.\n"
                                      "On 240 test cases the error fell by 37 percent.\n", encoding="utf-8")

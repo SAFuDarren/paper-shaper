@@ -1,5 +1,6 @@
 """Locate possible new quantitative claims in high-level manuscript sections."""
 
+from decimal import Decimal
 import re
 
 import ladder_scan as ls
@@ -20,7 +21,8 @@ REVERSAL = re.compile(r"\b(?:revers\w*|flipp\w*|flip|switch\w* (?:the )?(?:sign|
                       r"|反转|翻转|逆转|由正转负|由负转正|(?:排序|次序|次第|效应|趋势|方向)(?:完全)?相反", re.I)
 OUTCOME_OTHER = re.compile(r"\b(?:improv\w*|outperform\w*|achiev\w*|gain\w*|yield\w*|"
                            r"reach\w*|remain\w*)\b|超过|达到|改善|优于", re.I)
-OBSERVATION = re.compile(r"\b(?:observ\w*|found|measured|detect\w*|record\w*|confirm\w*|show(?:ed|s))\b"
+OBSERVATION = re.compile(r"\b(?:observ\w*|found|measured|detect\w*|record\w*|confirm\w*|show(?:ed|s)|"
+                         r"return(?:ed|s)|reveal(?:ed|s)|yield(?:ed|s))\b"
                          r"|观察到|检出|测得|发现|显示|证实", re.I)
 EMPIRICAL_CONTEXT = re.compile(
     r"\b(?:experiment\w*|runs?|trials?|tests?|benchmark\w*|replicat\w*|samples?|cohorts?|comparison|cases?)\b"
@@ -31,7 +33,7 @@ METRIC = re.compile(r"\b(?:errors?|varianc\w*|accurac\w*|precision|recall|loss\w
 MEASURED_VALUE = re.compile(r"\d[\d.,]*\s*(?:%|％|percent(?:age points?)?\b|fold\b|ms\b|seconds?\b|倍)"
                             r"|\b(?:by|from|to)\s+[+-]?\d|(?:降低|增加|提升|达到|减少|下降|降至|升至)(?:了|至)?\s*[+-]?\d", re.I)
 ATTRIBUTED = re.compile(r"\b(?:prior work|previous stud(?:y|ies)|previous work|earlier stud(?:y|ies)|reported by|"
-                        r"according to|by\s+\w+\s+et al)\b|已有研究|以往研究|此前研究|前人|据.+报道", re.I)
+                        r"according to|et\s+al|(?:an?|the) independent study)\b|已有研究|以往研究|此前研究|前人|据.+报道", re.I)
 SELF = re.compile(r"\b(?:we|ours?|this (?:study|paper|work|experiment))\b|我们|本文|本研究", re.I)
 VERB_VALUE = re.compile(r"\b(?:was|were|is|are|equal(?:led|s)?|measured at|stood at)\s+[+-]?\d"
                         r"|(?:=|为|达|测得|约为)\s*[+-]?\d", re.I)
@@ -39,11 +41,48 @@ CONTEXT = re.compile(r"\b(?:design target|threshold setting|hypothes\w*|expected
                      r"planned|goal|analysis setting|simulat\w*\s+scenari\w*)\b|"
                      r"目标|假设|阈值设为|预计|计划|预期|可能", re.I)
 FUTURE_TEST = re.compile(r"\b(?:will|plan to|intend to|propose to|aim to|should)\s+(?:"
-                         r"test|evaluate|examine|determine|investigate|measure|study|assess|explore|verify)\b"
+                         r"test|evaluate|examine|determine|investigate|measure|study|assess|explore|verify|record|report|estimate|compute|calculate)\b"
                          r"|(?:将(?:来)?|计划|拟|有待)(?:在.{0,12}中)?(?:测试|检验|验证|考察|测量)", re.I)
 HYPOTHESIS = re.compile(r"^(?:we hypothesi[sz]e|we expect|if\b|suppose\b|assuming\b|"
                         r"假设|如果|若|我们(?:假设|预期))", re.I)
 
+
+VALUE = r"[+-]?(?:\d{1,24}(?:\.\d{1,24})?|\.\d{1,24})(?:[eE][+-]?\d{1,3})?"
+STAT_NAMES = {
+    "p": r"(?i:\bp[-–\s]values?\b)|[pP]\s*值",
+    "sensitivity": r"(?i:\bsensitivity\b)|灵敏度|敏感度",
+    "specificity": r"(?i:\bspecificity\b)|特异度",
+    "effect-size": r"(?i:\beffect sizes?\b)|效应量",
+    "odds-ratio": r"(?i:\bodds ratios?\b)|\bOR\b|比值比|优势比",
+    "risk-ratio": r"(?i:\b(?:relative risks?|risk ratios?)\b)|\bRR\b|相对风险",
+    "hazard-ratio": r"(?i:\bhazard ratios?\b)|\bHR\b|风险比",
+    "cohen-d": r"(?i:\bCohen['’]s\s+d\b)|Cohen\s*d",
+    "correlation": r"(?i:\bcorrelation coefficients?\b)|相关系数",
+    "standard-error": r"(?i:\bstandard errors?\b)|标准误",
+    "t-statistic": r"(?i:\bt[-\s]statistics?\b)|\bt\s*\(\s*\d+\s*\)|[tT]\s*统计量",
+    "f-statistic": r"(?i:\bf[-\s]statistics?\b)|\bF\s*\(\s*\d+\s*[,;]\s*\d+\s*\)|[fF]\s*统计量",
+    "chi-square": r"(?i:\bchi[-\s]square(?: statistic)?\b)|χ\s*[²2]|卡方统计量",
+}
+COMPARATOR = r"<=|>=|[=<>\u2264\u2265]|不超过|不低于|小于|大于|等于"
+STAT_ASSIGNMENT = rf"(?:(?P<op>{COMPARATOR})|(?:of|was|is|:|：|为|是)\s*)\s*(?P<value>{VALUE})(?![A-Za-z0-9_^]|[.]\d)"
+NAMED_STATISTICS = {name: re.compile(rf"(?:{pattern})\s*{STAT_ASSIGNMENT}")
+                    for name, pattern in STAT_NAMES.items()}
+P_NOTATION = re.compile(rf"\b[pP]\s*(?={COMPARATOR}){STAT_ASSIGNMENT}")
+STAT_CONTEXT = re.compile(r"\b(?:test|statistical|significan\w*|association|hypothesis|coefficient|"
+                          r"interval|correlation|analysis|estimate|(?:group|mean|statistically significant)\s+differences?)\b|检验|显著|统计|相关|区间|估计|假设|组间差异", re.I)
+DESIGN_VALUE = re.compile(r"\b(?:pre[-\s]?specifi\w*|preregister\w*|a priori|cut[-\s]?off|"
+                          r"threshold|criteri\w*|critical value|we (?:set|defined|specified|used|treated|considered))\b"
+                          r"|预先|预设|预注册|阈值|临界值|设为|规定|标准为", re.I)
+REPLICATION_CONTEXT = re.compile(r"\b(?:independent|external|held[-\s]out|first|second|third|fourth|fifth|another|separate|additional)"
+                                 r"\s+(?:[A-Za-z-]+\s+){0,2}(?:cohort|sample|dataset|trial|study|population|site|"
+                                 r"validation)\w*\b|独立(?:的)?(?:队列|样本|数据|试验|复验|验证)|"
+                                 r"(?:另一|第[一二三四五]|外部)(?:批|组|个)?(?:队列|样本|数据集|人群|试验)", re.I)
+REPLICATION_ASSERTION = re.compile(
+    r"\b(?:replicat(?:ed|es)|reproduc(?:ed|es)|confirm(?:ed|s)|verifi(?:ed|es)|validat(?:ed|es)|(?:failed to|did not|could not|unable to|cannot|couldn't|didn't)\s+(?:replicate|reproduce|confirm|verify|validate))\b"
+    r"|复现|复验|(?:重复|独立)?验证(?:了|到)|证实(?:了)?|再次发现|重现", re.I)
+COHORT_ORDINAL = re.compile(r"\b(?:first|second|third|fourth|fifth)\b|第[一二三四五]", re.I)
+ORDINALS = dict(zip(("第一", "第二", "第三", "第四", "第五"), ("first", "second", "third", "fourth", "fifth")))
+NEGATED = re.compile(r"\b(?:not|no|failed to|unable to|cannot|didn't|doesn't|couldn't)\b|未能|没有|并未|不曾|未(?:复|验|证)", re.I)
 
 def requested_sections(rows):
     require(isinstance(rows, list), "late_sections needs a list of manuscript path and heading records")
@@ -120,10 +159,12 @@ def sentences(source, first_line):
 
 def clean(text):
     text = lt.reader_text(text.replace(r"\%", "%"))
-    return re.sub(r"(?<!\\)\$|\\[()[\]]", "", text)
+    text = re.sub(r"(?<!\\)\$|\\[()[\]]", "", text)
+    operators = {"le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "lt": "<", "gt": ">"}
+    return re.sub(r"\\(leq?|geq?|lt|gt)\b", lambda match: operators[match[1]], text)
 
 
-QUANTITY = re.compile(r"(?<![A-Za-z0-9_.])([+-]?\d+(?:\.\d+)?)(?![A-Za-z0-9_]|[.]\d)"
+QUANTITY = re.compile(rf"(?<![A-Za-z0-9_.])({VALUE})(?![A-Za-z0-9_]|[.]\d)"
                       r"[ \t]*(%|％|percentage points?\b|percent\b|个百分点|"
                       r"milliseconds?\b|ms\b|毫秒|seconds?\b|秒|fold\b|倍)?", re.I)
 
@@ -136,7 +177,7 @@ def numbers(text):
         "个百分点": "pp", "millisecond": "ms", "milliseconds": "ms", "ms": "ms", "毫秒": "ms",
         "second": "s", "seconds": "s", "秒": "s", "fold": "fold", "倍": "fold",
     }
-    return {(amount, aliases.get(unit.casefold(), "")) for amount, unit in
+    return {(Decimal(amount), aliases.get(unit.casefold(), "")) for amount, unit in
             ((m[1], m[2] or "") for m in QUANTITY.finditer(normalized))}
 
 
@@ -158,10 +199,39 @@ def metric_value(text):
     return False
 
 
+def statistical_values(text):
+    """Match named statistics with attached values. Bare p needs a statistical context."""
+    aliases = {"≤": "<=", "≥": ">=", "小于": "<", "大于": ">", "不超过": "<=", "不低于": ">=", "等于": "="}
+    patterns = list(NAMED_STATISTICS.items())
+    if STAT_CONTEXT.search(text):
+        patterns.append(("p", P_NOTATION))
+    return {(kind, aliases.get(match["op"], match["op"] or "="), Decimal(match["value"]))
+            for kind, pattern in patterns for match in pattern.finditer(text)}
+
+
+def replication(text):
+    context = REPLICATION_CONTEXT.search(text)
+    if context and REPLICATION_ASSERTION.search(text):
+        rank = COHORT_ORDINAL.search(context[0])
+        ordinal = ORDINALS.get(rank[0], rank[0].casefold()) if rank else None
+        return bool(NEGATED.search(text)), ordinal
+    return None
+
+
+def prospective_or_context(text):
+    future = list(FUTURE_TEST.finditer(text))
+    observed = any(not any(plan.start() <= match.start() < plan.end() for plan in future)
+                   for match in OBSERVATION.finditer(text))
+    return HYPOTHESIS.search(text) or (future or DESIGN_VALUE.search(text)) and not observed
+
+
 def result_kind(text):
     trend = direction(text)
-    if numbers(text) and (metric_value(text) or (trend or OUTCOME_OTHER.search(text)) and MEASURED_VALUE.search(text)):
+    if re.search(r"\d", text) and (statistical_values(text) or (numbers(text) and
+            (metric_value(text) or (trend or OUTCOME_OTHER.search(text)) and MEASURED_VALUE.search(text)))):
         return "quantitative"
+    if replication(text):
+        return "qualitative"
     observed = OBSERVATION.search(text) or EMPIRICAL_CONTEXT.search(text)
     if trend and observed:
         if "reversal" in trend or METRIC.search(text):
@@ -175,8 +245,14 @@ def compatible_reporting(text, established, kind):
     new = direction(text)
     if old and new and old.isdisjoint(new):
         return False
+    replicate = replication(text)
+    if replicate and replicate != replication(established):
+        return False
     if kind == "quantitative":
-        return numbers(text) <= numbers(established)
+        identified = statistical_values(text)
+        return numbers(text) <= numbers(established) and identified <= statistical_values(established)
+    if replicate:
+        return True
     if not old or not new:
         return False
     english = lambda msg: {word.casefold() for word in lt.WORD_RE.findall(msg) if len(word) > 3}
@@ -204,7 +280,7 @@ def collect(root, entry, files, locations, claims, *, late_sections=()):
             kind = result_kind(text)
             if not kind:
                 continue
-            if HYPOTHESIS.search(text) or (FUTURE_TEST.search(text) and not OBSERVATION.search(text)):
+            if prospective_or_context(text):
                 continue
             cited = bool(ls.CITE_TOKEN_RE.search(raw))
             if cited and ATTRIBUTED.search(text) and not SELF.search(text):
