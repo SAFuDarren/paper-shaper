@@ -4,7 +4,7 @@ from pathlib import Path
 
 import claim_integrity
 import editorial
-import edit_scope
+import draft_constraints
 import ladder_scan
 import manuscript_audit as ma
 import planning_records as records
@@ -161,27 +161,6 @@ def compact(result):
     return out
 
 
-def abstract_checks(limits, text=None):
-    """Optional checks on extracted text. Word counting uses whitespace-delimited tokens."""
-    require(isinstance(limits, dict) and not set(limits) - {"max_words", "max_chars", "require", "forbid"},
-            "invalid abstract_checks fields")
-    for key in ("require", "forbid"):
-        values = limits.get(key, [])
-        require(isinstance(values, list) and all(core.nonempty(s) for s in values), key + " needs literal strings")
-    for key in ("max_words", "max_chars"):
-        if key in limits:
-            require(type(limits[key]) is int and limits[key] > 0, key + " must be a positive integer")
-    if text is None:
-        return
-    failures = edit_scope.literals(text, limits.get("require", []), limits.get("forbid", []))
-    counts = {"words": len(text.split()), "chars": len(text)}
-    for unit, count in counts.items():
-        key = "max_" + unit
-        if key in limits and count > limits[key]:
-            failures.append({key: limits[key], "actual": count})
-    return {**counts, "failures": failures}
-
-
 def readback(result, digest, claims, record):
     """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
     if record is None:
@@ -247,6 +226,11 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         if goal is not None:
             require(core.nonempty(goal), "expected a nonempty goal")
             template["goal"] = goal
+            inferred, unverified = draft_constraints.extract(goal)
+            if inferred:
+                template["abstract_checks"] = inferred
+            if unverified:
+                result["unverified_abstract_constraints"] = unverified
         return {**result, "action": "prepare", "template": template,
                 "kinds": planning_tasks.CONTRIBUTIONS, "levels": records.ASSESSMENT_LEVELS,
                 "editorial_checks": planning_tasks.editorial_checks(REFERENCES, "prepare", (), compact=True),
@@ -258,9 +242,10 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
         require(core.nonempty(spec.get("goal")) and (goal is None or goal == spec["goal"]),
                 "goal missing or changed, update the brief before drafting")
         result["goal"] = spec["goal"]
-    if "abstract_checks" in spec:
-        abstract_checks(spec["abstract_checks"])
-        result["abstract_checks"] = spec["abstract_checks"]
+    requirements = draft_constraints.resolve(spec)
+    if requirements is not None:
+        result["abstract_checks"] = requirements["checks"]
+        result["abstract_requirements"] = requirements
     primary = claims[spec["primary"]]
     kinds = list(dict.fromkeys([primary["kind"], *(row["kind"] for row in order)]))
     pending = {k: v for k, v in spec["assessment"].items() if v["status"] != "supported"}
@@ -271,11 +256,16 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
                 "next": "Narrow the claim or recover support and reassess. Keep any unsupported result out."}
     if entry:
         result.update(check_preview(root, files, entry, claims, primary, venue_conventions.resolve(conventions)))
-        if "abstract_checks" in spec:
-            checks = abstract_checks(spec["abstract_checks"], result["reader"]["abstract"] or "")
-            result["abstract_result"] = checks
-            if checks["failures"]:
-                result.update(action="revise", next="Repair the abstract within the stated limits and recheck.")
+        if requirements is not None:
+            limits = requirements["checks"]
+            if limits:
+                checks = draft_constraints.check(limits, result["reader"]["abstract"] or "")
+                result["abstract_result"] = checks
+                if checks["failures"]:
+                    result.update(action="revise", next="Repair the abstract within the stated limits and recheck.")
+            if requirements["unverified"] or requirements["conflicts"]:
+                result.update(action="revise", next="Resolve the unverified or conflicting abstract requirements "
+                              "in the brief before delivering the preview.")
         digest = core.packed({"brief": spec, "entry": entry, "files": files.hashes, "conventions": conventions})
         return readback(result, digest, claims, review)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
