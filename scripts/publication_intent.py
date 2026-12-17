@@ -29,7 +29,12 @@ OWN_DRAFT_ACTION = re.compile(
     r"(?:审|核对|评审|检查)(?:一遍|一下)?(?:我(?:们)?自己的|我(?:们)?的)(?:稿子|初稿|论文|改稿|文章)|"
     r"\b(?:review|read) (?:my|our) (?:own )?(?:draft|manuscript|response)\b")
 REVIEW_INVITATION_METADATA = re.compile(r"(?:审稿|外审|评审)邀请|\b(?:peer[- ]?)?review invitation\b")
-PUBLISHED = re.compile(r"(?:已经|刚|已)(?:发表|刊出|出版|见刊|上线)|(?:发表|刊出|出版|见刊|上线)后|刊后|\b(?:published|post-publication)\b")
+RECEIVED_REVIEW_INVITATION = re.compile(
+    r"(?:收到|接到|接获|收到过|接受|拒绝)[^，。！？]{0,20}(?:审稿|外审|评审)邀请|"
+    r"\b(?:received|got|accepted|declined)\b[^.!?]{0,30}\b(?:peer[- ]?)?review invitation\b")
+PUBLISHED = re.compile(
+    r"(?:已经|刚|已)(?:正式)?(?:发表|刊出|出版|见刊|上线)|(?:发表|刊出|出版|见刊|上线)后|刊后|"
+    r"(?:我(?:们)?发表的|正式发表的)(?:文章|论文|研究)|\b(?:published|post-publication)\b")
 DRAFT_REVISION_FROM_SOURCE = re.compile(
     r"(?:参考|参照|借鉴|对照)[^。！？]{0,18}(?:已发表|已经发表)[^。！？]{0,40}(?:自己的)?(?:初稿|草稿|待投稿件)|"
     r"\b(?:use|consult|compare|based on)\b[^.!?]{0,35}\bpublished\b[^.!?]{0,60}\b(?:my|our|the) draft\b")
@@ -65,7 +70,7 @@ PAPER_SEQUENCE = re.compile(
 DRAFT_PAIR = re.compile(r"稿|论文|两篇|两份|\b(?:drafts?|papers?|manuscripts?)\b")
 CORRECTION_GOAL = re.compile(
         r"勘误|纠错|撤稿|更正|有误|需要纠正|(?:发现|报告)[^，。！？]{0,14}(?:错了|错误)|"
-    r"(?:数值|数字|计算|数据|表格|表[\d一二三四五六七八九十]+|结论)[^，。！？]{0,6}错了|"
+    r"(?:数值|数字|计算|数据|表格|表[\d一二三四五六七八九十]+|列名|图例|标题|单位|结论)[^，。！？]{0,10}(?:错了|写反|算反|有误)|"
     r"\b(?:correction|needs correcting|retract\w*|(?:found|noticed) (?:an? |the )?(?:error|mistake))\b")
 OUTREACH_GOAL = re.compile(r"解读(?:帖|稿|文章)|公众解读|对外介绍|\b(?:outreach|public explanation)\b")
 RESPONSIBILITY_GOAL = re.compile(
@@ -88,6 +93,13 @@ TRANSFER = re.compile(r"(?:同事|朋友|合作者|老师|编辑)[^。！？]{0,
 RESTRICTED_MANUSCRIPT = re.compile(r"(?:未公开|未发表|尚未刊出|保密)[^。！？]{0,15}(?:稿|论文|文章|手稿)|"
                                   r"(?:送审稿|投稿稿件)|\b(?:confidential|unpublished|submitted)\b"
                                   r"[^.!?]{0,22}\b(?:draft|manuscript|paper)\b")
+SUBMITTED_MATERIAL = re.compile(r"(?:送审|投稿|提交|投(?:来|了|的))[^。！？]{0,10}(?:稿|论文|文章|手稿)|"
+                                r"\b(?:submitted|under review)\b[^.!?]{0,20}\b(?:manuscript|paper|draft)\b")
+DELEGATED_REVIEW = re.compile(r"(?:同事|朋友|合作者|老师)[^。！？]{0,22}(?:接|受邀|收到|答应|负责)[^。！？]{0,15}(?:审|评)|"
+                               r"\b(?:colleague|friend)\b[^.!?]{0,35}\b(?:invited|asked|agreed)\b"
+                               r"[^.!?]{0,15}\b(?:review|referee)\b")
+REVIEW_HELP = re.compile(r"让我|请我|我能帮|要我|一起审|代审|帮忙看看|"
+                          r"\b(?:asked me|wants my help|can i help|co.review)\b")
 REVIEW_ACTION = re.compile(r"审|评估|评阅|评议|提意见|看稿|帮我看看|\b(?:review|assess|evaluate|referee)\b")
 OWN_MATERIAL = re.compile(r"(?:我|我们|自己的|我的|我们的)(?:自己)?的?(?:未公开|未发表|拟投)?(?:投稿)?(?:稿|论文|文章)|"
                           r"\b(?:my|our) (?:unpublished |submitted )?(?:own )?(?:draft|manuscript|paper)\b")
@@ -107,17 +119,22 @@ AI_AS_INSTRUMENT = re.compile(r"(?:用|借助|让|using |with )\s*(?:一款|一�
 FIGURE_PERMISSION = re.compile(r"能否|能不能|可不可以|能[^，。！？]{0,24}吗|允许|许可|稿约|期刊|投稿|是否|\b(?:allow\w*|permission|policy|may i|can i|journal)\b")
 PRESERVE_CREDIT = re.compile(r"(?:保留|不动|不改)[^，。！？]{0,7}(?:作者贡献声明|作者栏|署名)|"
                              r"\b(?:keep|preserve|retain)\b[^.!?]{0,22}\bauthor contributions\b")
-AUTHOR_CREDIT = re.compile(r"作者栏|作者名单|列(?:入|为)作者|谁.{0,8}署名|署名.{0,5}(?:资格|吗)|致谢.{0,10}作者|作者.{0,10}致谢")
+AUTHOR_CREDIT = re.compile(r"作者栏|作者名单|列(?:入|为)?作者|谁.{0,8}署名|署名.{0,5}(?:资格|吗)|致谢.{0,10}作者|作者.{0,10}致谢")
 INTEGRITY_CHECK = re.compile(r"挑数据|漏报|失败批次|篡改|伪造|文本复用|文本回收|抄袭|"
                              r"\b(?:fabrication|falsification|cherry.pick\w*|text reuse|plagiarism)\b")
 TEXT_REUSE = re.compile(r"(?:复用|照搬|逐字复制|引用原句)[^。！？]{0,18}(?:文字|段落|原句|旧稿|旧文)|"
                         r"(?:已发表|以前|上一篇)[^。！？]{0,16}(?:文字|段落|原句)[^。！？]{0,10}(?:复用|复制)|"
                         r"\b(?:reuse|copy)\b[^.!?]{0,24}\b(?:text|paragraph|passage|wording)\b")
+EARLIER_TEXT = re.compile(r"以前|之前|早前|上一篇|旧文|旧稿|既有稿|已发表|"
+                           r"\b(?:earlier|previous(?:ly)?|already published)\b")
+TEXT_UNIT = re.compile(r"方法段|段落|一段|原句|文字|表述|\b(?:section|paragraph|passage|wording|text)\b")
+COPY_ACTION = re.compile(r"复用|原封不动|照搬|搬过来|复制|借用|"
+                         r"\b(?:verbatim|reuse|copy|without changes|word.for.word)\b")
 COVER_LETTER = re.compile(r"投稿信|投稿附信|\b(?:submission|cover) letter\b")
 APPEAL = re.compile(r"申诉|复议|\b(?:editorial appeal|appeal (?:the|a) decision|request reconsideration)\b")
 VENUE_RISK = re.compile(r"掠夺性|期刊.{0,6}靠谱吗|期刊.{0,6}可信|核查.{0,6}收录|"
                         r"\b(?:predatory|journal (?:legitimacy|credibility))\b")
-REVIEW_MODE = re.compile(r"转投审稿|级联评审|透明评审|双盲|单盲|署名评审|"
+REVIEW_MODE = re.compile(r"转投审稿|级联评审|(?:透明|公开)(?:同行)?评审|双盲|单盲|署名评审|"
                          r"\b(?:portable|cascade|transparent|double.blind|single.blind) review\b")
 VENUE_CONTEXT = re.compile(r"期刊|编辑|转投|\b(?:journal|venue|editor|publisher)\b")
 PREFLIGHT = re.compile(r"投稿前.{0,10}(?:终检|试读|终审|检查)|(?:稿约|投稿指南).{0,10}(?:终检|逐项核对)|"
@@ -125,9 +142,11 @@ PREFLIGHT = re.compile(r"投稿前.{0,10}(?:终检|试读|终审|检查)|(?:稿�
 PUBLICATION_TOGETHER = re.compile(r"(?:回信|回复|答复|意见)(?:[信稿]|也|将来|之后){0,3}(?:会|将|要|可能)(?:和|与|随)[^，。！？]{0,17}(?:公开|刊出|发表)|"
                                   r"\b(?:reply|response|rebuttal)\b[^.!?]{0,45}\bpublished (?:with|alongside)\b")
 OUTREACH_CONTEXT = re.compile(r"面向(?:公众|同行).{0,9}(?:解读|推介)|社交平台.{0,10}(?:解读|推介)|"
+                              r"社交(?:媒体|平台).{0,5}(?:帖|推文)|科普.{0,5}(?:帖|稿|文章)|"
                               r"\b(?:plain.language summary|social media (?:post|summary))\b")
 RELEASED_PAPER = re.compile(r"(?:文章|论文|研究)[^。！？]{0,6}上线了|\b(?:paper|article) (?:is now|went) online\b")
-DRAFT_REQUEST = re.compile(r"(?:帮我|请你|请|替我|给我)(?:写|起草|拟)|帮我准备.{0,10}(?:一封|一段|一条)|"
+DRAFT_REQUEST = re.compile(r"(?:帮我|请你|请|替我|给我)"
+                           r"(?:(?:给|向)(?:责任编辑|编辑(?:部)?|期刊|读者|公众|同行))?(?:写|起草|拟)|帮我准备.{0,10}(?:一封|一段|一条)|"
                            r"(?:^|[.!?]\s+)(?:(?:could|would) you )?(?:please )?(?:draft|write|prepare) (?:a|an|the|my)\b")
 DEFER_DRAFT = re.compile(r"先别写|先不写|暂不(?:写|起草)|只(?:讨论|给建议)|"
                          r"\b(?:do not|don['’]t|no need to) (?:draft|write)\b")
@@ -141,13 +160,14 @@ class PublicationPlan(NamedTuple):
 def requires_intake(words, role=None, *, ambiguous_review=False):
     own_material = OWN_MATERIAL.search(words) or OWN_DRAFT_ACTION.search(words)
     third_party = THIRD_PARTY.search(words)
-    restricted_transfer = (RESTRICTED_MANUSCRIPT.search(words) and REVIEW_ACTION.search(words)
-                           and (third_party or (TRANSFER.search(words) and not own_material)))
+    protected = RESTRICTED_MANUSCRIPT.search(words) or SUBMITTED_MATERIAL.search(words)
+    transfer = TRANSFER.search(words) or (DELEGATED_REVIEW.search(words) and REVIEW_HELP.search(words))
+    restricted_transfer = protected and REVIEW_ACTION.search(words) and (third_party or (transfer and not own_material))
     if restricted_transfer:
         return True
     assigned = all(pattern.search(words) for pattern in
                    (REVIEW_ASSIGNMENT_ACTOR, REVIEW_ASSIGNMENT_RECIPIENT, REVIEW_ROLE_ACTION))
-    invitation = assigned or REVIEW_INVITATION.search(words)
+    invitation = assigned or REVIEW_INVITATION.search(words) or RECEIVED_REVIEW_INVITATION.search(words)
     ambiguous = (ambiguous_review and role is None and REVIEW_INVITATION_METADATA.search(words)
                  and not AUTHOR_REVIEW.search(words))
     return bool((invitation and not OWN_DRAFT_ACTION.search(words)) or ambiguous)
@@ -165,8 +185,9 @@ def focused_advice(task, words):
             return PublicationPlan("venue", "review-mode")
         if PREFLIGHT.search(words):
             return PublicationPlan("submission", "preflight")
+    reuse = TEXT_REUSE.search(words) or all(pattern.search(words) for pattern in (EARLIER_TEXT, TEXT_UNIT, COPY_ACTION))
     if (task in {"review", "diagnose", "revise"} and INTEGRITY_CHECK.search(words)
-            or task in {"writing", "review", "revise"} and TEXT_REUSE.search(words)):
+            or task in {"writing", "review", "revise"} and reuse):
         return PublicationPlan("responsibility", "integrity")
     if (task in {"writing", "review", "revise"} and AUTHOR_CREDIT.search(words)
             and not PRESERVE_CREDIT.search(words)):
@@ -195,7 +216,7 @@ def plan(task, goal, role=None, explicit=None):
         return PublicationPlan(explicit)
     released = PUBLISHED.search(words) or RELEASED_PAPER.search(words)
     if released:
-        if (task in {"review", "diagnose", "revise"} and CORRECTION_GOAL.search(words)
+        if (task in {"writing", "review", "diagnose", "revise"} and CORRECTION_GOAL.search(words)
                 and not DRAFT_REVISION_FROM_SOURCE.search(words)):
             return PublicationPlan("correction")
         if task in {"writing", "review"} and (OUTREACH_GOAL.search(words) or OUTREACH_CONTEXT.search(words)):

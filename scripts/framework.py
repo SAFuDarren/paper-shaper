@@ -62,7 +62,7 @@ def plan_command(args):
         return publication.packet(publication_task)
     if draft_file:
         section = args.section or planning_tasks.writing_section(args.goal)
-        if planning_tasks.writing_deliverable(args.goal):
+        if planning_tasks.writing_deliverable(args.goal, section=section):
             raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
         import section_draft
 
@@ -106,8 +106,9 @@ def plan_command(args):
         if requirements is not None:
             result["writing_requirements"] = requirements
     if args.task in writing_templates.load_config()["plan_tasks"] and (section or not exploratory):
+        template_scope = {"sections": result["sections"]} if result.get("sections") else {"section": section}
         templates = writing_templates.plan_view(venue_conventions.resolve(record), kinds=args.contribution,
-                                                section=section)
+                                                **template_scope)
         if compact:
             templates = [{"id": t["id"], "text": writing_templates.compact(t["text"])} for t in templates]
         result["templates"] = templates
