@@ -165,6 +165,10 @@ def check_files(work, args):
     if args.readback:
         checks, failures = readback(old_text, baseline, after, revised, args.readback)
         out.update(readback=checks, semantic_review_status="pending")
+        order = checks["before"]["order"]
+        if order:
+            out["source_order_action"] = ("locate_again" if "unverified" in order else
+                                          "check_for_earlier_support" if "reversed" in order else "retain_order")
         out["failures"].extend(failures)
     out["record_check"] = "FAIL" if out["failures"] else "PASS"
     return out

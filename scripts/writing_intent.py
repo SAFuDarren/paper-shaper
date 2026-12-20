@@ -13,7 +13,7 @@ ZH_UNIT = "|".join(label for label in sorted(LABELS, key=lambda x: (-len(x), x))
 EN_LABEL = rf"(?P<unit>{EN_UNIT})(?![\w-])"
 RESULT_REFERENCE = re.compile(r"(?:(?:把|将)\s*)?(?:这(?:个|条|项)|该)\s*结果\s*")
 ABSTRACT_COMPOUND = re.compile(r"\s+(?:algebra|analysis|concept|mathematical|model|proof|reasoning)\b", re.I)
-ZH_TRAIL = r"(?:的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段|里(?:面)?|中|内))?"
+ZH_TRAIL = r"(?:写得(?:怎么样|如何|好不好)|的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段|里(?:面)?|中|内))?"
 ZH_MODIFIER = (r"(?:(?:(?:这|该|本)篇(?:论文|文章|稿件|稿子)?|论文|文章|稿件|稿子|(?:系统|范围|叙述性|文献)?综述|我(?:们)?)的\s*)?"
                r"(?:(?:一?(?:段|份|版|个|节|条|句)|这(?:一?段|一?节|一?版|个|张|幅)|[几一二两三四五六七八九十0-9]+(?:个|版|条|句|段)|该)\s*)?"
                r"(?:(?:不超过|至多|最多|至少|约)?\s*\d+\s*(?:单词|字符|词|字|句)(?:以内|以上|左右)?的?\s*)?"
@@ -118,6 +118,13 @@ REVIEW_ARTICLE_REQUEST = re.compile(
     rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
     rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
     re.I,
+)
+
+
+CONDITIONAL_EDIT = re.compile(
+    r"有(?:必要|需要|问题|错误|错漏)(?:的地方)?(?:再|就|才|时)?|必要时|如需修改|酌情修改|"
+    r"\b(?:if|where|when) (?:really )?(?:needed|necessary|warranted|required)\b|"
+    r"\b(?:fix|correct|repair) (?:any |only )?(?:issues|errors|mistakes|problems)\b", re.I,
 )
 
 

@@ -57,7 +57,7 @@ def verify(task, goal, section, path, *, plan=None):
     if plan is None:
         plan = planning_tasks.packet(ROOT / "references", task, goal, (), section=section, compact=True)
     result = {key: plan[key] for key in ("contributions", "domains", "venue_types", "venue_conventions",
-                                         "editorial_checks", "principles", "research_next", "compact")
+                                         "editorial_checks", "principles", "research_next", "repair_check", "compact")
               if key in plan}
     result.update(scope="single_task", task=task, goal=goal, section=section, draft_sha256=digest,
                   writer_review_required=True, semantic_review_status="pending",

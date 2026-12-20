@@ -99,11 +99,13 @@ def parser(*, prog=None):
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON for drafts outside a workflow")
             s.add_argument("--compact", action="store_true", help="return compact review_brief and trimmed ladder summary (requires --review)")
         if name == "check-edit":
-            s.add_argument("--before", required=True)
-            s.add_argument("--after", help="revised file, omit only to inspect the source with --readback")
+            s.add_argument("--before", required=True, help="original file relative to work")
+            s.add_argument("--after", help="revised file relative to work, optional for source-only --readback")
             s.add_argument("--readback", type=Path,
                            help="local JSON with dependencies and/or preserve literals for check-edit")
-            for option in ("lines", "require-text", "forbid-text", "target-require-text", "target-forbid-text"):
+            s.add_argument("--lines", action="append", default=[], metavar="FIRST:LAST",
+                           help="allow changes within these inclusive source lines (1-based, repeatable)")
+            for option in ("require-text", "forbid-text", "target-require-text", "target-forbid-text"):
                 s.add_argument("--" + option, action="append", default=[])
             s.add_argument("--target-begin")
             s.add_argument("--target-end")

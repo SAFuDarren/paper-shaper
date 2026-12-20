@@ -47,18 +47,23 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
+REPAIR_CHECK = (
+    "先判是否需要改。按原文顺序走到推断处，只用此处和上文的信息实际复算或复述。"
+    "能得到原结论，就保留现有顺序和解释，后文给原理、前文给可独立读懂的结果是合理的。"
+    "若不能，指出缺哪项信息、首次用在哪里、导致什么误读。能就地补一句就不搬段。"
+    "无实质问题时说明核对结果，结束，不另写一版。可选优化单列。"
+)
 SEMANTIC_READBACK = (
-    "Read up to each inference. Can the intended reader already recover its meaning and basis? "
-    "Allow self-contained previews. For a suspected gap cite the passage, missing link and concrete impact. "
-    "If sound, keep it. Recheck the smallest authorized fix against the original rationale, comparison and evidence. "
-    "For literal dependencies or protected wording use check-edit --readback (references/manuscript-audit.md). "
-    "Mark missing evidence unverified."
+    "Check meaning at first use. Allow clear previews. For literal dependencies or protected wording use "
+    "check-edit --readback (references/manuscript-audit.md). Reread the smallest authorized change against "
+    "the original motivation, comparison rationale, evidence and constraints. Mark missing evidence unverified."
 )
 REVIEW_STEPS = (
-    "Review the requested scope read-only. Reconstruct the central claim and conditions before looking for faults.",
+    "Review the requested scope read-only. Reconstruct the central claim and conditions.",
+    REPAIR_CHECK,
     SEMANTIC_READBACK,
-    "Try to refute each finding from the manuscript and sources. Verify scan results. Rank only defensible problems. "
-    "Report coverage and limits. A review may have no material findings. Keep optional enhancements separate.",
+    "Try to refute each finding from the text and sources. Verify scan candidates. Prioritize supported gaps "
+    "with their location, consequence and smallest remedy. A review may have no material findings. State limits.",
 )
 DIAGNOSE_STEPS = (
     "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
@@ -270,6 +275,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
 
     editorial_request = task in {"review", "revise"}
     research = research_intent.topics(task, text if editorial_request else goal, section=section)
+    conditional = task == "revise" and not deliverable and writing_intent.CONDITIONAL_EDIT.search(text)
     organization = (editorial_request and not (section or deliverable) and research == ("story",)
                     and not writing_intent.COMPREHENSIVE_REVIEW.search(text))
     early = research_intent.early_shaping(task, goal, research)
@@ -307,6 +313,8 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
             )
         elif organization:
             result["review_steps"][0] = "Review the requested organization read-only. Follow the text and its evidence."
+    if conditional:
+        result["repair_check"] = REPAIR_CHECK
     if task in {"writing", "revise"} and not (deliverable or section in {"title", "abstract", "caption"}):
         result["writer_review"] = SEMANTIC_READBACK
     result["principles"] = [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}

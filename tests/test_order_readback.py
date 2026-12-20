@@ -33,8 +33,10 @@ class OrderReadback(unittest.TestCase):
         self.assertEqual(sorted(self.old.read_text().split()), sorted(self.new.read_text().split()))
         good = self.check("--before", "new.md")
         self.assertEqual(good["readback"]["before"]["order"], ["in_order"])
+        self.assertEqual(good["source_order_action"], "retain_order")
         bad = self.check("--before", "old.md", code=1)
         self.assertEqual(bad["readback"]["before"]["order"], ["reversed"])
+        self.assertEqual(bad["source_order_action"], "check_for_earlier_support")
         fixed = self.check("--before", "old.md", "--after", "new.md")
         self.assertEqual(fixed["readback"]["before"], bad["readback"]["before"])
         self.assertEqual(fixed["readback"]["after"], good["readback"]["before"])
@@ -74,6 +76,17 @@ class OrderReadback(unittest.TestCase):
             self.assertIn("check-edit --readback", str(packet[key]))
         self.check("--before", "old.md", code=2,
                    rule={"dependencies": [{"before": ["one", "two"], "after": "bad"}]})
+
+    def test_conditional_repair_travels_with_the_section_and_preserves_explicit_rewrites(self):
+        base = ("plan-task", "--task", "revise", "--compact", "--goal")
+        for goal in ("看看这段结果写得如何，有问题再改。", "Revise the results only if necessary."):
+            plan = json.loads(run_framework(*base, goal).stdout)
+            self.assertEqual(plan["section"], "results")
+            self.assertTrue(plan["repair_check"])
+            final = json.loads(run_framework(*base, goal, "--draft-file", self.old).stdout)
+            self.assertEqual(final["repair_check"], plan["repair_check"])
+        explicit = json.loads(run_framework(*base, "Rewrite the results, retaining 'if necessary'.").stdout)
+        self.assertNotIn("repair_check", explicit)
 
     def test_tex_comment_is_not_a_definition(self):
         source = self.root / "paper.tex"

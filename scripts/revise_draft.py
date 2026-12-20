@@ -109,7 +109,7 @@ def revision_context(goal, section, contributions, domains, reader_scan):
     plan = planning_tasks.packet(REFERENCES, "revise", DEFAULT_GOAL if goal is None else goal, contributions,
                                  domains=domains, compact=True, section=section, features=features)
     context = {key: plan[key] for key in ("goal", "section", "sections", "contributions", "domains",
-                                          "deliverable", "editorial_checks", "research_next") if key in plan}
+                                          "deliverable", "repair_check", "editorial_checks", "research_next") if key in plan}
     lenses = set(plan["contributions"]) | set(plan.get("domains", ()))
     if lenses:
         context["principles"] = [row for row in plan["principles"] if row["id"] in lenses]
