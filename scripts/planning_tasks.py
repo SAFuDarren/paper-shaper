@@ -47,13 +47,16 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
+SEMANTIC_READBACK = (
+    "Read in order. Apply checks warranted by the request, text and verified venue rules. Cite the affected passage, "
+    "evidence, consequence and smallest repair. Check exceptions and counterevidence, then reread the change. "
+    "Mark missing evidence unverified and keep sound text intact."
+)
 REVIEW_STEPS = (
-    "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
-    "contribution, claim scope, evidence, narrative and placement of results.",
-    "Verify machine findings against the manuscript. Compare substantive claims with their supporting proof, "
-    "data or source passages. Mark an assessment unverified when the evidence needed to make it is unavailable.",
-    "For each material issue, give its priority, manuscript location, applicable criterion and why it matters. "
-    "Give the smallest useful correction or additional check. State the parts you could review.",
+    "Review the supplied manuscript and evidence read-only. Follow the requested goal and scope.",
+    SEMANTIC_READBACK,
+    "Verify scan candidates against the manuscript and its sources. Give the material findings in priority order "
+    "and state which parts and evidence you could inspect.",
 )
 DIAGNOSE_STEPS = (
     "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
@@ -128,8 +131,6 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
         return {}
     rules = read_principles([base / "editorial-practice.md"])
     checks = {name: rules["edit-" + name] for name in groups}
-    if task == "shaping":
-        return {key: editorial_rule_lines(body)[0].partition("：")[2] for key, body in checks.items()}
     if compact:
         return {key: "\n".join("- " + line for line in editorial_rule_lines(body)) for key, body in checks.items()}
     return checks
@@ -260,10 +261,16 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
 
     import research_intent
 
-    research = research_intent.topics(task, goal, section=section)
+    editorial_request = task in {"review", "revise"}
+    research = research_intent.topics(task, text if editorial_request else goal, section=section)
+    organization = (editorial_request and not (section or deliverable) and research == ("story",)
+                    and not writing_intent.COMPREHENSIVE_REVIEW.search(text))
     early = research_intent.early_shaping(task, goal, research)
     check_task = "contribution" if early else "narrative" if deliverable and not section else task
     general = ("argument",) if deliverable and not section else TASKS["contribution" if early else task]
+    if organization:
+        check_task = "organization"
+        general = ("argument", "narrative", "reader-model")
     core = tuple(dict.fromkeys(key for unit in sections or (section,)
                                for key in editorial.principles(task, general, contributions, unit)))
     paths = [base / "evaluation-methods.md"]
@@ -312,7 +319,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         ))
     if checks:
         result["editorial_checks"] = checks
-    if research:
+    if research and research != ("story",):
         result["research_next"] = research_intent.next_step(research)
     if task == "writing" or (task == "revise" and (section or deliverable)):
         if deliverable:
@@ -328,7 +335,13 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if task == "review":
         result["review_steps"] = list(REVIEW_STEPS)
         if section:
-            result["review_steps"][0] = f"Review only {section}. Consult other sections to verify claims in scope."
+            result["review_steps"][0] = (
+                f"Review only {section}, read-only. Consult other sections to verify claims in scope."
+            )
+        elif organization:
+            result["review_steps"][0] = "Review the requested organization read-only. Follow the text and its evidence."
+    if task in {"writing", "revise"} and not (deliverable or section in {"title", "abstract", "caption"}):
+        result["writer_review"] = SEMANTIC_READBACK
     if task == "diagnose":
         result["diagnose_steps"] = list(DIAGNOSE_STEPS)
     if task == "venue":

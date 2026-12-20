@@ -84,6 +84,7 @@ def parser(*, prog=None):
             s.add_argument("--review", action="store_true",
                            help="with --existing, run standard scans and attach a scoped review brief")
             add_evidence_scope(s)
+            s.add_argument("--goal", help="carry the requested review focus and constraints (requires --review)")
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
             s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
             s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
@@ -108,6 +109,8 @@ def parser(*, prog=None):
                            choices=["1", "2", "3", "4", "skeleton", "displays", "paragraphs", "sentences"],
                            help="verify edits stay within the named four-pass revision boundary")
         if name == "revise-draft":
+            add_evidence_scope(s)
+            s.add_argument("--goal", help="carry the requested revision scope and constraints")
             s.add_argument("--entry", required=True, help="root-relative main .tex entry file")
             s.add_argument("--aux", help="optional root-relative .aux file for page positions")
             s.add_argument("--terms", type=Path, help="optional local terms JSON for wording lint")

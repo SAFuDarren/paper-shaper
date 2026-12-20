@@ -60,14 +60,7 @@ def plan_command(args):
         import publication
 
         return publication.packet(publication_task)
-    if draft_file:
-        section = args.section or planning_tasks.writing_section(args.goal)
-        if planning_tasks.writing_deliverable(args.goal, section=section):
-            raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
-        import section_draft
-
-        return section_draft.verify(args.task, args.goal, section, draft_file)
-    if selected and selected.focus:
+    if selected and selected.focus and not draft_file:
         import publication
 
         guidance = publication.guidance(selected, draft=requests_draft(args.goal))
@@ -76,7 +69,7 @@ def plan_command(args):
                 raise WorkflowError("--venue-evidence is available for the venue task")
             guidance["venue_evidence"] = planning_records.scoped_venue_evidence(load(args.venue_evidence))
         return guidance
-    if publication_task in {"correction", "outreach"}:
+    if publication_task in {"correction", "outreach"} and not draft_file:
         import publication
 
         return publication.packet(publication_task)
@@ -99,6 +92,12 @@ def plan_command(args):
             result["venue_conventions_record"] = record
     section = result.get("section")
     exploratory = result.get("deliverable") in {"outline", "approach"}
+    if draft_file:
+        if exploratory:
+            raise WorkflowError("--draft-file validates prose. Use plain plan-task for an outline or approach.")
+        import section_draft
+
+        return section_draft.verify(args.task, args.goal, section, draft_file, plan=result)
     if args.task in {"writing", "revise"} and section and not exploratory:
         import section_draft
 
@@ -133,10 +132,23 @@ def plan_command(args):
     return result
 
 
-def check_invited_audit(args):
+def check_manuscript_intake(args):
     """Check the intake before resolving project files, audit specs, or providers."""
-    if args.command != "audit" or (args.review_role != "invited" and not args.review_intake):
+    if args.command not in {"audit", "revise-draft"}:
         return None
+    from publication_intent import requires_intake
+
+    role = getattr(args, "review_role", None)
+    intake = getattr(args, "review_intake", None)
+    sensitive = requires_intake((args.goal or "").casefold(), role,
+                                ambiguous_review=True, manuscript_operation=True)
+    if role != "invited" and not intake and not sensitive:
+        return None
+    import publication
+
+    if args.command == "revise-draft":
+        # A review intake authorizes read-only access within the recorded scope.
+        return publication.packet("review-intake")
     entry = args.entry
     if not args.work or not args.review or not entry or any(
             (args.spec, args.previous, args.terms, args.conventions, args.aux,
@@ -144,10 +156,14 @@ def check_invited_audit(args):
         raise WorkflowError("invited audit needs --existing --review --entry and a self-contained approved bundle")
     if not args.existing:
         raise WorkflowError("invited audit requires --existing to avoid unrelated workflow state")
-    record = load(args.review_intake) if args.review_intake else None
-    import publication
-
+    record = load(intake) if intake else None
     return publication.packet("review-intake", record, work=args.work, entry=entry)
+
+
+def scoped_audit(args):
+    return args.command == "audit" and (
+        args.existing or args.review or args.domain or args.contribution or args.section or args.goal is not None
+    )
 
 
 def publication_command(args):
@@ -165,7 +181,7 @@ def main(argv=None):
     try:
         if sys.version_info < (3, 9) and args.command != "doctor":
             raise WorkflowError("Python 3.9 or newer is required; run doctor with the intended interpreter")
-        invited = check_invited_audit(args)
+        invited = check_manuscript_intake(args)
         if invited is not None and not invited.get("local_review_permitted_as_recorded"):
             result = {**invited, "ok": False, "manuscript_access": "blocked"}
         elif args.command == "doctor":
@@ -191,7 +207,7 @@ def main(argv=None):
                       "packet_recovery": "same-ID attach with fewer lines; detach excerpt while retaining source hash; retire-input --path OLD --reason TEXT after reopening to explicitly retire a moved/deleted input, then attach its replacement. No automatic task splitting.",
                       "architecture_changes": "reopening R05 or an earlier dependency retires writing nodes and revokes old unit writing authority; authorize --unit all|UNIT [--author-voice ...] authorizes after the new architecture is approved",
                       "provider_versions": "bind before task; --resource pins each selected provider file; changed versions require reopen/rebind",
-                      "manuscript_audit": "audit --existing WORK --entry main.tex [--review] [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
+                      "manuscript_audit": "audit --existing WORK --entry main.tex [--review [--goal GOAL]] [--hygiene] [--ladder [--aux FILE] [--all-findings]] [--wording [--terms FILE]] or --spec SPEC [--previous]",
                       "decision_cards": "Under craft_contract 2, an R04 placement outside main or with change add|remove answers boundary.required/extension/self_defeating (yes|no|n/a with a one-line reason) and carries card {recommendation, rule, tradeoff{benefit,risk,wording}, options[{where,label}]}; adding to main needs required=yes. submit derives the card choices; an unanswered card keeps its recommendation. revise-draft --decisions FILE puts cards in the pass-1 plan",
                       "selfcheck_and_revise_draft": "selfcheck WORK [--draft FILE] [--retelling FILE] [--visual-checks FILE] runs layer checks and binds report_sha256; revise-draft SOURCE_ROOT --entry main.tex [--compact] [--passes FILE] plans or verifies the four-pass revision flow with check-edit --pass skeleton|displays|paragraphs|sentences",
                       "rebuttal_audit": "audit-rebuttal WORK --spec SPEC uses exact R08 deliveries; --existing uses pinned source-root drafts",
@@ -244,8 +260,9 @@ def main(argv=None):
                     conventions=load(args.conventions) if args.conventions else None,
                     decisions=load(args.decisions) if args.decisions else None,
                     compact=args.compact,
+                    goal=args.goal, section=args.section, contributions=args.contribution, domains=args.domain,
                 )
-            elif args.command == "audit" and (args.existing or args.review or args.domain or args.contribution or args.section):
+            elif scoped_audit(args):
                 result = audit_manuscript(None, work, args)
                 if invited is not None:
                     result["review_intake"] = invited

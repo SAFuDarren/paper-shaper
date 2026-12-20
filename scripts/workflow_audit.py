@@ -89,7 +89,10 @@ def _compact_ladder(ladder_report):
 
 
 def audit_manuscript(state, work, args):
+    goal = getattr(args, "goal", None)
     if not args.review:
+        if goal is not None:
+            raise WorkflowError("--goal requires --review for audit")
         if args.section:
             raise WorkflowError("--section requires --review for audit")
         if args.domain or args.contribution:
@@ -106,7 +109,8 @@ def audit_manuscript(state, work, args):
     skim_path = "mixed" if len(profiles) == 2 else next(iter(profiles), "auto")
     report = _audit_manuscript(state, work, scan, skim_path=skim_path)
     features = editorial.manuscript_features(report["ladder"]["ladder"])
-    brief = planning_tasks.packet(ROOT / "references", "review", "Review the existing manuscript",
+    brief = planning_tasks.packet(ROOT / "references", "review",
+                                  goal if goal is not None else "Review the existing manuscript",
                                   args.contribution, domains=args.domain, compact=compact,
                                   section=args.section, features=features)
     if compact and not args.render_md and "ladder" in report:

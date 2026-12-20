@@ -22,7 +22,7 @@ EN_MODIFIER = (r"(?:(?:only|just|a|an|the|my|our|this|short|brief|concise|struct
                r"\d+[- ](?:word|sentence|character))\s+)*")
 ZH_LABEL = rf"(?P<unit>{ZH_UNIT}|{EN_UNIT}){ZH_TRAIL}(?=$|[\s，,。.!！？?：:；;、）)]|[和与及])"
 EN_VERB = r"\b(?:write|draft|compose|revise|rewrite|edit|polish|review|outline|structure|plan|check|shorten|tighten|improve|suggest)"
-ZH_VERB = r"(?:重写|改写|撰写|起草|交付|交|写|修改|润色|审查|检查|核对|精简|压缩|改|拟|起|想|给(?:我|我们)?)"
+ZH_VERB = r"(?:重写|改写|撰写|起草|交付|交|写|修改|润色|审查|检查|核对|看一下|看一看|看看|看|精简|压缩|改|拟|起|想|给(?:我|我们)?)"
 QUOTED = re.compile(r"""“[^”]*”|‘[^’]*’|《[^》]*》|"[^"\n]*"|(?<!\w)'[^'\n]+'(?!\w)|\x60[^\x60\n]*\x60""")
 EXCLUSION = re.compile(
     rf"(?:\b(?:do not|don't|without)(?:\s+changing)?\s+|(?:不(?:要|必|用)?|别|勿)"
@@ -37,7 +37,7 @@ WHOLE_REQUEST = re.compile(
     re.I,
 )
 OBJECT_PATTERNS = tuple(re.compile(pattern, re.I) for pattern in (
-    rf"(?:{EN_VERB}|\b(?:I|we)\s+(?:need|want))\s+{EN_MODIFIER}{EN_LABEL}",
+    rf"(?:{EN_VERB}|\b(?:I|we)\s+(?:need|want))\s+(?:(?:how|whether)\s+)?{EN_MODIFIER}{EN_LABEL}",
     rf"\b(?:outline|approach|plan|advice|guidance|ideas)\s+(?:for|of|on)\s+{EN_MODIFIER}{EN_LABEL}",
     rf"^(?:for\s+)?{EN_MODIFIER}{EN_LABEL}(?=\s*[:,])",
     rf"{ZH_VERB}\s*(?:成|出|一下)?\s*{ZH_MODIFIER}{ZH_LABEL}",
@@ -116,6 +116,13 @@ REVIEW_ARTICLE_REQUEST = re.compile(
     rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
     rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
     rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
+    re.I,
+)
+
+
+COMPREHENSIVE_REVIEW = re.compile(
+    r"全面|整体质量|所有问题|各方面|(?:再|然后)(?:看|审|检查|核对)(?:全文|整稿)|"
+    r"\b(?:(?:full|comprehensive|overall) (?:peer[- ]?)?review|every aspect|all issues)\b",
     re.I,
 )
 

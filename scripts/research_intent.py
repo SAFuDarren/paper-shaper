@@ -3,10 +3,17 @@
 import re
 
 
-_TASKS = {"contribution", "shaping", "strengthening", "diagnose", "results", "review"}
+_TASKS = {"contribution", "shaping", "strengthening", "diagnose", "results", "review", "revise"}
 # An alternative can be an explicit subject or a combination within one sentence.
 # Combining ideas allows natural word order without requiring a prescribed command phrase.
 _CUES = (
+    (("story",), (
+        (r"故事线|主线|段落组织|篇章结构|叙事(?:结构|组织|顺序|逻辑)|"
+         r"\b(?:narrative (?:flow|arc|structure)|(?:the|its|our) narrative\b(?! review)|storyline|"
+         r"argument flow|paragraph organi[sz]ation|coherence)\b",),
+        (r"章节|段落|论证|证据|结果|\b(?:sections?|paragraphs?|argument|evidence|results?)\b",
+         r"顺序|调序|衔接|结构|排布|\b(?:sequence|order|transitions?|placement|organi[sz]ation)\b"),
+    )),
     (("topic-choice",), (
         (r"选题|立题|开题",),
         (r"研究|课题|方向|想法|research|study|topic|idea|direction",
@@ -106,6 +113,10 @@ def topics(task, goal, *, section=None):
     selected = []
     for keys, alternatives in _PATTERNS:
         if discussion and keys != ("evidence-scope",):
+            continue
+        if keys == ("story",) and task not in {"review", "revise"}:
+            continue
+        if task == "revise" and keys != ("story",):
             continue
         if any(all(pattern.search(text) for pattern in group) for text in sentences for group in alternatives):
             selected.extend(keys)

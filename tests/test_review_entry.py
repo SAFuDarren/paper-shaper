@@ -76,11 +76,69 @@ class ReviewEntryTest(unittest.TestCase):
         self.assertIn(brief["review_steps"][0], report)
         self.assertIn(brief["principles"][0]["text"], report)
 
+    def test_review_goal_infers_scope_without_overriding_a_whole_manuscript_request(self):
+        goals = (
+            ("请看引言，写法符合规范吗？", "intro"),
+            ("Can you check whether our introduction sets up the problem?", "intro"),
+            ("Review only the results; do not edit the manuscript.", "results"),
+            ("先看引言再看全文。", None),
+            ("看看我的文章有什么问题。", None),
+        )
+        for goal, section in goals:
+            with self.subTest(goal=goal):
+                options = ("--goal", goal, "--compact")
+                audit = json.loads(self.audit("--review", *options))["review_brief"]
+                plan = json.loads(self.cli("plan-task", "--task", "review", *options))
+                self.assertEqual(audit["goal"], goal)
+                self.assertEqual(audit.get("section"), section)
+                self.assertEqual(audit["review_steps"], plan["review_steps"])
+                if section == "intro":
+                    self.assertIn("intro", audit["editorial_checks"])
+                    self.assertNotIn("story", audit["editorial_checks"])
+                else:
+                    self.assertIn("story", audit["editorial_checks"])
+                self.assertFalse({"display", "supplement"} & audit["editorial_checks"].keys())
+        self.assertIn(goals[0][0], self.audit("--review", "--goal", goals[0][0], "--render-md"))
+        self.assertEqual(self.draft.read_bytes(), SYNTHETIC_DRAFT.encode("utf-8"))
+
+    def test_organization_focus_loads_reading_order_standards_and_excludes_unrelated_checks(self):
+        goals = ("请检查整篇叙事和段落组织，我的主线哪里断了？",
+                 "结果顺序感觉不对，检查前后衔接和证据安排。",
+                 "Check whether the evidence appears in the right order.")
+        for goal in goals:
+            with self.subTest(goal=goal):
+                focused = json.loads(self.audit("--review", "--goal", goal, "--compact"))["review_brief"]
+                self.assertEqual(set(focused["editorial_checks"]), {"story", "prose"})
+                self.assertEqual([item["id"] for item in focused["principles"]],
+                                 ["argument", "narrative", "reader-model"])
+        for goal in ("全面审稿，包括叙事和段落组织。", "Review the narrative review of blood flow results."):
+            with self.subTest(goal=goal):
+                broad = json.loads(self.audit("--review", "--goal", goal))["review_brief"]
+                self.assertTrue({"appraise", "focus", "story", "prose", "adverse", "credit"}
+                                <= broad["editorial_checks"].keys())
+
+    def test_intake_from_goal_precedes_resolution_of_audit_and_revision_paths(self):
+        missing = self.root / "absent"
+        goal = "A colleague forwarded an unpublished manuscript. Is the argument clear?"
+        aud = json.loads(self.cli("audit", missing, "--existing", "--review",
+                                  "--entry", "main.tex", "--goal", goal, code=1))
+        revision = json.loads(self.cli("revise-draft", missing, "--entry", "main.tex",
+                                       "--goal", goal, code=1))
+        for result in (aud, revision):
+            self.assertEqual(result["task"], "review-intake")
+            self.assertEqual(result["manuscript_access"], "blocked")
+        self.assertFalse(missing.exists())
+        own = json.loads(self.audit("--review", "--goal", "Review my own unpublished draft."))
+        self.assertIn("review_brief", own)
+        self.assertNotIn("review_intake", own)
+
     def test_flags_fail_closed_and_legacy_audit_stays_explicit(self):
         flags = json.loads(self.audit(code=2))
         self.assertIn("at least one check flag", flags["error"])
         scope = json.loads(self.audit("--hygiene", "--domain", "physics-math", code=2))
         self.assertIn("--review", scope["error"])
+        goal = json.loads(self.audit("--hygiene", "--goal", "Review the order", code=2))
+        self.assertIn("--goal requires --review", goal["error"])
         workflow = json.loads(self.cli("audit", self.root, "--review", code=2))
         self.assertIn("--existing", workflow["error"])
         invalid_domain = json.loads(self.audit("--review", "--domain", "unlisted", code=2))

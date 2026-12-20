@@ -17,23 +17,23 @@ metadata:
 
 - **“帮我写个英文摘要，120 词内”** → `plan-task --task writing --section abstract --goal "实际要求" --contribution 类型 --compact`。取该节规则即可。只要提纲或思路时按要求交付。图注用 `--section caption`，保留图型和原文要求。
 - **“用这些结果给我写一篇论文”** → 按[初稿流程](references/first-draft.md)用 `first-draft 项目 --source 材料 --goal "写作要求" --compact`（敏感要求写入本地简报，勿放入命令行），自行准备评估、写完整稿、核稿和返修。只在缺少决定性信息且无法收窄时集中问一次。
-- **“把这版全文改好”** → LaTeX 用 `revise-draft 目录 --entry main.tex --compact`，按 `pass_checklists` 分遍修改，用 `check-edit --pass` 守住编辑边界。
+- **“把全文改好”** → LaTeX 用 `revise-draft 目录 --entry main.tex --goal "实际要求" --compact`，依 `pass_checklists` 改，用 `check-edit --pass` 守边界。
 - **只改一节** → `plan-task --task revise --section 节名 --goal "实际要求" --compact`。对照原文只动该节。
 - **“分阶段一起写，每步给我看”** → `init 工作目录 --project-root 项目`，见下方正式流程。
 
 写前核读者、语言、篇幅、文体、稿约和须留或禁止的内容。未指明时沿用原稿和作者选择。先核结果和条件，再写解释与边界。标题摘要最后定稿。模板为默认，稿约冲突时说明，主张按证据。
 
-交稿前对照请求逐项检查，实测字数，核数字、符号、量词、引文与原始证据。有 `writing_requirements` 时，用同一命令加 `--draft-file PATH` 核待交的单节纯文本，再完成语义核对。先自行修正，再交正文或文件，必要时列待定事项。只要正文时省去过程和内部编号。
+交稿前按原标准回读。核字数、数字、量词、引文与证据。单节用原命令加 `--draft-file PATH`，重核语义与前后依赖。先修正再交付。只要正文时省去过程。
 
 ## 其他入口
 
 - 选题或假设失效用 `plan-task --task contribution`。验证、反证或外推选 `diagnose` 或 `strengthening`，给最小检查和停手条件。
 - 讨论成果如何成文用 `plan-task --task shaping --goal 问题`。单项选 `contribution`、`venue`、`narrative`、`results`、`strengthening`、`diagnose` 或 `xray`。推荐具体投向前按 `venue_steps` 核 `--venue-evidence`，已有惯例传 `--conventions`。
-- 作者自审或模拟审稿用 `audit 目录 --existing --review --entry main.tex --compact`，有规格用 `--spec` 代入口。其他格式选 `plan-task --task review --goal 问题 --compact`。按 `review_brief` 或任务包给出优先级、位置、标准和最小修正，缺证标待核。
+- 自审用 `audit 目录 --existing --review --entry main.tex --goal "实际要求" --compact`，有规格用 `--spec`。其他格式用 `plan-task --task review --goal 问题 --compact`。依目标与正文选规则，给原句、缺口、依据、最小修法和复核，缺证待核。
 - 作图用 `plan-task --task figures --goal 问题 --compact --discover-skills`，先判图、表或文字，再选图型、出图和验图。
 - 回审用 `plan-task --task rebuttal --goal 问题`。涉及核改动时按[回审核查](references/manuscript-audit.md#check-responses-to-reviewer-comments)跑 `audit-rebuttal`，对照原意见和前后版本。
 
-已知只处理一节就直接传 `--section`。综述或其大纲选 `review-article`。按需传 `--contribution` 和 `--domain`，选项见命令帮助。先用 `--compact`，遇到例外再展开同一范围。
+已知只处理一节就直接传 `--section`。综述或其大纲选 `review-article`。按需传 `--contribution` 和 `--domain`，选项见命令帮助。先用 `--compact`。
 
 ## 受托审稿、投稿与发表后的事项
 
