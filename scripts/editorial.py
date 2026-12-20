@@ -102,7 +102,7 @@ def groups(task, kinds, *, section=None, features=None, reporting=()):
     if not section and task in {"review", "readback"} and features and "discussion" in features:
         names.append("discussion")
     if (task in {"writing", "review", "diagnose", "strengthening", "first-draft", "readback", "results"}
-        or (task == "revise" and section)) and (
+        or (task == "revise" and (section or features is not None))) and (
             not section or section in {"methods", "results", "discussion"}):
         if MEASURED.intersection(kinds):
             names.append("compare")

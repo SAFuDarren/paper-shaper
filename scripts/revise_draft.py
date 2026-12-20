@@ -3,8 +3,10 @@
 from difflib import unified_diff
 from pathlib import Path
 
+import manuscript_audit as ma
 import edit_scope
 import editorial
+import review_trace
 import ladder_scan as ls
 import planning_tasks
 import selfcheck
@@ -94,6 +96,12 @@ def _compact_ladder(ladder_report):
     }
 
 
+def draft_identity(draft):
+    # A standalone source retains its historical content digest.
+    digest = draft["entry_sha256"] if len(draft["files"]) == 1 and draft["complete"] else draft["source_sha256"]
+    return {"draft_sha256": digest, "entry_sha256": draft["entry_sha256"], "draft": draft}
+
+
 def _compact_selfcheck(sc):
     return {
         "passed": sc.get("passed"),
@@ -104,16 +112,18 @@ def _compact_selfcheck(sc):
     }
 
 
-def revision_context(goal, section, contributions, domains, reader_scan):
+def revision_context(goal, section, contributions, domains, reader_scan, draft, files, record=None):
     features = editorial.manuscript_features(reader_scan["ladder"])
+    cues = {} if contributions else review_trace.infer(files, draft["entry"], reader_scan["ladder"])
     plan = planning_tasks.packet(REFERENCES, "revise", DEFAULT_GOAL if goal is None else goal, contributions,
-                                 domains=domains, compact=True, section=section, features=features)
+                                 domains=domains, compact=True, section=section, features=features, inferred=cues)
     context = {key: plan[key] for key in ("goal", "section", "sections", "contributions", "domains",
                                           "deliverable", "repair_check", "editorial_checks", "research_next") if key in plan}
     lenses = set(plan["contributions"]) | set(plan.get("domains", ()))
     if lenses:
         context["principles"] = [row for row in plan["principles"] if row["id"] in lenses]
-    return context
+    trace = review_trace.verify(plan, draft, files, cues, record, revision=True)
+    return {"verification": trace, "semantic_review_status": trace["semantic_review_status"], **context}
 
 
 def validate_pass_request(context, passes_spec):
@@ -156,9 +166,17 @@ def pass_text(spec):
     return Path(str(spec)).read_text(encoding="utf-8-sig")
 
 
+def scan_revision(root, entry, files, aux_path, terms, severity, conventions):
+    ladder = ls.scan(root, [entry], files=files, aux_path=aux_path, all_findings=True,
+                     thresholds=venue_conventions.effects(conventions)["thresholds"] or None)
+    report = selfcheck.run_checks(root, [entry], files=files, aux_path=aux_path, terms=terms,
+                                  severity_threshold=severity, conventions=conventions, ladder_report=ladder)
+    return ladder, report
+
+
 def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_spec=None,
                      out_dir=None, severity_threshold="medium", conventions=None, decisions=None,
-                     compact=False, goal=None, section=None, contributions=(), domains=()):
+                     compact=False, goal=None, section=None, contributions=(), domains=(), readback=None):
     """Run existing-draft ladder extraction, candidate proposal, and four scoped revision passes."""
     root = Path(source_root).resolve()
     entry_path = core.file_path(root, entry)
@@ -166,19 +184,16 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
         raise ValueError("draft entry is missing: " + entry)
 
     values = venue_conventions.resolve(conventions)
-    initial_ladder = ls.scan(root, [entry], aux_path=aux_path, all_findings=True,
-                             thresholds=venue_conventions.effects(values)["thresholds"] or None)
+    files = ma.Files(root)
+    initial_ladder, initial_sc = scan_revision(root, entry, files, aux_path, terms, severity_threshold, values)
     candidates = propose_candidates(initial_ladder)
-    context = revision_context(goal, section, contributions, domains, initial_ladder)
-    context.update(semantic_review_status="pending", draft_sha256=core.digest(entry_path),
-                   semantic_readback=planning_tasks.SEMANTIC_READBACK + " Compare each candidate against its "
+    context = revision_context(goal, section, contributions, domains, initial_ladder, initial_sc["draft"], files,
+                               None if passes_spec else readback)
+    context.update(semantic_readback=planning_tasks.SEMANTIC_READBACK + " Compare each candidate against its "
                    "preceding accepted text. Use check-edit to verify approved bounds, then reread the "
                    "accepted passages and trace any changed claims to their sources.")
     validate_pass_request(context, passes_spec)
-    initial_sc = selfcheck.run_checks(
-        root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
-        conventions=values,
-    )
+    context.update(draft_identity(initial_sc["draft"]))
     repair_plan = mechanical_plan(initial_sc["findings"], decisions, values)
     checklists = craft_checklists.for_passes(values)
 
@@ -206,13 +221,13 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
         return plan_out
 
     # Execute and verify each declared pass sequentially on an isolated copy (or out_dir)
-    current_text = entry_path.read_text(encoding="utf-8-sig")
+    current_text = files.read(entry)
+    accepted_reader = initial_ladder
     prev_sc = initial_sc
     pass_results = []
     out_path = Path(out_dir).resolve() if out_dir else None
     dest = preview_destination(out_path, root, entry, initial_ladder["checked_tex_files"]) if out_path else None
     current_checks = context.get("editorial_checks", {})
-    current_sha256 = context["draft_sha256"]
 
     import tempfile
     with tempfile.TemporaryDirectory(prefix="ps-revise-draft-") as scratch:
@@ -233,15 +248,12 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
                 fromfile=f"{entry} (before {pname})",
                 tofile=f"{entry} (after {pname})",
             ))
-            work_entry.write_text(next_text, encoding="utf-8")
-            sc_after = selfcheck.run_checks(
-                work_root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
-                conventions=values, include_ladder=True,
-            )
-            reader_scan = sc_after.pop("reader_scan")
-            del sc_after["report_sha256"]
-            sc_after["report_sha256"] = core.packed(sc_after)
-            updated = revision_context(goal, section, contributions, domains, reader_scan)
+            previous_bytes = work_entry.read_bytes()
+            work_entry.write_bytes(next_text.encode("utf-8"))
+            candidate_files = ma.Files(work_root)
+            reader_scan, sc_after = scan_revision(work_root, entry, candidate_files, aux_path, terms,
+                                                  severity_threshold, values)
+            updated = revision_context(goal, section, contributions, domains, reader_scan, sc_after["draft"], candidate_files)
             candidate_checks = updated.get("editorial_checks", {})
             gaming = selfcheck.check_metric_gaming(prev_sc["findings"], sc_after["findings"],
                                                    before_report=prev_sc, after_report=sc_after)
@@ -257,31 +269,35 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
                 "before_findings": prev_sc["total_findings"],
                 "after_findings": sc_after["total_findings"],
                 "selfcheck_passed": sc_after["passed"],
-                "candidate_sha256": core.digest(work_entry),
+                "candidate_sha256": draft_identity(sc_after["draft"])["draft_sha256"],
                 "semantic_review_status": "pending",
             }
             if candidate_checks != current_checks:
                 pass_rec["editorial_checks"] = candidate_checks
             pass_results.append(pass_rec)
-            if out_path:
-                (out_path / f"pass_{idx}_{pname}.diff").write_text(diff_text, encoding="utf-8")
             if pass_ok:
                 current_text = next_text
                 prev_sc = sc_after
+                accepted_reader, files, context = reader_scan, candidate_files, updated
                 current_checks = candidate_checks
-                current_sha256 = pass_rec["candidate_sha256"]
             else:
                 # Roll back rejected pass in scratch workspace
-                work_entry.write_text(current_text, encoding="utf-8")
+                work_entry.write_bytes(previous_bytes)
 
+        if readback is not None:
+            context = revision_context(goal, section, contributions, domains, accepted_reader, prev_sc["draft"],
+                                       files, readback)
+        context["semantic_readback"] = planning_tasks.SEMANTIC_READBACK
         if dest:
-            dest.write_text(current_text, encoding="utf-8")
-            current_sha256 = core.digest(dest)
+            for row in pass_results:
+                diff = out_path / f"pass_{row['pass_index']}_{row['pass']}.diff"
+                diff.write_text(row["diff"], encoding="utf-8")
+            dest.write_bytes(work_entry.read_bytes())
 
     all_passes_ok = all(p["ok"] for p in pass_results)
     out = {
         **context,
-        "draft_sha256": current_sha256,
+        **draft_identity(prev_sc["draft"]),
         "editorial_checks": current_checks,
         "version": "1",
         "mode": "four_pass_executed",

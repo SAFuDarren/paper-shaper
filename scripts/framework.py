@@ -9,6 +9,7 @@ import planning_tasks
 import planning_records
 import review_render
 import revise_draft
+import review_trace
 import next_steps
 import venue_conventions
 import writing_templates
@@ -259,7 +260,7 @@ def main(argv=None):
                     passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
                     conventions=load(args.conventions) if args.conventions else None,
                     decisions=load(args.decisions) if args.decisions else None,
-                    compact=args.compact,
+                    compact=args.compact, readback=review_trace.read_record(args.readback, load),
                     goal=args.goal, section=args.section, contributions=args.contribution, domains=args.domain,
                 )
             elif scoped_audit(args):

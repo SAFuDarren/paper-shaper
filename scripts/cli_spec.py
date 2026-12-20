@@ -73,6 +73,8 @@ def parser(*, prog=None):
         if name == "audit-rebuttal":
             s.add_argument("--spec", type=Path, required=True)
             s.add_argument("--existing", action="store_true", help="audit explicit hashed drafts without workflow state")
+        if name in {"audit", "revise-draft"}:
+            s.add_argument("--readback", type=Path, help="located reviewer checks for this draft (JSON file or - for stdin)")
         if name == "audit":
             s.add_argument("--review-role", choices=["author", "invited"], default="author",
                            help="invited review requires a scoped intake before reading the bundle")

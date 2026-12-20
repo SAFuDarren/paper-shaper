@@ -275,6 +275,17 @@ def render_audit_response(report):
 def _render_review_brief(brief):
     lines = ["## Review brief", "", f"- Requested focus: {' '.join(brief['goal'].split())}"]
     lines.extend(f"- {step}" for step in brief["review_steps"])
+    trace = brief.get("verification")
+    if trace:
+        lines.extend(["", "### Evidence checks", "", trace["semantic_review_status"], trace["next"],
+                      f"Review digest (review_sha256) {trace['review_sha256']}"])
+        lines.extend(f"- {key}: {question}" for key, question in trace["required"].items())
+        for row in trace.get("checks", ()):
+            lines.append(f"- {row['id']} ({row['claim']['path']}) — {row['outcome']}. {row['basis']}")
+            if "calculation" in row:
+                lines.append(f"  Computed value = {row['calculation']['computed_fraction']}")
+            if row.get("repair"):
+                lines.append(f"  {row['repair']}")
     for alert in brief.get("scope_alerts", ()):
         lines.extend(("", f"### {alert['check_id']}", "", alert["summary"], "", alert["evidence"]))
     for name, text in brief.get("editorial_checks", {}).items():

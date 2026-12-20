@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+import manuscript_audit as ma
 import claim_integrity
 import displays
 import template_checks
@@ -277,7 +278,7 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
                l0_claim=None, central_concept=None, manifests=None, visual_checks=None,
                retelling=None, compression_failures=None, approved_passages=None,
                severity_threshold="medium", files=None, conventions=None, craft_contract=None,
-               residual_reasons=None, theorem_support=None, include_ladder=False):
+               residual_reasons=None, theorem_support=None, include_ladder=False, ladder_report=None):
     """Run all applicable layer checks and produce a digest-bound self-check report.
 
     Template checks (#93) and radar families (#92) apply under craft_contract "2"; claim-integrity families
@@ -292,7 +293,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
 
     effects = venue_conventions.effects(conventions) if conventions else {"thresholds": {}, "suppress": []}
     if tex_paths:
-        ladder_rep = ls.scan(
+        files = files if files is not None else ma.Files(root)
+        ladder_rep = ladder_report or ls.scan(
             root, tex_paths, aux_path=aux_path, build_log_path=build_log_path,
             notation_ledger=notation_ledger, all_findings=True, files=files,
             thresholds=effects["thresholds"] or None,
@@ -382,6 +384,8 @@ def run_checks(root, tex_paths=(), *, aux_path=None, build_log_path=None, terms=
             if (f in blocking or f.get("author_approved_residual")) and not wording_radar.is_radar(f)
         ] + wording_radar.residual_rows(all_findings, blocking, reasons),
     }
+    if tex_paths:
+        payload["draft"] = ma.source_snapshot(files, tex_paths)
     if wording_rep and wording_rep.get("limitation_statements"):
         payload["limitation_statements"] = wording_rep["limitation_statements"]
     if include_ladder and ladder_rep:
