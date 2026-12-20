@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 import workflow_state as core
 import manuscript_audit
-import review_trace
 import latex_review
 import planning_records
 import ladder_scan
@@ -105,6 +104,8 @@ def audit_manuscript(state, work, args):
         return _audit_manuscript(state, work, args)
     if not args.existing:
         raise WorkflowError("--review requires --existing")
+    import review_trace
+
     compact = bool(getattr(args, "compact", False))
     scan = copy(args)
     scan.hygiene = scan.ladder = scan.wording = True

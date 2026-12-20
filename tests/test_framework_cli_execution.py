@@ -62,6 +62,7 @@ except SystemExit as exc:
     raise SystemExit(exc.code)
 """
         draft_modules = {"first_draft", "draft_results", "draft_constraints", "section_draft",
+                         "review_trace", "revise_draft",
                          "writing_intent", "publication", "publication_intent"}
         with tempfile.TemporaryDirectory() as directory:
             work = str(Path(directory) / "synthetic workflow")

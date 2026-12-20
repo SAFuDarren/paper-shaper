@@ -6,7 +6,6 @@ from pathlib import Path
 import manuscript_audit as ma
 import edit_scope
 import editorial
-import review_trace
 import ladder_scan as ls
 import planning_tasks
 import selfcheck
@@ -113,6 +112,8 @@ def _compact_selfcheck(sc):
 
 
 def revision_context(goal, section, contributions, domains, reader_scan, draft, files, record=None):
+    import review_trace
+
     features = editorial.manuscript_features(reader_scan["ladder"])
     cues = {} if contributions else review_trace.infer(files, draft["entry"], reader_scan["ladder"])
     plan = planning_tasks.packet(REFERENCES, "revise", DEFAULT_GOAL if goal is None else goal, contributions,
