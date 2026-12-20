@@ -81,7 +81,9 @@ class ReviewEntryTest(unittest.TestCase):
             ("请看引言，写法符合规范吗？", "intro"),
             ("Can you check whether our introduction sets up the problem?", "intro"),
             ("Review only the results; do not edit the manuscript.", "results"),
+            ("只审阅结果，不改稿。", "results"),
             ("先看引言再看全文。", None),
+            ("Check the abstract, then review the whole manuscript.", None),
             ("看看我的文章有什么问题。", None),
         )
         for goal, section in goals:
@@ -100,6 +102,23 @@ class ReviewEntryTest(unittest.TestCase):
                 self.assertFalse({"display", "supplement"} & audit["editorial_checks"].keys())
         self.assertIn(goals[0][0], self.audit("--review", "--goal", goals[0][0], "--render-md"))
         self.assertEqual(self.draft.read_bytes(), SYNTHETIC_DRAFT.encode("utf-8"))
+
+    def test_requests_for_displays_and_supplements_work_without_a_structural_scan(self):
+        for goal in ("只看这张热图的图注。", "Review only the heatmap caption."):
+            with self.subTest(goal=goal):
+                plan = json.loads(self.cli("plan-task", "--task", "review", "--goal", goal))
+                self.assertEqual(plan["section"], "caption")
+                self.assertEqual(set(plan["editorial_checks"]), {"appraise", "display", "display-heatmap"})
+        for goal in ("帮我通读全文，把图表、热图和附录也检查一下。",
+                     "Review the manuscript, including figures, heatmaps, and appendices."):
+            with self.subTest(goal=goal):
+                plan = json.loads(self.cli("plan-task", "--task", "review", "--goal", goal))
+                self.assertNotIn("section", plan)
+                self.assertTrue({"story", "display", "display-heatmap", "supplement"}
+                                <= plan["editorial_checks"].keys())
+        excepted = json.loads(self.cli("plan-task", "--task", "review", "--goal",
+                                       "Review the manuscript. Do not review the appendix or figures."))
+        self.assertFalse({"display", "supplement"} & excepted["editorial_checks"].keys())
 
     def test_organization_focus_loads_reading_order_standards_and_excludes_unrelated_checks(self):
         goals = ("请检查整篇叙事和段落组织，我的主线哪里断了？",
