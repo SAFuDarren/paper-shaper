@@ -74,6 +74,8 @@ class ReviewEntryTest(unittest.TestCase):
         self.assertIn("## Review brief", report)
         brief = self.plan()
         self.assertIn(brief["review_steps"][0], report)
+        self.assertIn(brief["review_steps"][-1], report)
+        self.assertIn("A review may have no material findings.", brief["review_steps"][-1])
         self.assertIn(brief["principles"][0]["text"], report)
 
     def test_review_goal_infers_scope_without_overriding_a_whole_manuscript_request(self):
@@ -137,6 +139,8 @@ class ReviewEntryTest(unittest.TestCase):
                                 <= broad["editorial_checks"].keys())
 
     def test_scoped_revision_can_plan_without_applying_whole_manuscript_passes(self):
+        plan = json.loads(self.cli("plan-task", "--task", "revise", "--goal", "Revise the introduction for clarity."))
+        self.assertIn("return it unchanged", plan["next"])
         entry = ("revise-draft", self.root, "--entry", self.draft.name)
         passes = self.root / "passes.json"
         draft = self.draft.read_text(encoding="utf-8")

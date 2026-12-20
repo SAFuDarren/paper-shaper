@@ -49,16 +49,17 @@ VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 SEMANTIC_READBACK = (
     "Read in order. Use the request and verified venue rules to check scope and exceptions. Cite the passage, "
-    "evidence, concrete impact and smallest repair for each defect. Consider counterevidence. Leave sound text "
-    "intact and treat suggestions without demonstrated impact as optional. Before revising, identify the original "
-    "motivation, comparison rationale and sound organization, then check each against the revision. "
-    "Mark missing evidence unverified."
+    "evidence, concrete impact and smallest repair for each defect. Consider counterevidence. Leave text intact "
+    "when it meets the request and treat suggestions without demonstrated impact as optional. Before revising, "
+    "identify the original motivation, comparison rationale and sound organization, then check each against "
+    "the revision. Mark missing evidence unverified."
 )
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Follow the requested goal and scope.",
     SEMANTIC_READBACK,
-    "Verify scan candidates against the manuscript and its sources. Give the material findings in priority order "
-    "and state which parts and evidence you could inspect.",
+    "Try to recover the intended reading from the current text and verify scan candidates against their sources. "
+    "Rank only problems with a concrete consequence. If the text supports the reading, any enhancement is optional. "
+    "A review may have no material findings. State what text and evidence you reviewed.",
 )
 DIAGNOSE_STEPS = (
     "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
@@ -226,8 +227,9 @@ def writing_next(task, section, deliverable):
     if deliverable == "approach":
         return ("Return an approach for the requested scope: choose a structure, tie it to available evidence, "
                 "and identify the evidence or decisions needed before drafting. Stop at advice.")
-    action = ("Revise only the requested section. Compare against the source draft and preserve protected meaning, "
-              "values, and out-of-scope text." if section and task == "revise" else
+    action = ("If the section already meets the request, return it unchanged. Otherwise make only the needed "
+              "changes within that section and preserve protected meaning, values, and out-of-scope text."
+              if section and task == "revise" else
               "Draft the requested text now, using only supported claims and evidence.")
     return (f"{action} Apply the requested language, structure and limits before template defaults. "
             "Read the final text against each requirement: count words or sentences when specified, check required or "

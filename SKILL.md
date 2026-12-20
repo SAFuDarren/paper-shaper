@@ -29,7 +29,7 @@ metadata:
 
 - 选题或假设失效用 `plan-task --task contribution`。验证、反证或外推选 `diagnose` 或 `strengthening`，给最小检查和停手条件。
 - 讨论成果如何成文用 `plan-task --task shaping --goal 问题`。单项选 `contribution`、`venue`、`narrative`、`results`、`strengthening`、`diagnose` 或 `xray`。推荐具体投向前按 `venue_steps` 核 `--venue-evidence`，已有惯例传 `--conventions`。
-- 自审用 `audit 目录 --existing --review --entry main.tex --goal "实际要求" --compact`，有规格用 `--spec`。其他格式用 `plan-task --task review --goal 问题 --compact`。依目标与正文选规则，给原句、缺口、依据、最小修法和复核，缺证待核。
+- 自审用 `audit 目录 --existing --review --entry main.tex --goal "实际要求" --compact`，有规格用 `--spec`。其他格式用 `plan-task --task review --goal 问题 --compact`。按任务包与正文核对。实质问题给位置、依据、影响、最小修法和复核。缺证待核，可报告未发现问题。
 - 作图用 `plan-task --task figures --goal 问题 --compact --discover-skills`，先判图、表或文字，再选图型、出图和验图。
 - 回审用 `plan-task --task rebuttal --goal 问题`。涉及核改动时按[回审核查](references/manuscript-audit.md#check-responses-to-reviewer-comments)跑 `audit-rebuttal`，对照原意见和前后版本。
 
