@@ -84,6 +84,7 @@ def parser(*, prog=None):
             s.add_argument("--review", action="store_true",
                            help="with --existing, run standard scans and attach a scoped review brief")
             add_evidence_scope(s)
+            s.add_argument("--goal", help="carry the requested review focus and constraints (requires --review)")
             s.add_argument("--hygiene", action="store_true", help="run read-only LaTeX ref/cite/draft-marker hygiene scan")
             s.add_argument("--double-blind", action="store_true", help="include double-blind anonymity leakage scan (implies --hygiene)")
             s.add_argument("--notation", help="project-relative notation ledger; implies --hygiene")
@@ -98,9 +99,13 @@ def parser(*, prog=None):
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON for drafts outside a workflow")
             s.add_argument("--compact", action="store_true", help="return compact review_brief and trimmed ladder summary (requires --review)")
         if name == "check-edit":
-            s.add_argument("--before", required=True)
-            s.add_argument("--after", required=True)
-            for option in ("lines", "require-text", "forbid-text", "target-require-text", "target-forbid-text"):
+            s.add_argument("--before", required=True, help="original file relative to work")
+            s.add_argument("--after", help="revised file relative to work, optional for source-only --readback")
+            s.add_argument("--readback", type=Path,
+                           help="local JSON with dependencies and/or preserve literals for check-edit")
+            s.add_argument("--lines", action="append", default=[], metavar="FIRST:LAST",
+                           help="allow changes within these inclusive source lines (1-based, repeatable)")
+            for option in ("require-text", "forbid-text", "target-require-text", "target-forbid-text"):
                 s.add_argument("--" + option, action="append", default=[])
             s.add_argument("--target-begin")
             s.add_argument("--target-end")
@@ -108,10 +113,13 @@ def parser(*, prog=None):
                            choices=["1", "2", "3", "4", "skeleton", "displays", "paragraphs", "sentences"],
                            help="verify edits stay within the named four-pass revision boundary")
         if name == "revise-draft":
+            add_evidence_scope(s)
+            s.add_argument("--goal", help="carry the requested revision scope and constraints")
             s.add_argument("--entry", required=True, help="root-relative main .tex entry file")
             s.add_argument("--aux", help="optional root-relative .aux file for page positions")
             s.add_argument("--terms", type=Path, help="optional local terms JSON for wording lint")
-            s.add_argument("--passes", type=Path, help="optional JSON mapping skeleton/displays/paragraphs/sentences to pass files")
+            s.add_argument("--passes", type=Path,
+                           help="full-manuscript pass files as JSON; use plan-task for scoped text")
             s.add_argument("--out-dir", type=Path, help="optional directory to write revised draft and per-pass diffs")
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON (defaults apply otherwise)")

@@ -157,12 +157,13 @@ class PublicationPlan(NamedTuple):
     focus: Optional[str] = None
 
 
-def requires_intake(words, role=None, *, ambiguous_review=False):
+def requires_intake(words, role=None, *, ambiguous_review=False, manuscript_operation=False):
     own_material = OWN_MATERIAL.search(words) or OWN_DRAFT_ACTION.search(words)
     third_party = THIRD_PARTY.search(words)
     protected = RESTRICTED_MANUSCRIPT.search(words) or SUBMITTED_MATERIAL.search(words)
     transfer = TRANSFER.search(words) or (DELEGATED_REVIEW.search(words) and REVIEW_HELP.search(words))
-    restricted_transfer = protected and REVIEW_ACTION.search(words) and (third_party or (transfer and not own_material))
+    operation = manuscript_operation or REVIEW_ACTION.search(words)
+    restricted_transfer = protected and operation and (third_party or (transfer and not own_material))
     if restricted_transfer:
         return True
     assigned = all(pattern.search(words) for pattern in

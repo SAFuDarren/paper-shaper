@@ -95,13 +95,87 @@ def check_pass(old_text, new_text, pass_name):
     return {"pass": canonical, "failures": failures, "before": before_sig, "after": after_sig}
 
 
+def dependency_pair(item, side):
+    pairs = item if isinstance(item, dict) else {"before": item, "after": item}
+    if pairs.keys() != {"before", "after"}:
+        raise ValueError("reworded dependencies need before and after pairs")
+    for pair in pairs.values():
+        if (not isinstance(pair, list) or len(pair) != 2 or not all(core.nonempty(x) for x in pair)
+                or pair[0] == pair[1]):
+            raise ValueError("a dependency needs two distinct fragments in prerequisite, use order")
+    return pairs[side]
+
+
+def dependency_order(text, prerequisite, use):
+    """Compare literal positions, including two fragments on the same line."""
+    a, b = text.find(prerequisite), text.find(use)
+    if a < 0 or b < 0 or a != text.rfind(prerequisite) or b != text.rfind(use):
+        return "unverified"
+    if a + len(prerequisite) <= b:
+        return "in_order"
+    if b + len(use) <= a:
+        return "reversed"
+    return "unverified"
+
+
+def inspect_text(text, path, spec, side):
+    from manuscript_audit import without_comments
+
+    if path.suffix.lower() == ".tex":
+        text = "\n".join(without_comments(line) for line in text.splitlines())
+    order = [dependency_order(text, *dependency_pair(item, side)) for item in spec.get("dependencies", [])]
+    missing = [i for i, phrase in enumerate(spec.get("preserve", []), 1) if phrase not in text]
+    return {"order": order, "missing": missing}
+
+
+def readback(old_text, baseline, after, revised, path):
+    from workflow_base import load
+
+    spec = load(path)
+    if (not isinstance(spec, dict) or not spec or spec.keys() - {"dependencies", "preserve"}
+            or not all(isinstance(rows, list) and rows for rows in spec.values())
+            or not all(core.nonempty(x) for x in spec.get("preserve", []))):
+        raise ValueError("readback needs nonempty lists of dependencies or preserve literals")
+    before = inspect_text(old_text, baseline, spec, "before")
+    checks = {"before": before}
+    if revised:
+        checks["after"] = inspect_text(after, revised, spec, "after")
+    failures = []
+    for side, check in checks.items():
+        for index, status in enumerate(check["order"], 1):
+            if status == "unverified" or (status == "reversed" and (side == "after" or not revised)):
+                failures.append({"draft": side, "dependency": index, "status": status})
+        if check["missing"]:
+            failures.append({"draft": side, "missing_preserved_items": check["missing"]})
+    return checks, failures
+
+
 def check_files(work, args):
-    baseline, revised = [core.file_path(work, path) for path in (args.before, args.after)]
+    baseline = core.file_path(work, args.before)
+    revised = core.file_path(work, args.after) if args.after else None
     if baseline == revised:
         raise ValueError("check-edit needs distinct baseline and revised files")
+    if not revised and (not args.readback or args.lines or args.require_text or args.forbid_text
+                        or args.revision_pass or args.target_begin is not None or args.target_end is not None
+                        or args.target_require_text or args.target_forbid_text):
+        raise ValueError("check-edit needs --after except for a source-only --readback")
     old_text = baseline.read_text(encoding="utf-8-sig")
+    after = revised.read_text(encoding="utf-8-sig") if revised else None
+    out = compare_files(baseline, revised, old_text, after, args) if revised else {"failures": []}
+    if args.readback:
+        checks, failures = readback(old_text, baseline, after, revised, args.readback)
+        out.update(readback=checks, semantic_review_status="pending")
+        order = checks["before"]["order"]
+        if order:
+            out["source_order_action"] = ("locate_again" if "unverified" in order else
+                                          "check_for_earlier_support" if "reversed" in order else "retain_order")
+        out["failures"].extend(failures)
+    out["record_check"] = "FAIL" if out["failures"] else "PASS"
+    return out
+
+
+def compare_files(baseline, revised, old_text, after, args):
     old = old_text.splitlines(keepends=True)
-    after = revised.read_text(encoding="utf-8-sig")
     allowed = []
     for span in args.lines:
         match = re.fullmatch(r"([1-9][0-9]*):([1-9][0-9]*)", span)
@@ -124,7 +198,7 @@ def check_files(work, args):
         failures += result["failures"]
     elif args.target_require_text or args.target_forbid_text:
         raise ValueError("target wording requires both target markers")
-    out = {"record_check": "FAIL" if failures else "PASS", "changes": edits, "failures": failures}
+    out = {"changes": edits, "failures": failures}
     if pass_report is not None:
         out["pass_check"] = pass_report
     return out

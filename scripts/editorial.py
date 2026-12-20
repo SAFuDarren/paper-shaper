@@ -12,7 +12,7 @@ SECTIONS = {
     "title": Section((), ("title",), ("title",)),
     "review-article": Section(("frontmatter", "argument"), ("synthesis",), ("synthesis", "review-scope", "credit")),
     "abstract": Section((), ("abstract",), ("abstract",)),
-    "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("focus", "credit")),
+    "intro": Section(("frontmatter", "argument"), ("intro", "contributions"), ("intro", "focus", "credit")),
     "related-work": Section(("contribution",), ("related-work",), ("credit", "synthesis")),
     "methods": Section(("exposition", "notation"), ("methods", "notation"), ("reuse",)),
     "proof": Section(("craft-l3-math", "craft-l3-argument", "notation"), ("theorem", "notation"), ("proof",)),
@@ -23,13 +23,13 @@ SECTIONS = {
 }
 OBSERVATIONAL_OR_EXPERIMENTAL = {"empirical", "benchmark", "causal"}
 MEASURED = OBSERVATIONAL_OR_EXPERIMENTAL | {"tool"}
-DRAFT_CHECKS = ("story", "prose", "credit", "title", "abstract")
+DRAFT_CHECKS = ("focus", "story", "prose", "credit", "title", "abstract")
 TASK_CHECKS = {
     "contribution": ("focus", "credit"), "venue": ("venue",), "narrative": ("story", "prewrite"),
-    "shaping": ("focus", "story"), "results": ("story",),
+    "shaping": ("focus", "story"), "results": ("story",), "organization": ("story", "prose"),
     "strengthening": ("invest", "adverse"), "figures": ("display",), "rebuttal": ("reply",),
-    "writing": ("prose", "story"), "review": ("appraise", "adverse", "credit"),
-    "diagnose": ("adverse",), "revise": ("story", "prose", "reader-repair"),
+    "writing": ("focus", "story", "prose"), "review": ("appraise", "focus", "story", "prose", "adverse", "credit"),
+    "diagnose": ("adverse",), "revise": ("focus", "story", "prose", "reader-repair"),
     "prepare": ("focus", "prewrite", "adverse"), "first-draft": DRAFT_CHECKS,
     "readback": ("appraise", "adverse", *DRAFT_CHECKS),
 }
@@ -97,7 +97,7 @@ def groups(task, kinds, *, section=None, features=None, reporting=()):
         names.insert(0, "appraise")
     if not section and task in {"review", "readback"}:
         for feature in ("supplement", "display"):
-            if features is None or feature in features:
+            if features is not None and feature in features:
                 names.append(feature)
     if not section and task in {"review", "readback"} and features and "discussion" in features:
         names.append("discussion")

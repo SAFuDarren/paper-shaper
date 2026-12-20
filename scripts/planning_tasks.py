@@ -47,13 +47,23 @@ VENUE_TYPES = ("multidisciplinary-flagship", "flagship-letter", "archival-discip
 VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
+REPAIR_CHECK = (
+    "先判是否需要改。按原文顺序走到推断处，只用此处和上文的信息实际复算或复述。"
+    "能得到原结论，就保留现有顺序和解释，后文给原理、前文给可独立读懂的结果是合理的。"
+    "若不能，指出缺哪项信息、首次用在哪里、导致什么误读。能就地补一句就不搬段。"
+    "无实质问题时说明核对结果，结束，不另写一版。可选优化单列。"
+)
+SEMANTIC_READBACK = (
+    "Check meaning at first use. Allow clear previews. For literal dependencies or protected wording use "
+    "check-edit --readback (references/manuscript-audit.md). Reread the smallest authorized change against "
+    "the original motivation, comparison rationale, evidence and constraints. Mark missing evidence unverified."
+)
 REVIEW_STEPS = (
-    "Review the supplied manuscript and evidence read-only. Use the selected principles to check the central "
-    "contribution, claim scope, evidence, narrative and placement of results.",
-    "Verify machine findings against the manuscript. Compare substantive claims with their supporting proof, "
-    "data or source passages. Mark an assessment unverified when the evidence needed to make it is unavailable.",
-    "For each material issue, give its priority, manuscript location, applicable criterion and why it matters. "
-    "Give the smallest useful correction or additional check. State the parts you could review.",
+    "Review the requested scope read-only. Reconstruct the central claim and conditions.",
+    REPAIR_CHECK,
+    SEMANTIC_READBACK,
+    "Try to refute each finding from the text and sources. Verify scan candidates. Prioritize supported gaps "
+    "with their location, consequence and smallest remedy. A review may have no material findings. State limits.",
 )
 DIAGNOSE_STEPS = (
     "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
@@ -101,7 +111,11 @@ def compact_text(text):
         if line:
             kept.append(line)
     joined = " ".join(kept)
-    return joined if len(joined) <= 260 else joined[:259].rstrip("，、； ") + "…"
+    if len(joined) <= 260:
+        return joined
+    # Keep complete sentences when a source note or another point would be cut in half.
+    boundary = joined.rfind("。", 0, 260)
+    return joined[:boundary + 1] if boundary >= 120 else joined[:259].rstrip("，、； ") + "…"
 
 SHAPING_STEPS = (
     {"id": "results",
@@ -128,8 +142,6 @@ def editorial_checks(base, task, contributions, *, section=None, features=None, 
         return {}
     rules = read_principles([base / "editorial-practice.md"])
     checks = {name: rules["edit-" + name] for name in groups}
-    if task == "shaping":
-        return {key: editorial_rule_lines(body)[0].partition("：")[2] for key, body in checks.items()}
     if compact:
         return {key: "\n".join("- " + line for line in editorial_rule_lines(body)) for key, body in checks.items()}
     return checks
@@ -223,8 +235,9 @@ def writing_next(task, section, deliverable):
     if deliverable == "approach":
         return ("Return an approach for the requested scope: choose a structure, tie it to available evidence, "
                 "and identify the evidence or decisions needed before drafting. Stop at advice.")
-    action = ("Revise only the requested section. Compare against the source draft and preserve protected meaning, "
-              "values, and out-of-scope text." if section and task == "revise" else
+    action = ("If the section already meets the request, return it unchanged. Otherwise make only the needed "
+              "changes within that section and preserve protected meaning, values, and out-of-scope text."
+              if section and task == "revise" else
               "Draft the requested text now, using only supported claims and evidence.")
     return (f"{action} Apply the requested language, structure and limits before template defaults. "
             "Read the final text against each requirement: count words or sentences when specified, check required or "
@@ -260,10 +273,17 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
 
     import research_intent
 
-    research = research_intent.topics(task, goal, section=section)
+    editorial_request = task in {"review", "revise"}
+    research = research_intent.topics(task, text if editorial_request else goal, section=section)
+    conditional = task == "revise" and not deliverable and writing_intent.CONDITIONAL_EDIT.search(text)
+    organization = (editorial_request and not (section or deliverable) and research == ("story",)
+                    and not writing_intent.COMPREHENSIVE_REVIEW.search(text))
     early = research_intent.early_shaping(task, goal, research)
     check_task = "contribution" if early else "narrative" if deliverable and not section else task
     general = ("argument",) if deliverable and not section else TASKS["contribution" if early else task]
+    if organization:
+        check_task = "organization"
+        general = ("argument", "narrative", "reader-model")
     core = tuple(dict.fromkeys(key for unit in sections or (section,)
                                for key in editorial.principles(task, general, contributions, unit)))
     paths = [base / "evaluation-methods.md"]
@@ -284,9 +304,21 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if any(not by_id.get(key) for key in selected):
         raise ValueError("missing required planning principle sections; restore reference markdown")
 
-    result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions,
-              "principles": [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}
-                             for key in selected]}
+    result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions}
+    if task == "review":
+        result["review_steps"] = list(REVIEW_STEPS)
+        if section:
+            result["review_steps"][0] = (
+                f"Review only {section}, read-only. Consult other sections to verify claims in scope."
+            )
+        elif organization:
+            result["review_steps"][0] = "Review the requested organization read-only. Follow the text and its evidence."
+    if conditional:
+        result["repair_check"] = REPAIR_CHECK
+    if task in {"writing", "revise"} and not (deliverable or section in {"title", "abstract", "caption"}):
+        result["writer_review"] = SEMANTIC_READBACK
+    result["principles"] = [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}
+                            for key in selected]
     if compact:
         result["compact"] = True
         result["full_reference_hint"] = "Re-run without --compact for full derivations, exceptions and examples in references/."
@@ -312,7 +344,7 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         ))
     if checks:
         result["editorial_checks"] = checks
-    if research:
+    if research and research != ("story",):
         result["research_next"] = research_intent.next_step(research)
     if task == "writing" or (task == "revise" and (section or deliverable)):
         if deliverable:
@@ -325,10 +357,6 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         if sections:
             result["next"] += (" Check each requested unit against its own requirements. For file verification, "
                                "select one section and supply that section's text.")
-    if task == "review":
-        result["review_steps"] = list(REVIEW_STEPS)
-        if section:
-            result["review_steps"][0] = f"Review only {section}. Consult other sections to verify claims in scope."
     if task == "diagnose":
         result["diagnose_steps"] = list(DIAGNOSE_STEPS)
     if task == "venue":

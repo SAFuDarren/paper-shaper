@@ -2,7 +2,7 @@
 import re
 
 
-SUPPLEMENT = re.compile(r"\b(?:supplement(?:ary (?:information|materials?))?|supporting information|appendix)\b"
+SUPPLEMENT = re.compile(r"\b(?:supplement(?:ary (?:information|materials?))?|supporting information|appendix|appendices)\b"
                         r"|\b(?-i:SI)\b|(?:支持|补充)信息|补充材料|附录", re.I)
 SYSTEMATIC_REVIEW = r"(?ai:\b(?:systematic|scoping) review\b)|系统(?:性)?综述|范围综述"
 SUPPLEMENT_STANDARDS = (
@@ -15,6 +15,7 @@ SUPPLEMENT_STANDARDS = (
 FIGURE_REQUEST = re.compile(
     r"图注|重绘|改绘|图表|(?:做|画|绘|排|改|复用|使用)\s*(?:一张|这张|原)?图"
     r"|\b(?:figure legends?|figure captions?|replot|redraw|adapt (?:a |the )?figure|reuse (?:a |the )?figure)\b", re.I)
+REVIEW_DISPLAYS = re.compile(r"图表|插图|热图|\b(?:figures|charts|tables|heat[ -]?maps?)\b", re.I)
 DISPLAY_TOPICS = (
     ("display-stat", r"误差棒|统计图|折线图|箱线图|小提琴图|error bars?|scatterplots?|line plots?|box plots?|violin plots?"),
     ("display-microscopy", r"显微|荧光|microscop\w*|fluorescen\w*"),
@@ -93,6 +94,19 @@ def method_topics(section, domains, goal):
     return groups
 
 
+def requested_artifact_checks(goal):
+    from writing_intent import goal_text
+
+    request = goal_text(goal)
+    groups = []
+    if any(not CUE_NEGATION.search(request[:match.start()]) for match in SUPPLEMENT.finditer(request)):
+        groups.extend(("supplement", *selected(SUPPLEMENT_STANDARDS, request)))
+    if any(not CUE_NEGATION.search(request[:match.start()])
+           for pattern in (FIGURE_REQUEST, REVIEW_DISPLAYS) for match in pattern.finditer(request)):
+        groups.extend(("display", *display_topics(request)))
+    return groups
+
+
 def topics(task, section, domains, goal, *, features=()):
     """An applicable check is guidance; it does not establish compliance with a standard."""
     if task == "figures" or (task in {"writing", "review", "revise"} and section == "caption"):
@@ -123,6 +137,8 @@ def topics(task, section, domains, goal, *, features=()):
             groups.extend(selected(SUPPLEMENT_STANDARDS, goal))
         if FIGURE_REQUEST.search(intent):
             groups.extend(("display", *display_topics(goal)))
+    elif section is None and task in {"review", "revise"}:
+        groups.extend(requested_artifact_checks(goal))
     elif section == "review-article":
         groups.extend(selected((("report-guideline", SYSTEMATIC_REVIEW),), goal))
     elif section == "intro" and REVIEW_INTRO.search(goal):

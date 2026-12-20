@@ -1,11 +1,11 @@
-# Editorial decisions for a first draft
+# Editorial decisions for writing and review
 
-Apply the relevant questions to actual material. These are drafting heuristics. A current requirement for the selected venue and article type takes precedence. Follow sources for context, never to fill a missing result.
+Apply the checks warranted by the goal, the text in scope, and the available evidence. For a finding, name the relevant check, quote or locate the passage, show the unmet dependency or conflicting evidence, give the smallest correction, and read the changed text again. A preference becomes actionable when it affects the requested audience, the meaning, or a verified format requirement. An unfamiliar but defined term, an intentional preview, or a journal's combined section can be appropriate. Check the target's current requirements when a finding depends on a convention.
 
 <!-- principle: edit-focus -->
-1. **先找读者的决定**：删去方法名后，说清谁在什么条件下仍做不到什么，本文使哪项判断发生变化。
-2. **让最近工作先赢一次**：写出它能解释的最强版本，逐条查原始来源和假设，再留下本稿独有的一步。
-3. **区分主次贡献**：用主贡献决定必要证据，每个次要结论单独举证，次要证据不足先删减对应结论。
+1. **先找读者的决定**：核主贡献时，删去方法名后说清谁在什么条件下仍做不到什么，本文使哪项判断发生变化。若只能复述工具或数据名，回到实际结果改写这项判断。
+2. **让最近工作先赢一次**：核增量时，对齐最近原文的假设和结论。若已涵盖本稿命题，按实际增量改写成推论、应用或新证明。缺原文时先留待核。
+3. **区分主次贡献**：把主张逐条指向承重证据及条件。支持范围比摘要或引言窄时，收窄对应主张，再核题名、结果和讨论的同一说法。每个次要结论单独举证。
 4. **重算关键例子**：确认演示与结论前提可同时成立。注明例子展示机制、可达性或反例，缺证明或对照时缩小结论。
 <!-- /principle -->
 
@@ -52,19 +52,20 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- /principle -->
 
 <!-- principle: edit-story -->
-1. **先写结果句再排顺序**：把每条结论、证据和关键条件写成一句，按推理依赖排列，删去重复的例证。
-2. **让上一个结果引出下一个问题**：每节交代本步要排除的解释、观察或证明、允许的推断和剩余疑问。
-3. **只串读标题、结果句和图题或主定理**：发现跳步就补承重前提或改顺序，固定节名时改用段首句。
-4. **结果首段服务跳读者**：交代整体设计和读图所需方法，关键对照与推断条件留在正文，细节按稿型归位。
-5. **合并跳回的主题**：归并重复背景，段落开头承接上段已知信息，平行结果用同一比较维度和句式。
-6. **结果段用可核动作**：已做实验通常用过去时和明确施动者，观察接对应证据及直接解读。定理和现行事实按目标学科语用。
+1. **先写结果句再排顺序**：列主张、证据和当前必需的条件，圈出读者必须借后文才能解释的推断，指出缺哪项依赖。
+2. **让上一个结果引出下一个问题**：段首接住已知信息或标出新任务。两段可独立理解且顺序不影响推断时，保留安排。
+3. **只串读标题、结果句和图题或主定理**：遇跳步就前移前提、给指向或调序，再走同一路径。明示且可理解的预告可先给结论。
+4. **结果先给解释所需信息**：补读图、对照或定理成立所缺的条件；复算细节可在方法或附录，复核能找到它。
+5. **检查每段的任务**：若无关推断遮住本段要答的问题，拆分或前移支撑句。平行结果保持比较口径。
+6. **结果段用可核动作**：观察接证据和直接解读。模糊主语或时态若妨碍理解，改完再查原动作与范围。
 <!-- /principle -->
 
 <!-- principle: edit-prose -->
-1. **从结果倒推引言**：先完成关键证明或结果段，再写引言的未决问题、解决障碍的思路和具体答案。
-2. **把摘要当作独立短文**：用问题、缺口、带条件的主要结果和实际后果收束，最后选一个能独立成立的标题。
-3. **分开观察与解释**：结果说明直接推断，讨论对照其他解释并写出在哪个条件下会失效，不在结尾首报新证据。
-4. **按读者困惑返修**：先修缺证和推理跳步，再解释术语、压缩重复背景、统一记号和校准动词强度。
+1. **核章节实际职责**：由已核结果倒推引言可承诺的范围。方法交代复算条件，结果建立证据，讨论回链证据后解释后果和边界。
+2. **核读者能否找到证据**：若材料放错令关键证据无法定位，移动或补指向。合并节和期刊规定的体例按实际职责读。
+3. **把摘要当作独立短文**：明确问题、缺口、带条件的主要结果和后果，题名与摘要最后回链正文。追查找不到证据或删掉条件就改变含义的句子。
+4. **解释承重术语再使用**：找到普通目标读者为理解结论而必须知道的概念和首次依赖位置。补最短定义或前移说明，再让读者复述；已定义的通用术语或带明确释义的标准符号保留。
+5. **核句意和作用**：找不清指代、隐去比较对象或抬高证据强度的原句。先让对象、动作、条件可核，再压缩重复；回查数字、否定、变量和量词。若仅有个人风格偏好，保留作者措辞。
 <!-- /principle -->
 
 <!-- principle: edit-display -->
@@ -109,7 +110,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 <!-- principle: edit-reuse -->
 1. **分开记录复用证据**：区分材料可取、能运行、可复算主结果、独立验证和换输入可用，缺哪个就限定相应措辞。
-2. **从主图或定理倒查**：追到版本、输入、关键处理、参数、评价切分和容差，或完整定义、前提与证明依赖。
+2. **从主图或定理倒查**：追到版本、输入、关键处理、参数、评价切分和容差，或完整定义、前提与证明依赖。找出无法重现的具体一步，把欠缺条件补到用处或给可达指向，再复跑该步。
 3. **消除方法捷径**：引用原始方法，写本次做法、偏离和复算入口。回读仅见沿用前文时定位句子，补步骤或说明缺失范围。
 4. **按稿型安排方法详略**：发现稿把理解结果必需的条件放正文。方法稿在正文交代机制、验证和适用边界，步骤留方法节。
 5. **实测新输入**：工具论文提供最小输入、预期输出和容差。另换一组输入试用，记录需要作者介入的步骤和失败条件。
@@ -142,6 +143,11 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 <!-- principle: edit-ml-report -->
 1. **从实际任务核对计算报告**：交代数据划分、模型和选择、优化预算、评价指标和软件环境，按风险检查泄漏、重复运行及可用产物。具体报告标准须核目标与设计。材料可取、实际复算、流程自动化和独立验证分开记录。
+<!-- /principle -->
+
+<!-- principle: edit-intro -->
+1. **引言从未决问题走到答案**：先按段复述现有认识、实际障碍和本稿回答。若首段已经使用只有后文才定义的承重概念，先用读者可懂的任务或现象说明，再给术语。
+2. **核引言的承诺**：把增量、主要结论及限制指回正文。若引言只列工具或夸大结果，就用实际解决的障碍及关键条件替换，再从前两段复述本文问题与答案。作者获准的结论预告可以保留。
 <!-- /principle -->
 
 <!-- principle: edit-review-intro -->
@@ -177,7 +183,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 
 <!-- principle: edit-proof -->
 1. **把反例定位到具体命题**：逐项验前提，分清反例击中证明中的一步、某个引理还是主定理。局部破口只使这条证明失效。
-2. **倒查实际依赖**：从下游需要的性质反推最弱够用的引理，重验依赖它的结论。卡在一行时先核定义、量词与隐含条件。
+2. **倒查实际依赖**：从下游需要的性质反推最弱够用的引理；圈出首次依赖前未给定义、量词或适用条件的位置。补前提或指向后重验推导。明示的定理预告可先于证明。
 3. **核对跨领域迁移**：逐步列原结果前提、目标证据和归约方向，核映射保留的操作和遗漏约束。在断点找最小反例，收窄无证外推。
 <!-- /principle -->
 
@@ -244,7 +250,7 @@ Apply the relevant questions to actual material. These are drafting heuristics. 
 <!-- /principle -->
 
 <!-- principle: edit-discussion -->
-1. **讨论不首报新证据**：把首次提出的本研究数据、检验或计算结果移回结果并补证。旧结果的复述、外部证据与假设分别标明。
+1. **讨论不首报新证据**：若某项推断靠此前未报告的本研究数据、检验或计算，移回证据所在段并补证后再读推断。旧结果的复述、外部证据与假设分别标明。合并节按读者能否找到证据判定。
 2. **从推断过渡到限制**：先概括结果和实际意义，再回链关键原著对照解释，给出局限、替代解释及会改变判断的未解问题。
 <!-- /principle -->
 

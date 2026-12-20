@@ -6,6 +6,24 @@ The JSON input has `"version": "1"` and a `uses` list. Each use has a unique `id
 
 With `--previous report.json`, the audit prioritizes selected text and recorded dependencies that have changed. Original file hashes and current line numbers remain visible. A moved passage or an unrelated edit in the same TeX file leaves an unchanged review scope intact. An exact v1 author review still applies to its original locator. Review stored and rejected support decisions using the current report.
 
+## Check reading order
+
+First read the original up to the inference in question. Name the decision a reader needs to make and identify the indispensable prerequisite. Check whether the surrounding text already supplies it. A preview, a conventional symbol, or a different section order can be clear. Preserve a working passage when the user requests changes only if needed.
+
+When a suspected dependency or a protected phrase can be located literally, the agent prepares a small local JSON file. Use distinctive fragments of the actual text. Keep manuscript text out of shell arguments.
+
+~~~json
+{
+  "dependencies": [["the reference level is the median", "relative to that level"]],
+  "preserve": ["all readings share a reference"]
+}
+~~~
+
+- Omit either list if irrelevant. Each pair names a prerequisite and its dependent use, in that logical order. For changed wording, use an object with separate `before` and `after` pairs in place of that pair. Reserve `preserve` for exact text which must survive. Verify paraphrases by reading both versions.
+- Use draft paths relative to ROOT. Run `check-edit ROOT --before SOURCE --readback CHECKS.json`. When `source_order_action` is `retain_order`, the selected dependencies give no reason to reorder the text. Missing, repeated or overlapping dependency fragments are unverified. Select clearer anchors or check the passage manually. A reversed pair warrants inspection. Check for an earlier equivalent explanation before deciding to move anything.
+- After an authorized change, repeat with `--after PREVIEW` and any approved scope limits. The revised pair must be in order, both original anchors identifiable, and protected text present in both. Existing comparison flags still require `--after`. Diagnostics use one-based item numbers. Exit 1 means a selected check failed or remains unverified. Exit 2 indicates bad input.
+- These are literal positions within one UTF-8 source, including same-line positions. Ordinary LaTeX line comments are excluded for `.tex`. Inspect macros, merged files, rendered order and meaning separately. A pass leaves semantic review pending. Read the new passage and its neighbors, verify the original reason for the comparison and report only remaining material gaps.
+
 ## Read-only manuscript review
 
 Use this route when asked what is wrong with an existing manuscript. Read the manuscript to identify the central claim, the type of contribution and the applicable discipline. Select only the supported lenses. If the request asks about only one decision, use the corresponding focused task in the skill entry.

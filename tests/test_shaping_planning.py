@@ -152,8 +152,16 @@ class ShapingPlanningTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             for case in CASES:
                 with self.subTest(case=case["id"]):
-                    plan, length = self.plan(directory, *cli_args(case))
+                    plan, length = self.plan(directory, *cli_args(case), "--compact")
+                    full, _ = self.plan(directory, *cli_args(case))
                     self.assertEqual(plan["scope"], "stateless_shaping")
+                    for group, markers in (
+                        ("focus", ("让最近工作先赢一次", "重算关键例子")),
+                        ("story", ("只串读标题", "明示且可理解的预告", "复核能找到它")),
+                    ):
+                        for marker in markers:
+                            self.assertIn(marker, plan["editorial_checks"][group])
+                            self.assertIn(marker, full["editorial_checks"][group])
                     self.assertEqual(set(plan["editorial_checks"]), {"focus", "story"})
                     self.assertTrue(all(plan["editorial_checks"].values()))
                     self.assertEqual(plan["goal"], case["goal"])
@@ -172,11 +180,14 @@ class ShapingPlanningTest(unittest.TestCase):
                     self.assertEqual(steps[3]["ladder"], ["reach", "primary", "fallback"])
                     self.assertEqual(steps[3]["decision_owner"], "author")
                     self.assertLessEqual(length, 5500)
+                    self.assertLessEqual(len(json.dumps(full, ensure_ascii=False, indent=2)), 6200)
 
                     focused = {**case, "contributions": case["contributions"][:1],
                                "venue_types": case["venue_types"][:1]}
-                    _, focused_length = self.plan(directory, *cli_args(focused))
+                    _, focused_length = self.plan(directory, *cli_args(focused), "--compact")
                     self.assertLessEqual(focused_length, 5000)
+                    _, focused_full_length = self.plan(directory, *cli_args(focused))
+                    self.assertLessEqual(focused_full_length, 5700)
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def test_mock_runner_exercises_paired_bare_and_guided_shaping_contract_under_cp1252(self):

@@ -83,7 +83,8 @@ class ResearchIntentCLI(unittest.TestCase):
         self.assertNotIn("mechanism", verification["editorial_checks"])
         review = self.packet("review", "帮我核一下引文定位。")
         self.assertNotIn("research_next", review)
-        self.assertEqual(set(review["editorial_checks"]), {"appraise", "adverse", "credit", "supplement", "display"})
+        self.assertEqual(set(review["editorial_checks"]),
+                         {"appraise", "focus", "story", "prose", "adverse", "credit"})
 
     def test_title_and_abstract_share_only_the_two_templates_with_separate_limits(self):
         goal = "请起草标题和摘要，标题最多10词，摘要最多60词。"

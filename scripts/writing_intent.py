@@ -13,16 +13,16 @@ ZH_UNIT = "|".join(label for label in sorted(LABELS, key=lambda x: (-len(x), x))
 EN_LABEL = rf"(?P<unit>{EN_UNIT})(?![\w-])"
 RESULT_REFERENCE = re.compile(r"(?:(?:把|将)\s*)?(?:这(?:个|条|项)|该)\s*结果\s*")
 ABSTRACT_COMPOUND = re.compile(r"\s+(?:algebra|analysis|concept|mathematical|model|proof|reasoning)\b", re.I)
-ZH_TRAIL = r"(?:的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段|里(?:面)?|中|内))?"
+ZH_TRAIL = r"(?:写得(?:怎么样|如何|好不好)|的?(?:章节|部分|正文|段落?|节|开头|结尾|首段|末段|最后一?段|第[一二三四五六七八九十0-9]+段|里(?:面)?|中|内))?"
 ZH_MODIFIER = (r"(?:(?:(?:这|该|本)篇(?:论文|文章|稿件|稿子)?|论文|文章|稿件|稿子|(?:系统|范围|叙述性|文献)?综述|我(?:们)?)的\s*)?"
-               r"(?:(?:一?(?:段|份|版|个|节|条|句)|这(?:一?段|一?节|一?版|个)|[几一二两三四五六七八九十0-9]+(?:个|版|条|句|段)|该)\s*)?"
+               r"(?:(?:一?(?:段|份|版|个|节|条|句)|这(?:一?段|一?节|一?版|个|张|幅)|[几一二两三四五六七八九十0-9]+(?:个|版|条|句|段)|该)\s*)?"
                r"(?:(?:不超过|至多|最多|至少|约)?\s*\d+\s*(?:单词|字符|词|字|句)(?:以内|以上|左右)?的?\s*)?"
                r"(?:(?:简短|简洁|精简|正式|结构式|英文|中文)的?\s*)*")
 EN_MODIFIER = (r"(?:(?:only|just|a|an|the|my|our|this|short|brief|concise|structured|english|chinese|"
                r"\d+[- ](?:word|sentence|character))\s+)*")
 ZH_LABEL = rf"(?P<unit>{ZH_UNIT}|{EN_UNIT}){ZH_TRAIL}(?=$|[\s，,。.!！？?：:；;、）)]|[和与及])"
 EN_VERB = r"\b(?:write|draft|compose|revise|rewrite|edit|polish|review|outline|structure|plan|check|shorten|tighten|improve|suggest)"
-ZH_VERB = r"(?:重写|改写|撰写|起草|交付|交|写|修改|润色|审查|检查|核对|精简|压缩|改|拟|起|想|给(?:我|我们)?)"
+ZH_VERB = r"(?:重写|改写|撰写|起草|交付|交|写|修改|润色|审查|审阅|评阅|检查|核对|通读|看一下|看一看|看看|看|精简|压缩|改|拟|起|想|给(?:我|我们)?)"
 QUOTED = re.compile(r"""“[^”]*”|‘[^’]*’|《[^》]*》|"[^"\n]*"|(?<!\w)'[^'\n]+'(?!\w)|\x60[^\x60\n]*\x60""")
 EXCLUSION = re.compile(
     rf"(?:\b(?:do not|don't|without)(?:\s+changing)?\s+|(?:不(?:要|必|用)?|别|勿)"
@@ -30,14 +30,14 @@ EXCLUSION = re.compile(
     re.I,
 )
 WHOLE_REQUEST = re.compile(
-    rf"{EN_VERB}\s+{EN_MODIFIER}(?:(?:full|complete|research|entire)\s+)*"
+    rf"{EN_VERB}\s+{EN_MODIFIER}(?:(?:full|complete|research|entire|whole)\s+)*"
     rf"(?:paper|manuscript|article)\b(?!['’]s\b|\s+(?:{EN_UNIT})(?![\w-]))|"
     rf"{ZH_VERB}\s*(?:一?篇|一?版|这篇)?(?:完整|整篇|原创|科研|研究)*(?:全文|论文|稿件|文章)"
     rf"(?!\s*(?:的|{ZH_UNIT}|{EN_UNIT}))",
     re.I,
 )
 OBJECT_PATTERNS = tuple(re.compile(pattern, re.I) for pattern in (
-    rf"(?:{EN_VERB}|\b(?:I|we)\s+(?:need|want))\s+{EN_MODIFIER}{EN_LABEL}",
+    rf"(?:{EN_VERB}|\b(?:I|we)\s+(?:need|want))\s+(?:(?:how|whether)\s+)?{EN_MODIFIER}{EN_LABEL}",
     rf"\b(?:outline|approach|plan|advice|guidance|ideas)\s+(?:for|of|on)\s+{EN_MODIFIER}{EN_LABEL}",
     rf"^(?:for\s+)?{EN_MODIFIER}{EN_LABEL}(?=\s*[:,])",
     rf"{ZH_VERB}\s*(?:成|出|一下)?\s*{ZH_MODIFIER}{ZH_LABEL}",
@@ -99,7 +99,8 @@ SUPPLEMENT_OBJECT = re.compile(
 )
 CAPTION_OBJECT = re.compile(
     rf"{ZH_VERB}\s*(?:一下)?{ZH_MODIFIER}"
-    r"(?:热图|折线图|箱线图|散点图|条带图|显微图|图\s*\d+|heatmap)\s*的?\s*(?:图注|图例)",
+    r"(?:热图|折线图|箱线图|散点图|条带图|显微图|图\s*\d*|heatmap)\s*的?\s*(?:图注|图例)|"
+    rf"{EN_VERB}\s+{EN_MODIFIER}(?:heat[ -]?map|scatterplot|line plot|box plot|figure\s+\d+)\s+(?:caption|legend)\b",
     re.I,
 )
 REVIEW_ARTICLE_NAMES = r"(?:systematic|scoping|narrative|umbrella|rapid)\s+review|review\s+(?:article|paper|manuscript)"
@@ -116,6 +117,20 @@ REVIEW_ARTICLE_REQUEST = re.compile(
     rf"|(?:这|该|本)篇{REVIEW_ARTICLE_ZH}[^。！？]{{0,14}}(?:怎么|如何|该|要)[^。！？]{{0,6}}(?:写|改|组织)"
     rf"|(?:给|为)\s*(?:我(?:的)?|(?:这|该|本|一)篇)?\s*{REVIEW_ARTICLE_ZH}[^。！？]{{0,12}}(?:大纲|提纲|纲要|框架)"
     rf"|(?:\bhow\b[^.?!]{{0,35}}\b(?:write|outline|structure|revise))\s+(?:this|our|my)\s+(?:{REVIEW_ARTICLE_NAMES})\b",
+    re.I,
+)
+
+
+CONDITIONAL_EDIT = re.compile(
+    r"有(?:必要|需要|问题|错误|错漏)(?:的地方)?(?:再|就|才|时)?|必要时|如需修改|酌情修改|"
+    r"\b(?:if|where|when) (?:really )?(?:needed|necessary|warranted|required)\b|"
+    r"\b(?:fix|correct|repair) (?:any |only )?(?:issues|errors|mistakes|problems)\b", re.I,
+)
+
+
+COMPREHENSIVE_REVIEW = re.compile(
+    r"全面|整体质量|所有问题|各方面|(?:再|然后)(?:看|审|检查|核对)(?:全文|整稿)|"
+    r"\b(?:(?:full|comprehensive|overall) (?:peer[- ]?)?review|every aspect|all issues)\b",
     re.I,
 )
 

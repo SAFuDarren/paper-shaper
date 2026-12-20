@@ -4,6 +4,8 @@ import hashlib
 import re
 
 import draft_constraints
+import planning_tasks
+from workflow_base import ROOT
 from research_map import require
 
 MAX_DRAFT_BYTES = 1024 * 1024
@@ -31,7 +33,8 @@ def requirements(goal, section):
                                   "han_chars": "Han ideographs only", "terms": "case-sensitive literal text"},
             "writer_review": WRITER_REVIEW,
             "verification": "For this section only, repeat plan-task with --draft-file pointing to the plain text "
-                            "that would be delivered. Check the writer-review items separately."}
+                            "that would be delivered, retaining the same goal and selectors. "
+                            "Check the writer-review items on the current text."}
 
 
 def read_text(path):
@@ -45,21 +48,20 @@ def read_text(path):
     return text, hashlib.sha256(raw).hexdigest()
 
 
-def verify(task, goal, section, path):
+def verify(task, goal, section, path, *, plan=None):
     require(task in {"writing", "revise"} and section and section != "review-article",
             "--draft-file requires --task writing or revise and a single section selected by --goal or --section")
     require(1 <= len(goal.strip()) <= 1000, "a planning task needs a goal of 1..1000 characters")
     rules = requirements(goal, section)
     text, digest = read_text(path.expanduser())
-    result = {"scope": "single_task", "task": task, "section": section, "draft_sha256": digest,
-              "writer_review_required": True}
-    if section == "caption":
-        import planning_tasks
-        from workflow_base import ROOT
-
-        reporting = planning_tasks.reporting_topics(task, section, (), goal)
-        result["editorial_checks"] = planning_tasks.editorial_checks(
-            ROOT / "references", task, (), section=section, compact=True, reporting=reporting)
+    if plan is None:
+        plan = planning_tasks.packet(ROOT / "references", task, goal, (), section=section, compact=True)
+    result = {key: plan[key] for key in ("contributions", "domains", "venue_types", "venue_conventions",
+                                         "editorial_checks", "principles", "research_next", "repair_check", "compact")
+              if key in plan}
+    result.update(scope="single_task", task=task, goal=goal, section=section, draft_sha256=digest,
+                  writer_review_required=True, semantic_review_status="pending",
+                  semantic_readback=planning_tasks.SEMANTIC_READBACK)
     if rules is None:
         return {**result, "constraint_status": "not_requested", "writer_review": WRITER_REVIEW}
     result["writing_requirements"] = {key: value for key, value in rules.items() if key != "verification"}
