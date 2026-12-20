@@ -438,9 +438,26 @@ def decision_summary(mapped, report):
     return rows
 
 
-def existing(root, spec, inventory, mapped):
+def source_snapshot(files, paths, scan=None):
+    """Bind literal manuscript dependencies, never unrelated files in the reader cache."""
+    paths = list(dict.fromkeys(paths))
+    entry = paths[0]
+    if scan is None:
+        tex = [p for p in paths if Path(p).suffix.lower() == ".tex"]
+        bib = [p for p in paths if Path(p).suffix.lower() == ".bib"]
+        scan = hygiene(files.root, tex, bib, files=files)
+    active = set(paths).union(scan["checked_tex_files"], scan["checked_bib_files"], scan["checked_figure_files"])
+    sources = {path: files.fingerprint(path) for path in sorted(active)}
+    missing = scan["missing_includes"] + scan["missing_figures"]
+    complete = not missing and None not in sources.values()
+    identity = {"entry": entry, "files": sources}
+    return {**identity, "source_sha256": core.packed(identity), "complete": complete,
+            "entry_sha256": sources[entry], "missing": missing}
+
+
+def existing(root, spec, inventory, mapped, *, files=None, double_blind=False, include_scan=False):
     require(root.is_dir(), "draft needs an existing source directory")
-    files = Files(root)
+    files = files if files is not None else Files(root)
     draft = spec["draft"]
     entry = draft["entry"]
     require(draft["role"] in {"working", "frozen"}, "draft role must be working or frozen")
@@ -452,16 +469,20 @@ def existing(root, spec, inventory, mapped):
     for use in spec["uses"]:
         paths.add(use["anchor"]["path"])
         paths.update(item["path"] for item in use.get("context", []))
-    sources = {path: files.fingerprint(path) for path in sorted(paths)}
-    require(sources[entry] is not None, "draft entry is missing: " + entry)
+    require(files.fingerprint(entry) is not None, "draft entry is missing: " + entry)
     report = audit(root, inventory, mapped, spec, files=files)
-    snapshot = core.packed({"entry": entry, "files": sources})
-    report["draft"] = {"entry": entry, "role": draft["role"], "source_sha256": snapshot, "files": sources}
+    scan = hygiene(root, [p for p in paths if Path(p).suffix.lower() == ".tex"],
+                   [p for p in paths if Path(p).suffix.lower() == ".bib"], files=files, double_blind=double_blind)
+    snapshot = source_snapshot(files, [entry, *sorted(paths - {entry})], scan)
+    if include_scan:
+        report["hygiene"] = scan
+    report["draft"] = {"role": draft["role"], **snapshot}
+    report["inputs"] = dict(files.hashes)
     if "delivery" in spec:
         delivery = spec["delivery"]
         require(Path(delivery["pdf"]["path"]).suffix.lower() == ".pdf", "delivery must identify a PDF")
         artifact = files.pin(delivery["pdf"])
-        draft_matches = delivery["source_sha256"] == snapshot and None not in sources.values()
+        draft_matches = delivery["source_sha256"] == snapshot["source_sha256"] and snapshot["complete"]
         report["delivery"] = {"source_matches": draft_matches, "pdf": artifact,
                               "status": "matched_records" if draft_matches and artifact["status"] == "current"
                               else "unverified"}
@@ -609,7 +630,7 @@ def figure_hygiene(files, figure_uses, directories):
             group = {"sha256": digest, "uses": uses,
                      "kind": "same_file" if len({row["resolved"] for row in uses}) == 1 else "same_bytes"}
             candidates.append({"id": core.packed(group), **group})
-    return missing, candidates
+    return missing, candidates, sorted({row["resolved"] for uses in by_digest.values() for row in uses})
 
 
 def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
@@ -695,7 +716,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
                         blind_risks.append({**location, "kind": "email_address",
                                             "excerpt": match.group(0)[:160]})
     unique_graphics_dirs = tuple(dict.fromkeys(graphics_dirs))
-    missing_figures, repeated_figures = figure_hygiene(files, figure_uses, unique_graphics_dirs)
+    missing_figures, repeated_figures, figures = figure_hygiene(files, figure_uses, unique_graphics_dirs)
     unresolved_links = ([{**row, "command": "hyperlink"} for row in links if row["target"] not in targets]
                         + [{**row, "command": "hyperref"} for row in label_links if row["target"] not in labels])
     duplicate_destinations = [{"target": target, "locations": locations} for target, locations in sorted(targets.items())
@@ -714,6 +735,7 @@ def hygiene(root, tex_paths, bib_paths=(), *, double_blind=False, files=None):
     result = {
         "checked_tex_files": sorted(tex_checked),
         "checked_bib_files": bib_checked,
+        "checked_figure_files": figures,
         "bibliographies_complete": bibliographies_complete,
         "unresolved_refs": unresolved_refs,
         "unresolved_citations": unresolved_citations,

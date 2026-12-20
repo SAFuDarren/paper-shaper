@@ -8,7 +8,6 @@ import rebuttal_audit
 import planning_tasks
 import planning_records
 import review_render
-import revise_draft
 import next_steps
 import venue_conventions
 import writing_templates
@@ -166,6 +165,22 @@ def scoped_audit(args):
     )
 
 
+def revision_command(work, args):
+    import revise_draft
+    import review_trace
+
+    terms_data = load(args.terms) if args.terms else None
+    passes_spec = load(args.passes) if args.passes else None
+    return revise_draft.run_revise_draft(
+        work, args.entry, aux_path=args.aux, terms=terms_data,
+        passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
+        conventions=load(args.conventions) if args.conventions else None,
+        decisions=load(args.decisions) if args.decisions else None,
+        compact=args.compact, readback=review_trace.read_record(args.readback, load),
+        goal=args.goal, section=args.section, contributions=args.contribution, domains=args.domain,
+    )
+
+
 def publication_command(args):
     import publication
 
@@ -252,16 +267,7 @@ def main(argv=None):
                 if args.compact:
                     result = first_draft.compact(result)
             elif args.command == "revise-draft":
-                terms_data = load(args.terms) if args.terms else None
-                passes_spec = load(args.passes) if args.passes else None
-                result = revise_draft.run_revise_draft(
-                    work, args.entry, aux_path=args.aux, terms=terms_data,
-                    passes_spec=passes_spec, out_dir=args.out_dir, severity_threshold=args.severity,
-                    conventions=load(args.conventions) if args.conventions else None,
-                    decisions=load(args.decisions) if args.decisions else None,
-                    compact=args.compact,
-                    goal=args.goal, section=args.section, contributions=args.contribution, domains=args.domain,
-                )
+                result = revision_command(work, args)
             elif scoped_audit(args):
                 result = audit_manuscript(None, work, args)
                 if invited is not None:

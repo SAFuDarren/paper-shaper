@@ -246,7 +246,7 @@ def writing_next(task, section, deliverable):
 
 
 def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=(), compact=False,
-           section=None, features=None):
+           section=None, features=None, inferred=()):
     goal = goal.strip()
     if not 1 <= len(goal) <= 1000:
         raise ValueError("a planning task needs a goal of 1..1000 characters")
@@ -279,6 +279,9 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     organization = (editorial_request and not (section or deliverable) and research == ("story",)
                     and not writing_intent.COMPREHENSIVE_REVIEW.search(text))
     early = research_intent.early_shaping(task, goal, research)
+    if (inferred and not contributions and not (organization or early or deliverable or sections)
+            and task in {"review", "revise"} and section in {None, "methods", "proof", "results", "discussion"}):
+        contributions = [k for k in inferred if section != "proof" or k == "theory"]
     check_task = "contribution" if early else "narrative" if deliverable and not section else task
     general = ("argument",) if deliverable and not section else TASKS["contribution" if early else task]
     if organization:
