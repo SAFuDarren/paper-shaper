@@ -155,6 +155,8 @@ def check_preview(root, files, entry, claims, primary, values, *,
         checks.setdefault(key, guidance)
     return {"action": "revise" if needs_work else "read_back",
             "editorial_checks": checks,
+            "semantic_review_status": "pending",
+            "semantic_readback": planning_tasks.SEMANTIC_READBACK,
             "checked_tex_files": report["checked_tex_files"],
             "figure_reuse_candidates": hygiene["figure_reuse_candidates"],
             "locations": locations, "risks": diagnostics["counts_by_check"],
@@ -217,11 +219,42 @@ def add_result_checks(result, candidates, review):
                       "its source, remove unsupported results, or resolve the listed candidates in the readback.")
 
 
-def readback(result, digest, claims, record, candidates, report_items):
+def editorial_findings(result, record, files):
+    """Ground open editorial judgments in the exact preview already bound to the readback."""
+    rows = record.get("editorial_findings")
+    if rows is None:
+        return
+    require(isinstance(rows, list), "editorial_findings must be a list")
+    if not rows:
+        return
+    findings = []
+    for row in rows:
+        require(isinstance(row, dict), "expected an editorial finding")
+        records.text(row, "criterion basis", "editorial finding")
+        require(row["criterion"] in result["editorial_checks"], "use an applicable editorial criterion")
+        status = row.get("status")
+        require(status in {"revise", "unverified", "resolved", "exception"}, "invalid editorial finding status")
+        records.text(row, "recheck" if status in {"resolved", "exception"} else "repair", "editorial finding")
+        anchors = row.get("anchors")
+        require(isinstance(anchors, list) and anchors and all(
+            isinstance(a, dict) and a.get("path") in result["checked_tex_files"]
+            and ("quote" in a or {"label", "start", "end"} <= a.keys()) for a in anchors
+        ), "locate each editorial finding in the current manuscript")
+        locations = [ma.anchor(files, anchor) for anchor in anchors]
+        findings.append({**row, "anchors": [ma.locator_fields(ref) for ref in locations]})
+    result["editorial_findings"] = findings
+    if any(row["status"] in {"revise", "unverified"} for row in findings):
+        result.update(semantic_review_status="issues_open", action="revise",
+                      next="Resolve the open editorial findings and repeat the readback on the current manuscript.")
+    else:
+        result["semantic_review_status"] = "agent_review_recorded"
+
+
+def readback(result, digest, claims, record, candidates, report_items, files):
     """A mechanical receipt for an agent assessment. This does not authorize a delivery."""
     if record is None:
         result["readback_template"] = {
-            "version": "1", "review_sha256": digest,
+            "version": "1", "review_sha256": digest, "editorial_findings": None,
             "readings": {"skim_path": {"problem": None, "claim": None, "evidence": None,
                                        "quoted_passages": [], "matches_l0": None}},
             "judgments": [{"id": key, "support": None, "reason": None} for key in claims],
@@ -260,6 +293,7 @@ def readback(result, digest, claims, record, candidates, report_items):
         records.text(row, "reason", key)
         require(row.get("support") in {"supported", "partial", "conflict", "unknown"}, key + ": invalid support")
     add_result_checks(result, candidates, record)
+    editorial_findings(result, record, files)
     unresolved = [key for key, row in judgments.items() if row["support"] != "supported"]
     affected = {}
     for key, claim in claims.items():  # outline already verified a topological order
@@ -322,6 +356,8 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
                 "goal missing or changed, update the brief before drafting")
         result["goal"] = spec["goal"]
     reporting = reporting_context(spec)
+    if spec.get("domains"):
+        result["domains"] = list(dict.fromkeys(spec["domains"]))
     requirements = draft_constraints.resolve(spec)
     if requirements is not None:
         result["abstract_checks"] = requirements["checks"]
@@ -343,6 +379,12 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
             kinds=kinds, drafting_checks=drafting_checks, brief=spec,
             late_sections=spec.get("late_sections", []))
         result.update(preview)
+        result["editorial_record_hint"] = (
+            "After inspecting the selected criteria, record any open findings as editorial_findings. "
+            "Use criterion, status, basis, and current manuscript anchors (path and literal quote, "
+            "or a label with line bounds). For revise or unverified, give repair or missing evidence. "
+            "For resolved or exception, record recheck findings on the current text."
+        )
         if requirements is not None:
             limits = requirements["checks"]
             if limits:
@@ -372,13 +414,14 @@ def run(root, sources, spec, entry, conventions=None, review=None, *, goal=None)
             if review is not None and result["reporting_evidence"]["pending"]:
                 result.update(action="revise", next="Resolve each incomplete reporting item against the manuscript and "
                               "pinned source before delivering the preview.")
-        return readback(result, digest, claims, review, candidates, items)
+        return readback(result, digest, claims, review, candidates, items, files)
     rules = planning_tasks.read_principles([REFERENCES / "evaluation-methods.md"])
     items = draft_reporting.requirements(drafting_checks)
     if items:
         result["reporting_evidence"] = {"requirements": list(items.values())}
     return {**result, "action": "draft", "lenses": {k: rules[k] for k in kinds},
             "editorial_checks": drafting_checks,
+            "semantic_readback": planning_tasks.SEMANTIC_READBACK,
             "writing_path": writing_path(kinds),
             "conventions": venue_conventions.packet_view(conventions),
             "next": "Use the writing path to compose the complete authorized preview in a new file. "

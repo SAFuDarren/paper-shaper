@@ -1,4 +1,5 @@
 """Exercise a single-request agent's draft sequence without model or workflow writes."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -202,6 +203,114 @@ class FirstDraft(unittest.TestCase):
         self.assertIn("quotation", self.check(brief, *args, code=2)["error"])
         self.paper.write_text(PAPER + "% amended", encoding="utf-8")
         self.assertIn("stale", self.check(brief, *args, code=2)["error"])
+
+    def test_grounded_editorial_issue_survives_mechanical_pass_until_the_text_is_rechecked(self):
+        brief = self.brief()
+        base = "The finite window removes the drift term under stationarity."
+        definition = "A reset window is a block of ten readings."
+        claim = "Average the readings in the reset window to estimate calibration error."
+        original = PAPER.replace(base, f"{base} {claim} {definition}")
+        repaired = original.replace(f"{claim} {definition}", f"{definition} {claim}")
+        self.assertEqual(len(original.split()), len(repaired.split()))
+        self.paper.write_text(original, encoding="utf-8")
+        preview = self.check(brief, "--entry", self.paper.name)
+        self.assertEqual(preview["action"], "read_back")
+        record = preview["readback_template"]
+        record["readings"]["skim_path"].update(problem="Error", claim="Fixed only", evidence="Theorem",
+                                              matches_l0=True, quoted_passages=["fixed distribution"])
+        record["judgments"][0].update(support="supported", reason="The bound retains the fixed-distribution condition.")
+        record["editorial_findings"] = [{
+            "criterion": "story", "status": "revise",
+            "anchors": [{"path": self.paper.name, "quote": claim}, {"path": self.paper.name, "quote": definition}],
+            "basis": "The instruction relies on a reset window before the paragraph defines that unit.",
+            "repair": "Place the definition before the calibration instruction and check that the condition stays.",
+        }]
+        path = self.root / "review.json"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        open_issue = self.check(brief, "--entry", self.paper.name, "--readback", path, "--compact")
+        self.assertEqual(open_issue["action"], "revise")
+        self.assertEqual(open_issue["semantic_review_status"], "issues_open")
+        self.assertGreater(open_issue["editorial_findings"][0]["anchors"][0]["start"], 0)
+        self.assertFalse(open_issue["approved"])
+        record["editorial_findings"][0]["anchors"][0]["quote"] = "invented wording"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertIn("0 matches", self.check(brief, "--entry", self.paper.name, "--readback", path, code=2)["error"])
+
+        pass_spec = self.root / "passes.json"
+        pass_spec.write_text(json.dumps({"paragraphs": {"text": repaired}}), encoding="utf-8")
+        out_dir = self.root / "revised"
+        goal = "Revise the argument so the definition appears before the calculation."
+        rev_args = ("revise-draft", self.root, "--entry", self.paper.name, "--goal", goal,
+                    "--passes", pass_spec, "--compact")
+        unsafe = run_framework(*rev_args, "--out-dir", self.root)
+        self.assertEqual(unsafe.returncode, 2, unsafe.stderr)
+        self.assertIn("separate from its original", unsafe.stderr)
+        done = run_framework(*rev_args, "--out-dir", out_dir)
+        self.assertEqual(done.returncode, 0, done.stderr or done.stdout)
+        revision = json.loads(done.stdout)
+        self.assertEqual(revision["goal"], goal)
+        self.assertIn("story", revision["editorial_checks"])
+        self.assertTrue(revision["final_selfcheck"]["passed"])
+        self.assertEqual(revision["passes"][0]["semantic_review_status"], "pending")
+        final = out_dir / self.paper.name
+        self.assertEqual(final.read_text(encoding="utf-8"), repaired)
+        self.assertEqual(revision["draft_sha256"], hashlib.sha256(final.read_bytes()).hexdigest())
+        self.assertEqual(self.paper.read_text(encoding="utf-8"), original)
+
+        self.assertIn("stale", self.check(
+            brief, "--entry", "revised/preview.tex", "--readback", path, code=2)["error"])
+        fresh = self.check(brief, "--entry", "revised/preview.tex")
+        self.assertEqual(fresh["action"], "read_back")
+        record.update(review_sha256=fresh["readback_template"]["review_sha256"], editorial_findings=[])
+        path.write_text(json.dumps(record), encoding="utf-8")
+        fixed = self.check(brief, "--entry", "revised/preview.tex", "--readback", path)
+        self.assertEqual(fixed["action"], "deliver_preview")
+        self.assertEqual(fixed["semantic_review_status"], "pending")
+        self.assertFalse(fixed["approved"])
+
+        record["editorial_findings"] = [{
+            "criterion": "story", "status": "resolved",
+            "anchors": [{"path": "revised/preview.tex", "quote": f"{definition} {claim}"}],
+            "basis": "The revised passage defines the reset window before the instruction relies on it.",
+        }]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertIn("recheck", self.check(brief, "--entry", "revised/preview.tex",
+                                           "--readback", path, code=2)["error"])
+        record["editorial_findings"][0]["recheck"] = "The calibration instruction still applies to the same units."
+        path.write_text(json.dumps(record), encoding="utf-8")
+        closed = self.check(brief, "--entry", "revised/preview.tex", "--readback", path)
+        self.assertEqual(closed["action"], "deliver_preview")
+        self.assertEqual(closed["semantic_review_status"], "agent_review_recorded")
+        self.assertFalse(closed["approved"])
+
+        record["editorial_findings"].append({
+            "criterion": "story", "status": "unverified",
+            "anchors": [{"path": "revised/preview.tex", "quote": definition}],
+            "basis": "The source notes address stationarity, with no protocol for grouping ten readings.",
+            "repair": "Check the grouping protocol or limit the instruction to a worked example.",
+        })
+        path.write_text(json.dumps(record), encoding="utf-8")
+        mixed = self.check(brief, "--entry", "revised/preview.tex", "--readback", path)
+        self.assertEqual((mixed["action"], mixed["semantic_review_status"]), ("revise", "issues_open"))
+
+    def test_revision_advice_and_compound_scope_remain_planning_only(self):
+        self.paper.write_text(PAPER, encoding="utf-8")
+        args = ("revise-draft", self.root, "--entry", self.paper.name, "--compact")
+        compound = "Revise the abstract and results so their claims agree."
+        plan = run_framework(*args, "--goal", compound)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        packet = json.loads(plan.stdout)
+        self.assertEqual(packet["goal"], compound)
+        self.assertNotIn("section", packet)
+        self.assertEqual(packet["passes"], [])
+
+        out = self.root / "out"
+        advice = "How should I structure the methods? Just give an outline."
+        plan = run_framework(*args, "--goal", advice, "--out-dir", out)
+        self.assertEqual(plan.returncode, 0, plan.stderr)
+        self.assertEqual(json.loads(plan.stdout)["deliverable"], "outline")
+        self.assertFalse(out.exists())
+        self.assertEqual(self.paper.read_text(encoding="utf-8"), PAPER)
 
     def test_descriptive_legend_and_unverified_citations(self):
         brief = self.brief()

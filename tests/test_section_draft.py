@@ -80,6 +80,29 @@ class SectionDraft(unittest.TestCase):
                 response = self.call(goal, "--draft-file", self.draft.name, section=None, code=2)
                 self.assertIn("single section", response["error"])
 
+    def test_semantic_readback_reuses_the_same_section_rules_on_matched_prose(self):
+        goal = ('Revise only the results. Introduce the sample unit before relying on it. '
+                'Use at most 30 words and do not write "causal effect".')
+        flags = ("--contribution", "benchmark", "--domain", "cs-ai-systems")
+        planned = self.call(goal, *flags, task="revise", section=None)
+        definition = "A reset window is a block of ten readings."
+        claim = "The error was lower across reset windows."
+        self.assertIn("selection", planned["editorial_checks"])
+        self.assertIn("cs-ai-systems", [rule["id"] for rule in planned["principles"]])
+        receipts = []
+        for pair in ((definition, claim), (claim, definition)):
+            self.draft.write_text(" ".join(pair), encoding="utf-8")
+            receipt = self.call(goal, *flags, "--draft-file", self.draft.name, task="revise", section=None)
+            for key in ("goal", "section", "contributions", "domains", "editorial_checks", "principles"):
+                self.assertEqual(receipt[key], planned[key], key)
+            self.assertEqual(receipt["constraint_status"], "passed")
+            self.assertEqual(receipt["writing_requirements"]["checks"]["forbid"], ["causal effect"])
+            self.assertEqual(receipt["semantic_review_status"], "pending")
+            self.assertTrue(receipt["semantic_readback"])
+            receipts.append(receipt)
+        self.assertEqual(receipts[0]["constraint_result"], receipts[1]["constraint_result"])
+        self.assertNotEqual(receipts[0]["draft_sha256"], receipts[1]["draft_sha256"])
+
     def test_limits_for_each_title_are_not_applied_to_combined_titles(self):
         text = "Sampling shifts calibration for city stations. Blocked splits reveal drift in forecasts."
         for goal in (
