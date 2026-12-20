@@ -136,6 +136,28 @@ class ReviewEntryTest(unittest.TestCase):
                 self.assertTrue({"appraise", "focus", "story", "prose", "adverse", "credit"}
                                 <= broad["editorial_checks"].keys())
 
+    def test_scoped_revision_can_plan_without_applying_whole_manuscript_passes(self):
+        entry = ("revise-draft", self.root, "--entry", self.draft.name)
+        passes = self.root / "passes.json"
+        draft = self.draft.read_text(encoding="utf-8")
+        passes.write_text(json.dumps({"sentences": {"text": draft.replace("checked", "evaluated")}}),
+                          encoding="utf-8")
+        target = self.root / "preview"
+        scopes = (
+            (("--goal", "Revise only the abstract."), "section", "abstract"),
+            (("--goal", "只修改摘要。"), "section", "abstract"),
+            (("--section", "intro"), "section", "intro"),
+            (("--goal", "Revise the title and abstract."), "sections", ["title", "abstract"]),
+        )
+        for options, key, expected in scopes:
+            with self.subTest(options=options):
+                planned = json.loads(self.cli(*entry, *options))
+                self.assertEqual(planned[key], expected)
+                blocked = json.loads(self.cli(*entry, *options, "--passes", passes, "--out-dir", target, code=2))
+                self.assertIn("plan-task --task revise", blocked["error"])
+                self.assertFalse(target.exists())
+        self.assertEqual(self.draft.read_text(encoding="utf-8"), draft)
+
     def test_intake_from_goal_precedes_resolution_of_audit_and_revision_paths(self):
         missing = self.root / "absent"
         goal = "A colleague forwarded an unpublished manuscript. Is the argument clear?"

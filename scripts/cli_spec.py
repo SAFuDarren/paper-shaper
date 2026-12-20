@@ -114,7 +114,8 @@ def parser(*, prog=None):
             s.add_argument("--entry", required=True, help="root-relative main .tex entry file")
             s.add_argument("--aux", help="optional root-relative .aux file for page positions")
             s.add_argument("--terms", type=Path, help="optional local terms JSON for wording lint")
-            s.add_argument("--passes", type=Path, help="optional JSON mapping skeleton/displays/paragraphs/sentences to pass files")
+            s.add_argument("--passes", type=Path,
+                           help="full-manuscript pass files as JSON; use plan-task for scoped text")
             s.add_argument("--out-dir", type=Path, help="optional directory to write revised draft and per-pass diffs")
             s.add_argument("--severity", choices=["high", "medium", "low"], default="medium")
             s.add_argument("--conventions", type=Path, help="venue_conventions JSON (defaults apply otherwise)")

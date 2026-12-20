@@ -116,6 +116,17 @@ def revision_context(goal, section, contributions, domains, reader_scan):
     return context
 
 
+def validate_pass_request(context, passes_spec):
+    if not passes_spec:
+        return
+    if context.get("deliverable") in {"outline", "approach"}:
+        raise ValueError("Use revision planning without --passes for an outline or advice.")
+    if context.get("section") or context.get("sections"):
+        raise ValueError("Use plan-task --task revise for scoped text, --draft-file for readback, "
+                         "and check-edit with explicit bounds for any manuscript change. "
+                         "--passes applies to full-manuscript previews.")
+
+
 def preview_destination(out_path, root, entry, checked_tex_files):
     """Keep a revised preview separate from every source file this run inspected."""
     dest = out_path / Path(entry).name
@@ -163,8 +174,7 @@ def run_revise_draft(source_root, entry, *, aux_path=None, terms=None, passes_sp
                    semantic_readback=planning_tasks.SEMANTIC_READBACK + " Compare each candidate against its "
                    "preceding accepted text. Use check-edit to verify approved bounds, then reread the "
                    "accepted passages and trace any changed claims to their sources.")
-    if context.get("deliverable") in {"outline", "approach"} and passes_spec:
-        raise ValueError("Use revision planning without --passes for an outline or advice.")
+    validate_pass_request(context, passes_spec)
     initial_sc = selfcheck.run_checks(
         root, [entry], aux_path=aux_path, terms=terms, severity_threshold=severity_threshold,
         conventions=values,
