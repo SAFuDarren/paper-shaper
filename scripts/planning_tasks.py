@@ -48,18 +48,17 @@ VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 SEMANTIC_READBACK = (
-    "Read in order. Use the request and verified venue rules to check scope and exceptions. Cite the passage, "
-    "evidence, concrete impact and smallest repair for each defect. Consider counterevidence. Leave text intact "
-    "when it meets the request and treat suggestions without demonstrated impact as optional. Before revising, "
-    "identify the original motivation, comparison rationale and sound organization, then check each against "
-    "the revision. Mark missing evidence unverified."
+    "Read up to each inference. Can the intended reader already recover its meaning and basis? "
+    "Allow self-contained previews. For a suspected gap cite the passage, missing link and concrete impact. "
+    "If sound, keep it. Recheck the smallest authorized fix against the original rationale, comparison and evidence. "
+    "For literal dependencies or protected wording use check-edit --readback (references/manuscript-audit.md). "
+    "Mark missing evidence unverified."
 )
 REVIEW_STEPS = (
-    "Review the supplied manuscript and evidence read-only. Follow the requested goal and scope.",
+    "Review the requested scope read-only. Reconstruct the central claim and conditions before looking for faults.",
     SEMANTIC_READBACK,
-    "Try to recover the intended reading from the current text and verify scan candidates against their sources. "
-    "Rank only problems with a concrete consequence. If the text supports the reading, any enhancement is optional. "
-    "A review may have no material findings. State what text and evidence you reviewed.",
+    "Try to refute each finding from the manuscript and sources. Verify scan results. Rank only defensible problems. "
+    "Report coverage and limits. A review may have no material findings. Keep optional enhancements separate.",
 )
 DIAGNOSE_STEPS = (
     "Identify the most fragile load-bearing premise and every cross-interface bridge (theory-experiment, "
@@ -107,7 +106,11 @@ def compact_text(text):
         if line:
             kept.append(line)
     joined = " ".join(kept)
-    return joined if len(joined) <= 260 else joined[:259].rstrip("，、； ") + "…"
+    if len(joined) <= 260:
+        return joined
+    # Keep complete sentences when a source note or another point would be cut in half.
+    boundary = joined.rfind("。", 0, 260)
+    return joined[:boundary + 1] if boundary >= 120 else joined[:259].rstrip("，、； ") + "…"
 
 SHAPING_STEPS = (
     {"id": "results",
@@ -295,9 +298,19 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
     if any(not by_id.get(key) for key in selected):
         raise ValueError("missing required planning principle sections; restore reference markdown")
 
-    result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions,
-              "principles": [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}
-                             for key in selected]}
+    result = {"scope": "single_task", "task": task, "goal": goal, "contributions": contributions}
+    if task == "review":
+        result["review_steps"] = list(REVIEW_STEPS)
+        if section:
+            result["review_steps"][0] = (
+                f"Review only {section}, read-only. Consult other sections to verify claims in scope."
+            )
+        elif organization:
+            result["review_steps"][0] = "Review the requested organization read-only. Follow the text and its evidence."
+    if task in {"writing", "revise"} and not (deliverable or section in {"title", "abstract", "caption"}):
+        result["writer_review"] = SEMANTIC_READBACK
+    result["principles"] = [{"id": key, "text": compact_text(by_id[key]) if compact else by_id[key]}
+                            for key in selected]
     if compact:
         result["compact"] = True
         result["full_reference_hint"] = "Re-run without --compact for full derivations, exceptions and examples in references/."
@@ -336,16 +349,6 @@ def packet(reference_dir, task, goal, contributions, *, domains=(), venue_types=
         if sections:
             result["next"] += (" Check each requested unit against its own requirements. For file verification, "
                                "select one section and supply that section's text.")
-    if task == "review":
-        result["review_steps"] = list(REVIEW_STEPS)
-        if section:
-            result["review_steps"][0] = (
-                f"Review only {section}, read-only. Consult other sections to verify claims in scope."
-            )
-        elif organization:
-            result["review_steps"][0] = "Review the requested organization read-only. Follow the text and its evidence."
-    if task in {"writing", "revise"} and not (deliverable or section in {"title", "abstract", "caption"}):
-        result["writer_review"] = SEMANTIC_READBACK
     if task == "diagnose":
         result["diagnose_steps"] = list(DIAGNOSE_STEPS)
     if task == "venue":

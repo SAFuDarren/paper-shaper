@@ -116,9 +116,8 @@ def audit_manuscript(state, work, args):
     if compact and not args.render_md and "ladder" in report:
         report["ladder"] = _compact_ladder(report["ladder"])
         report["compact"] = True
-    report["review_brief"] = brief
     brief["scope_alerts"] = selfcheck.scope_alerts(report["ladder"])
-    return report
+    return {"review_brief": brief, **report}
 
 
 def _audit_manuscript(state, work, args, *, skim_path="auto"):

@@ -100,7 +100,9 @@ def parser(*, prog=None):
             s.add_argument("--compact", action="store_true", help="return compact review_brief and trimmed ladder summary (requires --review)")
         if name == "check-edit":
             s.add_argument("--before", required=True)
-            s.add_argument("--after", required=True)
+            s.add_argument("--after", help="revised file, omit only to inspect the source with --readback")
+            s.add_argument("--readback", type=Path,
+                           help="local JSON with dependencies and/or preserve literals for check-edit")
             for option in ("lines", "require-text", "forbid-text", "target-require-text", "target-forbid-text"):
                 s.add_argument("--" + option, action="append", default=[])
             s.add_argument("--target-begin")

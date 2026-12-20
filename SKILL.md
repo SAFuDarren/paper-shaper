@@ -23,13 +23,13 @@ metadata:
 
 写前核读者、语言、篇幅、文体、稿约和须留或禁止的内容。未指明时沿用原稿和作者选择。先核结果和条件，再写解释与边界。标题摘要最后定稿。模板为默认，稿约冲突时说明，主张按证据。
 
-交稿前按原标准回读。核字数、数字、量词、引文与证据。单节用原命令加 `--draft-file PATH`，重核语义与前后依赖。先修正再交付。只要正文时省去过程。
+按原标准复核改稿，保住动机、对照理由、数据与条件。单节用原命令加 `--draft-file PATH` 核交付文本。只要正文时省去过程。
 
-## 其他入口
+## 审稿与其他入口
 
 - 选题或假设失效用 `plan-task --task contribution`。验证、反证或外推选 `diagnose` 或 `strengthening`，给最小检查和停手条件。
 - 讨论成果如何成文用 `plan-task --task shaping --goal 问题`。单项选 `contribution`、`venue`、`narrative`、`results`、`strengthening`、`diagnose` 或 `xray`。推荐具体投向前按 `venue_steps` 核 `--venue-evidence`，已有惯例传 `--conventions`。
-- 自审用 `audit 目录 --existing --review --entry main.tex --goal "实际要求" --compact`，有规格用 `--spec`。其他格式用 `plan-task --task review --goal 问题 --compact`。按任务包与正文核对。实质问题给位置、依据、影响、最小修法和复核。缺证待核，可报告未发现问题。
+- 自审用 `audit 目录 --existing --review --entry main.tex --goal "实际要求" --compact`，有规格用 `--spec`。其他格式用 `plan-task --task review --goal 问题 --compact`。先用原文尝试推翻质疑。只改有证据且影响判断的问题，缺证待核。无需改可直说。可定位的先后依赖用[原稿与修订稿对照](references/manuscript-audit.md#check-reading-order)核实。
 - 作图用 `plan-task --task figures --goal 问题 --compact --discover-skills`，先判图、表或文字，再选图型、出图和验图。
 - 回审用 `plan-task --task rebuttal --goal 问题`。涉及核改动时按[回审核查](references/manuscript-audit.md#check-responses-to-reviewer-comments)跑 `audit-rebuttal`，对照原意见和前后版本。
 
