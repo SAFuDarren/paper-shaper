@@ -48,9 +48,11 @@ VENUE_TASKS = ("venue", "shaping")
 VENUE_CONTEXT_TASKS = (*VENUE_TASKS, "writing", "figures", "review", "revise")
 CRAFT_TASKS = ("writing", "figures", "review", "revise", "xray")
 SEMANTIC_READBACK = (
-    "Read in order. Apply checks warranted by the request, text and verified venue rules. Cite the affected passage, "
-    "evidence, consequence and smallest repair. Check exceptions and counterevidence, then reread the change. "
-    "Mark missing evidence unverified and keep sound text intact."
+    "Read in order. Use the request and verified venue rules to check scope and exceptions. Cite the passage, "
+    "evidence, concrete impact and smallest repair for each defect. Consider counterevidence. Leave sound text "
+    "intact and treat suggestions without demonstrated impact as optional. Before revising, identify the original "
+    "motivation, comparison rationale and sound organization, then check each against the revision. "
+    "Mark missing evidence unverified."
 )
 REVIEW_STEPS = (
     "Review the supplied manuscript and evidence read-only. Follow the requested goal and scope.",
